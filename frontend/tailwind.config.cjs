@@ -1,0 +1,49 @@
+/** @type {import('tailwindcss').Config} */
+module.exports = {
+  content: ['./index.html', './src/**/*.{vue,js,ts,jsx,tsx}'],
+  darkMode: 'class', // We will force 'dark' class on the body for the landing page
+  theme: {
+    extend: {
+      colors: {
+        // THE BRAND COLORS
+        mint: {
+          DEFAULT: '#00DC82', // The primary "Vue/Nuxt" style green - very crisp
+          glow: '#34D399', // A lighter version for text gradients
+          dim: '#047857', // Darker for borders/backgrounds
+          50: '#F0FDF4',
+          900: '#14532D',
+        },
+        // THE DARK MODE BASE (Cooler than standard Slate)
+        strata: {
+          950: '#020617', // Main Background (Abyss)
+          900: '#0F172A', // Secondary Surface
+          800: '#1E293B', // Card Surface
+          700: '#334155', // Borders
+        },
+        // SEMANTIC COLORS
+        pain: '#F43F5E', // Rose-500 (For Bugs/Complaints)
+        gold: '#FBBF24', // Amber-400 (For Pricing/Money)
+      },
+      fontFamily: {
+        sans: ['Inter', 'sans-serif'],
+      },
+      animation: {
+        blob: 'blob 7s infinite',
+        'fade-up': 'fadeUp 0.5s ease-out forwards',
+      },
+      keyframes: {
+        blob: {
+          '0%': { transform: 'translate(0px, 0px) scale(1)' },
+          '33%': { transform: 'translate(30px, -50px) scale(1.1)' },
+          '66%': { transform: 'translate(-20px, 20px) scale(0.9)' },
+          '100%': { transform: 'translate(0px, 0px) scale(1)' },
+        },
+        fadeUp: {
+          '0%': { opacity: '0', transform: 'translateY(20px)' },
+          '100%': { opacity: '1', transform: 'translateY(0)' },
+        },
+      },
+    },
+  },
+  plugins: [],
+}
