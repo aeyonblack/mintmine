@@ -55,43 +55,35 @@ onUnmounted(() => {
     ]"
   >
     <div
-      class="max-w-4xl mx-auto rounded-full transition-all duration-300"
+      class="max-w-3xl mx-auto rounded-full transition-all duration-300"
       :class="[
         isScrolled
-          ? 'bg-strata-900/80 backdrop-blur-xl shadow-lg shadow-black/20 border border-strata-700/50'
-          : 'bg-strata-900/40 backdrop-blur-sm border border-transparent',
+          ? 'bg-strata-900/90 backdrop-blur-xl shadow-xl shadow-mint/5 border border-mint/10'
+          : 'bg-strata-900/50 backdrop-blur-md border border-strata-700/30',
       ]"
     >
-      <div class="flex justify-between items-center h-14 px-4 sm:px-6">
+      <div class="flex justify-between items-center h-14 px-5 sm:px-6">
         <!-- Logo -->
         <a href="/" class="flex items-center gap-2.5 group">
           <div
-            class="w-8 h-8 bg-gradient-to-br from-mint to-mint-dim rounded-lg flex items-center justify-center text-strata-950 shadow-lg shadow-mint/20 group-hover:shadow-mint/40 transition-shadow"
+            class="w-9 h-9 bg-gradient-to-br from-mint to-mint-dim rounded-xl flex items-center justify-center text-strata-950 shadow-lg shadow-mint/30 group-hover:shadow-mint/50 group-hover:scale-105 transition-all duration-200"
           >
-            <Pickaxe :size="16" stroke-width="2.5" />
+            <Pickaxe :size="18" stroke-width="2.5" />
           </div>
-          <span class="font-bold text-lg tracking-tight text-white">MintMine</span>
+          <span class="font-bold text-lg tracking-tight text-white group-hover:text-mint transition-colors">MintMine</span>
         </a>
 
         <!-- Right side -->
-        <div class="flex items-center gap-2">
+        <div class="flex items-center">
           <a
             v-if="githubUrl"
             :href="githubUrl"
             target="_blank"
             rel="noopener noreferrer"
-            class="p-2 rounded-full text-slate-400 hover:text-white hover:bg-strata-800/50 transition-all"
+            class="p-2.5 rounded-full text-slate-400 hover:text-white hover:bg-strata-700/50 transition-all duration-200"
             aria-label="GitHub"
           >
-            <Github :size="18" />
-          </a>
-
-          <!-- CTA Button -->
-          <a
-            href="#waitlist"
-            class="hidden sm:flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-mint to-mint-glow text-strata-950 text-sm font-semibold hover:shadow-lg hover:shadow-mint/30 transition-all hover:scale-105 active:scale-95"
-          >
-            Get Access
+            <Github :size="20" />
           </a>
         </div>
       </div>
