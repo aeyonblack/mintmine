@@ -4,8 +4,8 @@ import { createClient } from '@supabase/supabase-js'
 import { CheckCircle2, ArrowRight, Loader2 } from 'lucide-vue-next'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
-const supabase = createClient(supabaseUrl, supabaseAnonKey)
+const supabasePublishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+const supabase = createClient(supabaseUrl, supabasePublishableKey)
 
 const email = ref('')
 const loading = ref(false)
