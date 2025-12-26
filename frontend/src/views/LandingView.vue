@@ -3,7 +3,9 @@ import { onMounted } from 'vue'
 import LandingNavbar from '@/components/landing/LandingNavbar.vue'
 import LandingHero from '@/components/landing/LandingHero.vue'
 import AppPreview from '@/components/landing/AppPreview.vue'
+import DataSourcesSection from '@/components/landing/DataSourcesSection.vue'
 import FeaturesSection from '@/components/landing/FeaturesSection.vue'
+import IntegrationsSection from '@/components/landing/IntegrationsSection.vue'
 import LandingFooter from '@/components/landing/LandingFooter.vue'
 import BackgroundArt from '@/components/landing/BackgroundArt.vue'
 
@@ -31,8 +33,14 @@ onMounted(() => {
       <!-- App Preview / Product Demo -->
       <AppPreview />
 
+      <!-- Data Sources Section -->
+      <DataSourcesSection />
+
       <!-- Features Section -->
       <FeaturesSection />
+
+      <!-- Integrations Section -->
+      <IntegrationsSection />
     </main>
 
     <!-- Footer -->
