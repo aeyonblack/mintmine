@@ -45,12 +45,12 @@ import FeatureCard from './FeatureCard.vue'
         <!-- Feature 2: Filter -->
         <FeatureCard
           :icon="Trash2"
-          title="Trash Filter™"
+          title="The Refinery"
           :step="2"
           accent-color="pain"
         >
-          Our local AI model (<span class="text-mint font-mono text-sm">all-MiniLM-L6-v2</span>) kills
-          <span class="text-pain font-medium">90% of spam</span> before you ever see it. No "Great post!" noise.
+          Our local AI model (<span class="text-mint font-mono text-sm">all-MiniLM-L6-v2</span>) filters out
+          <span class="text-pain font-medium">90% of noise</span> before you ever see it. Pure signal only.
         </FeatureCard>
 
         <!-- Feature 3: Cluster -->
