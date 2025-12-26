@@ -8,11 +8,19 @@ const supabasePublishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 const supabase = createClient(supabaseUrl, supabasePublishableKey)
 
 const email = ref('')
+const botField = ref('') // Honeypot to catch bots
 const loading = ref(false)
 const status = ref<'idle' | 'success' | 'error'>('idle')
 const errorMessage = ref('')
 
 const joinWaitlist = async () => {
+  // Bot detection: If the honeypot field is filled, it's a bot
+  // Pretend it worked so the bot goes away
+  if (botField.value) {
+    status.value = 'success'
+    return
+  }
+
   if (!email.value || !email.value.includes('@')) {
     errorMessage.value = 'Please enter a valid email address'
     status.value = 'error'
@@ -69,6 +77,17 @@ const joinWaitlist = async () => {
 
     <!-- Form -->
     <form v-else @submit.prevent="joinWaitlist" class="space-y-3">
+      <!-- Honeypot field - hidden from humans, visible to bots -->
+      <input
+        v-model="botField"
+        type="text"
+        name="favorite_color"
+        tabindex="-1"
+        autocomplete="off"
+        style="opacity: 0; position: absolute; top: 0; left: 0; height: 0; width: 0; z-index: -1;"
+        aria-hidden="true"
+      />
+
       <div class="flex flex-col sm:flex-row gap-3">
         <input
           v-model="email"
