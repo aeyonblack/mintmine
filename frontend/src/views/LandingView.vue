@@ -36,7 +36,11 @@ onMounted(() => {
     </main>
 
     <!-- Footer -->
-    <LandingFooter author-name="Tanya Masvita" author-url="https://ravven.dev" />
+    <LandingFooter
+      twitter-url="https://x.com/yourusername"
+      discord-url="https://discord.gg/yourinvite"
+      linkedin-url="https://linkedin.com/in/yourusername"
+    />
   </div>
 </template>
 
