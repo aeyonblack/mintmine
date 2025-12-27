@@ -3,12 +3,7 @@ import { Database, Plus } from 'lucide-vue-next'
 </script>
 
 <template>
-  <section class="relative px-4 sm:px-6 lg:px-8 py-20 sm:py-28 overflow-hidden">
-    <!-- Background accent -->
-    <div
-      class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[1000px] h-[600px] bg-mint/5 rounded-full blur-[150px] pointer-events-none"
-    ></div>
-
+  <section id="sources" class="relative px-4 sm:px-6 lg:px-8 py-20 sm:py-28 overflow-hidden">
     <div class="relative max-w-5xl mx-auto">
       <!-- Section Header -->
       <div class="text-center mb-16 sm:mb-20">
@@ -50,7 +45,7 @@ import { Database, Plus } from 'lucide-vue-next'
 
             <!-- Content -->
             <div class="flex-1 min-w-0">
-              <h3 class="text-xl sm:text-2xl font-bold text-white mb-1">Reddit</h3>
+              <h3 class="text-xl sm:text-2xl font-extrabold text-white mb-1">Reddit</h3>
               <p class="text-slate-400 text-sm sm:text-base">
                 Where users rant honestly. Unfiltered pain from r/SaaS, r/startups, and thousands
                 more.
@@ -95,7 +90,7 @@ import { Database, Plus } from 'lucide-vue-next'
 
             <!-- Content -->
             <div class="flex-1 min-w-0">
-              <h3 class="text-xl sm:text-2xl font-bold text-white mb-1">GitHub Issues</h3>
+              <h3 class="text-xl sm:text-2xl font-extrabold text-white mb-1">GitHub Issues</h3>
               <p class="text-slate-400 text-sm sm:text-base">
                 Feature requests labeled "wontfix". Your competitor's rejected gold.
               </p>
@@ -145,7 +140,7 @@ import { Database, Plus } from 'lucide-vue-next'
 
             <!-- Content -->
             <div class="flex-1 min-w-0">
-              <h3 class="text-xl sm:text-2xl font-bold text-white mb-1">YouTube</h3>
+              <h3 class="text-xl sm:text-2xl font-extrabold text-white mb-1">YouTube</h3>
               <p class="text-slate-400 text-sm sm:text-base">
                 Comments on competitor reviews. Raw reactions to what's missing.
               </p>
@@ -190,7 +185,7 @@ import { Database, Plus } from 'lucide-vue-next'
 
             <!-- Content -->
             <div class="flex-1 min-w-0">
-              <h3 class="text-xl sm:text-2xl font-bold text-white mb-1">App Store</h3>
+              <h3 class="text-xl sm:text-2xl font-extrabold text-white mb-1">App Store</h3>
               <p class="text-slate-400 text-sm sm:text-base">
                 1-3 star iOS reviews. The brutal truth Apple users won't sugarcoat.
               </p>
@@ -275,7 +270,7 @@ import { Database, Plus } from 'lucide-vue-next'
 
             <!-- Content -->
             <div class="flex-1 min-w-0">
-              <h3 class="text-xl sm:text-2xl font-bold text-white mb-1">Google Play</h3>
+              <h3 class="text-xl sm:text-2xl font-extrabold text-white mb-1">Google Play</h3>
               <p class="text-slate-400 text-sm sm:text-base">
                 Android reviews with device-specific bugs. The fragmentation frustration.
               </p>
@@ -342,7 +337,7 @@ import { Database, Plus } from 'lucide-vue-next'
 
             <!-- Content -->
             <div class="flex-1">
-              <h3 class="text-xl sm:text-2xl font-bold text-slate-400 mb-1">And More Coming</h3>
+              <h3 class="text-xl sm:text-2xl font-extrabold text-slate-400 mb-1">And More Coming</h3>
               <p class="text-slate-500 text-sm sm:text-base">
                 Product Hunt launches, Chrome Web Store reviews, Hacker News threads, and more
                 sources on the roadmap.
