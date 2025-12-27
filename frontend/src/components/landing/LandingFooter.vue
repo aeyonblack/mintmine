@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Pickaxe } from 'lucide-vue-next'
+import LogoSvg from '@/assets/logo_mintmine.svg'
 
 defineProps<{
   companyName?: string
@@ -17,12 +17,8 @@ const currentYear = new Date().getFullYear()
         <!-- Logo & Copyright -->
         <div class="flex items-center gap-4">
           <div class="flex items-center gap-2">
-            <div
-              class="w-7 h-7 bg-gradient-to-br from-mint to-mint-dim rounded-lg flex items-center justify-center text-strata-950"
-            >
-              <Pickaxe :size="14" stroke-width="2.5" />
-            </div>
-            <span class="font-semibold text-slate-400">{{ companyName || 'MintMine' }}</span>
+            <img :src="LogoSvg" alt="MintMine" class="h-6 w-auto" />
+            <span class="font-bold text-slate-400">{{ companyName || 'MintMine' }}</span>
           </div>
           <span class="text-slate-600">·</span>
           <p class="text-slate-500 text-sm">
