@@ -1,10 +1,9 @@
 @import 'tailwindcss';
-@import '@fontsource/inter/400.css';
-@import '@fontsource/inter/500.css';
-@import '@fontsource/inter/600.css';
-@import '@fontsource/inter/700.css';
-@import '@fontsource/inter/800.css';
-@import '@fontsource/inter/900.css';
+@import '@fontsource/plus-jakarta-sans/400.css';
+@import '@fontsource/plus-jakarta-sans/500.css';
+@import '@fontsource/plus-jakarta-sans/600.css';
+@import '@fontsource/plus-jakarta-sans/700.css';
+@import '@fontsource/plus-jakarta-sans/800.css';
 
 /* Custom Theme for Tailwind v4 */
 @theme {
@@ -15,18 +14,18 @@
   --color-mint-50: #F0FDF4;
   --color-mint-900: #14532D;
 
-  /* Dark Mode Base */
-  --color-strata-950: #020617;
-  --color-strata-900: #0F172A;
-  --color-strata-800: #1E293B;
-  --color-strata-700: #334155;
+  /* Dark Mode Base - Almost black matte gray */
+  --color-strata-950: #0a0a0a;
+  --color-strata-900: #121212;
+  --color-strata-800: #1a1a1a;
+  --color-strata-700: #2a2a2a;
 
   /* Semantic Colors */
   --color-pain: #F43F5E;
   --color-gold: #FBBF24;
 
   /* Font Family */
-  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
 
   /* Custom Animations */
   --animate-blob: blob 7s infinite;
