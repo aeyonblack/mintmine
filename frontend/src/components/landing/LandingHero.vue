@@ -6,8 +6,31 @@ const mintWords = ['Product.', 'Feature.', 'Startup.', 'Idea.']
 </script>
 
 <template>
-  <section id="waitlist" class="relative pt-32 pb-16 sm:pt-40 sm:pb-24 px-4 sm:px-6 lg:px-8">
-    <div class="max-w-4xl mx-auto text-center">
+  <section id="waitlist" class="relative pt-32 pb-16 sm:pt-40 sm:pb-24 px-4 sm:px-6 lg:px-8 overflow-hidden">
+    <!-- Hexagon Honeycomb Pattern -->
+    <div class="absolute inset-0 opacity-[0.055] pointer-events-none">
+      <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern id="hero-hexagons" width="56" height="100" patternUnits="userSpaceOnUse" patternTransform="scale(1)">
+            <path
+              d="M28 66L0 50L0 16L28 0L56 16L56 50L28 66L28 100"
+              fill="none"
+              stroke="#00DC82"
+              stroke-width="0.5"
+            />
+            <path
+              d="M28 0L28 34L0 50L0 84L28 100L56 84L56 50L28 34"
+              fill="none"
+              stroke="#00DC82"
+              stroke-width="0.5"
+            />
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#hero-hexagons)" />
+      </svg>
+    </div>
+
+    <div class="relative max-w-4xl mx-auto text-center">
       <!-- Status Badge -->
       <div
         class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-strata-800/80 border border-strata-700 text-sm font-medium text-mint-glow mb-8 backdrop-blur-sm animate-fade-up"

@@ -12,8 +12,31 @@ import {
 </script>
 
 <template>
-  <section class="relative px-4 sm:px-6 lg:px-8 pb-20 sm:pb-32">
-    <div class="max-w-5xl mx-auto animate-fade-up" style="animation-delay: 400ms">
+  <section class="relative px-4 sm:px-6 lg:px-8 pb-20 sm:pb-32 overflow-hidden">
+    <!-- Hexagon Honeycomb Pattern -->
+    <div class="absolute inset-0 opacity-[0.045] pointer-events-none">
+      <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern id="preview-hexagons" width="56" height="100" patternUnits="userSpaceOnUse" patternTransform="scale(0.8)">
+            <path
+              d="M28 66L0 50L0 16L28 0L56 16L56 50L28 66L28 100"
+              fill="none"
+              stroke="#00DC82"
+              stroke-width="0.5"
+            />
+            <path
+              d="M28 0L28 34L0 50L0 84L28 100L56 84L56 50L28 34"
+              fill="none"
+              stroke="#00DC82"
+              stroke-width="0.5"
+            />
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#preview-hexagons)" />
+      </svg>
+    </div>
+
+    <div class="relative max-w-5xl mx-auto animate-fade-up" style="animation-delay: 400ms">
       <!-- Browser Window -->
       <div
         class="relative bg-strata-900 border border-strata-700 rounded-2xl shadow-2xl shadow-black/50 overflow-hidden"
