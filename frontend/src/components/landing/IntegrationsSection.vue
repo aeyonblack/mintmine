@@ -3,12 +3,7 @@ import { ArrowRight, Zap } from 'lucide-vue-next'
 </script>
 
 <template>
-  <section class="relative px-4 sm:px-6 lg:px-8 py-20 sm:py-28 overflow-hidden">
-    <!-- Background -->
-    <div
-      class="absolute inset-0 bg-gradient-to-b from-transparent via-mint/5 to-transparent pointer-events-none"
-    ></div>
-
+  <section id="integrations" class="relative px-4 sm:px-6 lg:px-8 py-20 sm:py-28 overflow-hidden">
     <div class="relative max-w-5xl mx-auto">
       <!-- Section Header -->
       <div class="text-center mb-12 sm:mb-16">
@@ -34,11 +29,6 @@ import { ArrowRight, Zap } from 'lucide-vue-next'
       <div
         class="relative bg-strata-900/80 backdrop-blur-sm rounded-3xl border border-strata-700/50 p-6 sm:p-10 overflow-hidden"
       >
-        <!-- Glow effect -->
-        <div
-          class="absolute top-0 right-0 w-96 h-96 bg-mint/10 rounded-full blur-[100px] pointer-events-none"
-        ></div>
-
         <div class="relative flex flex-col lg:flex-row items-center gap-8 lg:gap-12">
           <!-- Left: MintMine Finding -->
           <div class="flex-1 w-full">
@@ -49,7 +39,7 @@ import { ArrowRight, Zap } from 'lucide-vue-next'
               <div class="flex items-start gap-3">
                 <div class="w-2 h-2 rounded-full bg-pain mt-2 flex-shrink-0"></div>
                 <div class="flex-1 min-w-0">
-                  <p class="text-white font-semibold mb-1">Missing Dark Mode</p>
+                  <p class="text-white font-bold mb-1">Missing Dark Mode</p>
                   <p class="text-slate-400 text-sm mb-3">
                     23 complaints across Reddit, App Store, and GitHub Issues
                   </p>
@@ -132,7 +122,7 @@ import { ArrowRight, Zap } from 'lucide-vue-next'
                 </svg>
               </div>
               <div>
-                <p class="text-white font-semibold">GitHub</p>
+                <p class="text-white font-bold">GitHub</p>
                 <p class="text-slate-500 text-xs">Issues & Projects</p>
               </div>
             </div>
@@ -149,7 +139,7 @@ import { ArrowRight, Zap } from 'lucide-vue-next'
                 </svg>
               </div>
               <div>
-                <p class="text-white font-semibold">GitLab</p>
+                <p class="text-white font-bold">GitLab</p>
                 <p class="text-slate-500 text-xs">Issues & Boards</p>
               </div>
             </div>
@@ -166,7 +156,7 @@ import { ArrowRight, Zap } from 'lucide-vue-next'
                 </svg>
               </div>
               <div>
-                <p class="text-slate-400 font-semibold">Jira</p>
+                <p class="text-slate-400 font-bold">Jira</p>
                 <p class="text-slate-600 text-xs">Coming Soon</p>
               </div>
             </div>
@@ -184,7 +174,7 @@ import { ArrowRight, Zap } from 'lucide-vue-next'
                 </svg>
               </div>
               <div>
-                <p class="text-slate-400 font-semibold">Linear</p>
+                <p class="text-slate-400 font-bold">Linear</p>
                 <p class="text-slate-600 text-xs">Coming Soon</p>
               </div>
             </div>
