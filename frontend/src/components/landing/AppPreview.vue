@@ -14,11 +14,6 @@ import {
 <template>
   <section class="relative px-4 sm:px-6 lg:px-8 pb-20 sm:pb-32">
     <div class="max-w-5xl mx-auto animate-fade-up" style="animation-delay: 400ms">
-      <!-- Glow Effect -->
-      <div
-        class="absolute -inset-4 bg-gradient-to-r from-mint/20 via-mint/10 to-blue-600/20 rounded-3xl blur-2xl opacity-40"
-      ></div>
-
       <!-- Browser Window -->
       <div
         class="relative bg-strata-900 border border-strata-700 rounded-2xl shadow-2xl shadow-black/50 overflow-hidden"
@@ -138,7 +133,7 @@ import {
               >
                 HIGH DEMAND
               </div>
-              <div class="font-semibold text-white mb-1">Offline Mode</div>
+              <div class="font-bold text-white mb-1">Offline Mode</div>
               <p class="text-xs text-slate-400 mb-3 leading-relaxed">
                 42 users on Reddit asked for offline support in the last 30 days.
               </p>
@@ -174,7 +169,7 @@ import {
                 <span class="text-[10px] text-mint bg-mint/10 px-1.5 py-0.5 rounded">TRENDING</span>
                 <span class="text-xs text-mint font-mono">Score: 87</span>
               </div>
-              <div class="font-medium text-sm text-white mb-1">API Webhooks</div>
+              <div class="font-bold text-sm text-white mb-1">API Webhooks</div>
               <p class="text-xs text-slate-400">28 requests across 3 platforms</p>
             </div>
 
@@ -184,7 +179,7 @@ import {
                 <span class="text-[10px] text-slate-500 bg-strata-700 px-1.5 py-0.5 rounded">NEW</span>
                 <span class="text-xs text-slate-500 font-mono">Score: 72</span>
               </div>
-              <div class="font-medium text-sm text-slate-400">Dark Mode</div>
+              <div class="font-bold text-sm text-slate-400">Dark Mode</div>
             </div>
           </div>
 
