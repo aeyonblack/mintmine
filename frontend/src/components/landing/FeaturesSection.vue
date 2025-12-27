@@ -4,6 +4,7 @@ import { Pickaxe, ArrowDown, Filter, Brain, ChevronRight } from 'lucide-vue-next
 
 <template>
   <section
+    id="pipeline"
     class="relative px-4 sm:px-6 lg:px-8 py-20 sm:py-28 border-t border-strata-800 overflow-hidden"
   >
     <!-- Background grid pattern -->
@@ -65,7 +66,7 @@ import { Pickaxe, ArrowDown, Filter, Brain, ChevronRight } from 'lucide-vue-next
                 <Pickaxe :size="28" class="text-mint" />
               </div>
 
-              <h3 class="text-2xl font-bold text-white mb-3">Ingest</h3>
+              <h3 class="text-2xl font-extrabold text-white mb-3">Ingest</h3>
 
               <!-- Terminal-like display -->
               <div class="bg-strata-950 rounded-lg p-3 font-mono text-xs mb-4 border border-strata-800 h-[140px]">
@@ -131,7 +132,7 @@ import { Pickaxe, ArrowDown, Filter, Brain, ChevronRight } from 'lucide-vue-next
                 <Filter :size="28" class="text-pain" />
               </div>
 
-              <h3 class="text-2xl font-bold text-white mb-3">Filter</h3>
+              <h3 class="text-2xl font-extrabold text-white mb-3">Filter</h3>
 
               <!-- Terminal-like display -->
               <div class="bg-strata-950 rounded-lg p-3 font-mono text-xs mb-4 border border-strata-800 h-[140px]">
@@ -196,7 +197,7 @@ import { Pickaxe, ArrowDown, Filter, Brain, ChevronRight } from 'lucide-vue-next
                 <Brain :size="28" class="text-gold" />
               </div>
 
-              <h3 class="text-2xl font-bold text-white mb-3">Cluster</h3>
+              <h3 class="text-2xl font-extrabold text-white mb-3">Cluster</h3>
 
               <!-- Terminal-like display -->
               <div class="bg-strata-950 rounded-lg p-3 font-mono text-xs mb-4 border border-strata-800 h-[140px]">
