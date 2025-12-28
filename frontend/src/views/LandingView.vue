@@ -23,7 +23,9 @@ onMounted(() => {
     <BackgroundArt />
 
     <!-- Navigation -->
-    <LandingNavbar github-url="https://github.com/yourusername/mintmine" />
+    <LandingNavbar
+      github-url="https://github.com/aeyonblack/mintmine-community/tree/master?tab=readme-ov-file"
+    />
 
     <!-- Main Content -->
     <main class="relative z-10">
@@ -45,8 +47,9 @@ onMounted(() => {
 
     <!-- Footer -->
     <LandingFooter
-      twitter-url="https://x.com/yourusername"
-      linkedin-url="https://linkedin.com/in/yourusername"
+      twitter-url="https://x.com/tanya_masvita"
+      linkedin-url="https://www.linkedin.com/in/tanya-masvita/"
+      github-url="https://github.com/aeyonblack/mintmine-community"
     />
   </div>
 </template>
