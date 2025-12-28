@@ -1,37 +1,97 @@
 @import 'tailwindcss';
+@import '@fontsource/plus-jakarta-sans/400.css';
+@import '@fontsource/plus-jakarta-sans/500.css';
+@import '@fontsource/plus-jakarta-sans/600.css';
+@import '@fontsource/plus-jakarta-sans/700.css';
+@import '@fontsource/plus-jakarta-sans/800.css';
 
-@import './base.css';
+/* Custom Theme for Tailwind v4 */
+@theme {
+  /* Brand Colors */
+  --color-mint: #00DC82;
+  --color-mint-glow: #34D399;
+  --color-mint-dim: #047857;
+  --color-mint-50: #F0FDF4;
+  --color-mint-900: #14532D;
 
+  /* Dark Mode Base - Almost black matte gray */
+  --color-strata-950: #0a0a0a;
+  --color-strata-900: #121212;
+  --color-strata-800: #1a1a1a;
+  --color-strata-700: #2a2a2a;
+
+  /* Semantic Colors */
+  --color-pain: #F43F5E;
+  --color-gold: #FBBF24;
+
+  /* Font Family */
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+
+  /* Custom Animations */
+  --animate-blob: blob 7s infinite;
+  --animate-fade-up: fadeUp 0.5s ease-out forwards;
+
+  @keyframes blob {
+    0% { transform: translate(0px, 0px) scale(1); }
+    33% { transform: translate(30px, -50px) scale(1.1); }
+    66% { transform: translate(-20px, 20px) scale(0.9); }
+    100% { transform: translate(0px, 0px) scale(1); }
+  }
+
+  @keyframes fadeUp {
+    0% { opacity: 0; transform: translateY(20px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+}
+
+/* Base Styles */
+html {
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-strata-950);
+  color: #e2e8f0;
+}
+
+/* Remove default Vue scaffolding styles */
 #app {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 2rem;
-  font-weight: normal;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
 }
 
-a,
-.green {
-  text-decoration: none;
-  color: hsla(160, 100%, 37%, 1);
-  transition: 0.4s;
-  padding: 3px;
+/* Custom scrollbar for dark theme */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
 }
 
-@media (hover: hover) {
-  a:hover {
-    background-color: hsla(160, 100%, 37%, 0.2);
-  }
+::-webkit-scrollbar-track {
+  background: var(--color-strata-900);
 }
 
-@media (min-width: 1024px) {
-  body {
-    display: flex;
-    place-items: center;
-  }
+::-webkit-scrollbar-thumb {
+  background: var(--color-strata-700);
+  border-radius: 4px;
+}
 
-  #app {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    padding: 0 2rem;
-  }
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-strata-800);
+}
+
+/* Focus styles */
+*:focus-visible {
+  outline: 2px solid var(--color-mint);
+  outline-offset: 2px;
+}
+
+/* Selection colors */
+::selection {
+  background-color: var(--color-mint);
+  color: var(--color-strata-950);
 }
