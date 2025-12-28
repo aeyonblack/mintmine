@@ -38,6 +38,7 @@ const joinWaitlist = async () => {
       if (error.code === '23505') {
         errorMessage.value = "You're already on the list!"
         status.value = 'success'
+        localStorage.setItem('mintmine_waitlist_joined', 'true')
       } else {
         errorMessage.value = 'Something went wrong. Please try again.'
         status.value = 'error'
@@ -45,6 +46,7 @@ const joinWaitlist = async () => {
     } else {
       status.value = 'success'
       email.value = ''
+      localStorage.setItem('mintmine_waitlist_joined', 'true')
     }
   } catch {
     errorMessage.value = 'Network error. Please try again.'
@@ -84,7 +86,7 @@ const joinWaitlist = async () => {
         name="favorite_color"
         tabindex="-1"
         autocomplete="off"
-        style="opacity: 0; position: absolute; top: 0; left: 0; height: 0; width: 0; z-index: -1;"
+        style="opacity: 0; position: absolute; top: 0; left: 0; height: 0; width: 0; z-index: -1"
         aria-hidden="true"
       />
 
@@ -117,7 +119,7 @@ const joinWaitlist = async () => {
 
       <!-- Subtext -->
       <p class="text-slate-500 text-sm text-center pt-1">
-        Join 200+ builders on the waitlist. No spam, ever.
+        Get early access to the Beta & help shape the roadmap.
       </p>
     </form>
   </div>
