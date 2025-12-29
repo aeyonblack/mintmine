@@ -6,6 +6,7 @@ import AppPreview from '@/components/landing/AppPreview.vue'
 import DataSourcesSection from '@/components/landing/DataSourcesSection.vue'
 import FeaturesSection from '@/components/landing/FeaturesSection.vue'
 import IntegrationsSection from '@/components/landing/IntegrationsSection.vue'
+import PricingSection from '@/components/landing/PricingSection.vue'
 import LandingFooter from '@/components/landing/LandingFooter.vue'
 import BackgroundArt from '@/components/landing/BackgroundArt.vue'
 
@@ -43,6 +44,9 @@ onMounted(() => {
 
       <!-- Integrations Section -->
       <IntegrationsSection />
+
+      <!-- Pricing Section -->
+      <PricingSection />
     </main>
 
     <!-- Footer -->
