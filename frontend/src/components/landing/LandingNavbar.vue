@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
-import { Github, ChevronRight } from 'lucide-vue-next'
+import { Github, ChevronRight, ChevronDown, Database, Workflow, Rocket } from 'lucide-vue-next'
 import LogoSvg from '@/assets/logo_mintmine.svg'
 
 defineProps<{
@@ -10,16 +10,18 @@ defineProps<{
 const isVisible = ref(true)
 const isScrolled = ref(false)
 const activeSection = ref('')
+const featuresOpen = ref(false)
 let lastScrollY = 0
 let ticking = false
 
-const navLinks = [
-  { id: 'sources', label: 'Sources', icon: '⛏️' },
-  { id: 'pipeline', label: 'Pipeline', icon: '⚡' },
-  { id: 'integrations', label: 'Ship', icon: '🚀' },
+const featureLinks = [
+  { id: 'sources', label: 'Data Sources', description: '6+ platforms', icon: Database },
+  { id: 'pipeline', label: 'AI Pipeline', description: 'Filter & cluster', icon: Workflow },
+  { id: 'integrations', label: 'Integrations', description: 'Ship to your tools', icon: Rocket },
 ]
 
 const scrollToSection = (id: string) => {
+  featuresOpen.value = false
   const element = document.getElementById(id)
   if (element) {
     const offset = 100
@@ -43,13 +45,14 @@ const handleScroll = () => {
         isVisible.value = true
       } else if (currentScrollY > lastScrollY && currentScrollY > 100) {
         isVisible.value = false
+        featuresOpen.value = false
       }
 
       // Add background when scrolled
       isScrolled.value = currentScrollY > 20
 
       // Update active section
-      const sections = ['integrations', 'pipeline', 'sources', 'waitlist']
+      const sections = ['pricing', 'integrations', 'pipeline', 'sources', 'waitlist']
       for (const id of sections) {
         const element = document.getElementById(id)
         if (element) {
@@ -68,12 +71,21 @@ const handleScroll = () => {
   }
 }
 
+const handleClickOutside = (e: MouseEvent) => {
+  const target = e.target as HTMLElement
+  if (!target.closest('.features-dropdown')) {
+    featuresOpen.value = false
+  }
+}
+
 onMounted(() => {
   window.addEventListener('scroll', handleScroll, { passive: true })
+  document.addEventListener('click', handleClickOutside)
 })
 
 onUnmounted(() => {
   window.removeEventListener('scroll', handleScroll)
+  document.removeEventListener('click', handleClickOutside)
 })
 </script>
 
@@ -105,23 +117,91 @@ onUnmounted(() => {
 
         <!-- Center Navigation -->
         <div class="flex items-center gap-1">
+          <!-- Features Dropdown -->
+          <div class="relative features-dropdown">
+            <button
+              @click.stop="featuresOpen = !featuresOpen"
+              class="group relative px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 flex items-center gap-1"
+              :class="[
+                ['sources', 'pipeline', 'integrations'].includes(activeSection)
+                  ? 'text-mint'
+                  : 'text-slate-400 hover:text-white'
+              ]"
+            >
+              <span class="hidden sm:inline">Features</span>
+              <span class="sm:hidden">⚡</span>
+              <ChevronDown
+                :size="14"
+                class="transition-transform duration-200"
+                :class="featuresOpen ? 'rotate-180' : ''"
+              />
+            </button>
+
+            <!-- Dropdown Menu -->
+            <Transition
+              enter-active-class="transition duration-200 ease-out"
+              enter-from-class="opacity-0 -translate-y-2"
+              enter-to-class="opacity-100 translate-y-0"
+              leave-active-class="transition duration-150 ease-in"
+              leave-from-class="opacity-100 translate-y-0"
+              leave-to-class="opacity-0 -translate-y-2"
+            >
+              <div
+                v-if="featuresOpen"
+                class="absolute top-full left-1/2 -translate-x-1/2 mt-2 w-64 rounded-xl bg-strata-900 border border-strata-700 shadow-2xl shadow-black/50 overflow-hidden"
+              >
+                <div class="p-2">
+                  <button
+                    v-for="link in featureLinks"
+                    :key="link.id"
+                    @click="scrollToSection(link.id)"
+                    class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-all duration-150 group/item"
+                    :class="[
+                      activeSection === link.id
+                        ? 'bg-mint/10 text-mint'
+                        : 'text-slate-300 hover:bg-strata-800 hover:text-white'
+                    ]"
+                  >
+                    <div
+                      class="w-9 h-9 rounded-lg flex items-center justify-center transition-colors"
+                      :class="[
+                        activeSection === link.id
+                          ? 'bg-mint/20'
+                          : 'bg-strata-800 group-hover/item:bg-strata-700'
+                      ]"
+                    >
+                      <component
+                        :is="link.icon"
+                        :size="18"
+                        :class="activeSection === link.id ? 'text-mint' : 'text-slate-400 group-hover/item:text-white'"
+                      />
+                    </div>
+                    <div>
+                      <p class="font-semibold text-sm">{{ link.label }}</p>
+                      <p class="text-xs text-slate-500">{{ link.description }}</p>
+                    </div>
+                  </button>
+                </div>
+              </div>
+            </Transition>
+          </div>
+
+          <!-- Pricing Link -->
           <button
-            v-for="link in navLinks"
-            :key="link.id"
-            @click="scrollToSection(link.id)"
+            @click="scrollToSection('pricing')"
             class="group relative px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200"
             :class="[
-              activeSection === link.id
+              activeSection === 'pricing'
                 ? 'text-mint'
                 : 'text-slate-400 hover:text-white'
             ]"
           >
-            <span class="hidden sm:inline">{{ link.label }}</span>
-            <span class="sm:hidden">{{ link.icon }}</span>
+            <span class="hidden sm:inline">Pricing</span>
+            <span class="sm:hidden">💎</span>
 
             <!-- Active indicator -->
             <span
-              v-if="activeSection === link.id"
+              v-if="activeSection === 'pricing'"
               class="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-mint"
             ></span>
           </button>
