@@ -9,7 +9,25 @@ const router = createRouter({
       name: 'landing',
       component: LandingView,
     },
+    {
+      path: '/privacy',
+      name: 'privacy',
+      component: () => import('../views/PrivacyView.vue'),
+    },
+    {
+      path: '/terms',
+      name: 'terms',
+      component: () => import('../views/TermsView.vue'),
+    },
+    {
+      path: '/refund',
+      name: 'refund',
+      component: () => import('../views/RefundView.vue'),
+    },
   ],
+  scrollBehavior() {
+    return { top: 0 }
+  },
 })
 
 export default router
