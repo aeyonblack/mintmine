@@ -6,12 +6,21 @@ const mintWords = ['Product.', 'Feature.', 'Startup.', 'Idea.']
 </script>
 
 <template>
-  <section id="waitlist" class="relative pt-32 pb-16 sm:pt-40 sm:pb-24 px-4 sm:px-6 lg:px-8 overflow-hidden">
+  <section
+    id="waitlist"
+    class="relative pt-32 pb-16 sm:pt-40 sm:pb-24 px-4 sm:px-6 lg:px-8 overflow-hidden"
+  >
     <!-- Hexagon Honeycomb Pattern -->
     <div class="absolute inset-0 opacity-[0.055] pointer-events-none">
       <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
         <defs>
-          <pattern id="hero-hexagons" width="56" height="100" patternUnits="userSpaceOnUse" patternTransform="scale(1)">
+          <pattern
+            id="hero-hexagons"
+            width="56"
+            height="100"
+            patternUnits="userSpaceOnUse"
+            patternTransform="scale(1)"
+          >
             <path
               d="M28 66L0 50L0 16L28 0L56 16L56 50L28 66L28 100"
               fill="none"
@@ -66,14 +75,11 @@ const mintWords = ['Product.', 'Feature.', 'Startup.', 'Idea.']
 
       <!-- Subheadline -->
       <p
-        class="text-lg sm:text-xl text-slate-400 mb-10 max-w-2xl mx-auto leading-relaxed animate-fade-up"
+        class="text-lg sm:text-xl text-slate-300 mb-10 max-w-2xl mx-auto leading-relaxed animate-fade-up"
         style="animation-delay: 200ms"
       >
-        The IDE for Market Research. We scan Reddit, GitHub, and App Stores to find the
-        <span class="text-pain font-semibold">bugs</span>,
-        <span class="text-gold font-semibold">pricing complaints</span>, and
-        <span class="text-mint font-semibold">missing features</span>
-        your competitors are ignoring.
+        Stop guessing what to build next. Mine real user frustrations across Reddit, GitHub, Youtube
+        and App Stores.
       </p>
 
       <!-- Waitlist Form -->
