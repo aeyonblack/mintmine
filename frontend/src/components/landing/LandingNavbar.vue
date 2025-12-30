@@ -1,7 +1,15 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
 import { RouterLink } from 'vue-router'
-import { Github, ChevronRight, ChevronDown, Database, Workflow, Rocket, BookOpen } from 'lucide-vue-next'
+import {
+  Github,
+  ChevronRight,
+  ChevronDown,
+  Database,
+  Workflow,
+  Rocket,
+  BookOpen,
+} from 'lucide-vue-next'
 import LogoSvg from '@/assets/logo_mintmine.svg'
 
 defineProps<{
@@ -17,7 +25,7 @@ let ticking = false
 
 const featureLinks = [
   { id: 'sources', label: 'Data Sources', description: '6+ platforms', icon: Database },
-  { id: 'pipeline', label: 'AI Pipeline', description: 'Filter & cluster', icon: Workflow },
+  { id: 'pipeline', label: 'AI Pipeline', description: 'Ingest, filter & cluster', icon: Workflow },
   { id: 'integrations', label: 'Integrations', description: 'Ship to your tools', icon: Rocket },
 ]
 
@@ -29,7 +37,7 @@ const scrollToSection = (id: string) => {
     const elementPosition = element.getBoundingClientRect().top + window.scrollY
     window.scrollTo({
       top: elementPosition - offset,
-      behavior: 'smooth'
+      behavior: 'smooth',
     })
   }
 }
@@ -93,9 +101,7 @@ onUnmounted(() => {
 <template>
   <nav
     class="fixed top-0 left-0 right-0 z-50 transition-all duration-300 ease-out px-4 sm:px-6 lg:px-8 pt-4"
-    :class="[
-      isVisible ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0',
-    ]"
+    :class="[isVisible ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0']"
   >
     <div
       class="max-w-5xl mx-auto rounded-2xl transition-all duration-300"
@@ -113,7 +119,10 @@ onUnmounted(() => {
             alt="MintMine"
             class="h-8 w-auto group-hover:scale-105 transition-transform duration-200"
           />
-          <span class="font-extrabold text-lg tracking-tight text-white group-hover:text-mint transition-colors hidden sm:inline">MintMine</span>
+          <span
+            class="font-extrabold text-lg tracking-tight text-white group-hover:text-mint transition-colors hidden sm:inline"
+            >MintMine</span
+          >
         </a>
 
         <!-- Center Navigation -->
@@ -126,7 +135,7 @@ onUnmounted(() => {
               :class="[
                 ['sources', 'pipeline', 'integrations'].includes(activeSection)
                   ? 'text-mint'
-                  : 'text-slate-400 hover:text-white'
+                  : 'text-slate-400 hover:text-white',
               ]"
             >
               <span class="hidden sm:inline">Features</span>
@@ -160,7 +169,7 @@ onUnmounted(() => {
                     :class="[
                       activeSection === link.id
                         ? 'bg-mint/10 text-mint'
-                        : 'text-slate-300 hover:bg-strata-800 hover:text-white'
+                        : 'text-slate-300 hover:bg-strata-800 hover:text-white',
                     ]"
                   >
                     <div
@@ -168,13 +177,17 @@ onUnmounted(() => {
                       :class="[
                         activeSection === link.id
                           ? 'bg-mint/20'
-                          : 'bg-strata-800 group-hover/item:bg-strata-700'
+                          : 'bg-strata-800 group-hover/item:bg-strata-700',
                       ]"
                     >
                       <component
                         :is="link.icon"
                         :size="18"
-                        :class="activeSection === link.id ? 'text-mint' : 'text-slate-400 group-hover/item:text-white'"
+                        :class="
+                          activeSection === link.id
+                            ? 'text-mint'
+                            : 'text-slate-400 group-hover/item:text-white'
+                        "
                       />
                     </div>
                     <div>
@@ -191,11 +204,7 @@ onUnmounted(() => {
           <button
             @click="scrollToSection('pricing')"
             class="group relative px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200"
-            :class="[
-              activeSection === 'pricing'
-                ? 'text-mint'
-                : 'text-slate-400 hover:text-white'
-            ]"
+            :class="[activeSection === 'pricing' ? 'text-mint' : 'text-slate-400 hover:text-white']"
           >
             <span class="hidden sm:inline">Pricing</span>
             <span class="sm:hidden">💎</span>
