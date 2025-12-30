@@ -119,7 +119,7 @@ const joinWaitlist = async () => {
 
       <!-- Subtext -->
       <p class="text-slate-500 text-sm text-center pt-1">
-        Get early access to the Beta & help shape the roadmap.
+        Get early access & receive <span class="text-mint font-semibold">50% off</span> all pricing plans.
       </p>
     </form>
   </div>
