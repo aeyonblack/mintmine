@@ -7,7 +7,7 @@ onMounted(() => {
   document.documentElement.classList.add('dark')
 })
 
-const lastUpdated = 'December 28, 2024'
+const lastUpdated = 'December 28, 2025'
 </script>
 
 <template>
@@ -34,14 +34,18 @@ const lastUpdated = 'December 28, 2024'
         <section class="mb-10">
           <h2 class="text-2xl font-bold text-white mb-4">Our Commitment</h2>
           <p class="text-slate-300 leading-relaxed">
-            We want you to be completely satisfied with MintMine. If you're not happy with your purchase, we offer a straightforward refund policy.
+            We want you to be completely satisfied with MintMine. If you're not happy with your
+            purchase, we offer a straightforward refund policy.
           </p>
         </section>
 
         <section class="mb-10">
           <h2 class="text-2xl font-bold text-white mb-4">14-Day Money-Back Guarantee</h2>
           <p class="text-slate-300 leading-relaxed">
-            All paid subscriptions come with a <strong class="text-white">14-day money-back guarantee</strong>. If you're not satisfied with MintMine within the first 14 days of your subscription, contact us for a full refund — no questions asked.
+            All paid subscriptions come with a
+            <strong class="text-white">14-day money-back guarantee</strong>. If you're not satisfied
+            with MintMine within the first 14 days of your subscription, contact us for a full
+            refund — no questions asked.
           </p>
         </section>
 
@@ -49,7 +53,10 @@ const lastUpdated = 'December 28, 2024'
           <h2 class="text-2xl font-bold text-white mb-4">How to Request a Refund</h2>
           <p class="text-slate-300 leading-relaxed mb-4">To request a refund:</p>
           <ol class="list-decimal list-inside text-slate-300 space-y-2">
-            <li>Email us at <a href="mailto:hi@mintmine.dev" class="text-mint hover:underline">hi@mintmine.dev</a></li>
+            <li>
+              Email us at
+              <a href="mailto:hi@mintmine.dev" class="text-mint hover:underline">hi@mintmine.dev</a>
+            </li>
             <li>Include your account email and reason for the refund (optional)</li>
             <li>We'll process your refund within 5-7 business days</li>
           </ol>
@@ -58,13 +65,17 @@ const lastUpdated = 'December 28, 2024'
         <section class="mb-10">
           <h2 class="text-2xl font-bold text-white mb-4">After 14 Days</h2>
           <p class="text-slate-300 leading-relaxed">
-            After the 14-day period, we do not offer refunds for the current billing cycle. However, you can cancel your subscription at any time to prevent future charges. Your access will continue until the end of your current billing period.
+            After the 14-day period, we do not offer refunds for the current billing cycle. However,
+            you can cancel your subscription at any time to prevent future charges. Your access will
+            continue until the end of your current billing period.
           </p>
         </section>
 
         <section class="mb-10">
           <h2 class="text-2xl font-bold text-white mb-4">Exceptions</h2>
-          <p class="text-slate-300 leading-relaxed mb-4">Refunds may be granted outside the 14-day window in cases of:</p>
+          <p class="text-slate-300 leading-relaxed mb-4">
+            Refunds may be granted outside the 14-day window in cases of:
+          </p>
           <ul class="list-disc list-inside text-slate-300 space-y-2">
             <li>Duplicate charges or billing errors</li>
             <li>Service unavailability for extended periods</li>
@@ -75,7 +86,8 @@ const lastUpdated = 'December 28, 2024'
         <section class="mb-10">
           <h2 class="text-2xl font-bold text-white mb-4">Cancellation</h2>
           <p class="text-slate-300 leading-relaxed">
-            You can cancel your subscription at any time from your account dashboard or by contacting us. Cancellation takes effect at the end of your current billing period.
+            You can cancel your subscription at any time from your account dashboard or by
+            contacting us. Cancellation takes effect at the end of your current billing period.
           </p>
         </section>
 

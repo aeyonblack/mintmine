@@ -7,7 +7,7 @@ onMounted(() => {
   document.documentElement.classList.add('dark')
 })
 
-const lastUpdated = 'December 28, 2024'
+const lastUpdated = 'December 28, 2025'
 </script>
 
 <template>
@@ -34,20 +34,25 @@ const lastUpdated = 'December 28, 2024'
         <section class="mb-10">
           <h2 class="text-2xl font-bold text-white mb-4">1. Acceptance of Terms</h2>
           <p class="text-slate-300 leading-relaxed">
-            By accessing or using MintMine ("Service"), you agree to be bound by these Terms of Service. If you do not agree to these terms, do not use the Service.
+            By accessing or using MintMine ("Service"), you agree to be bound by these Terms of
+            Service. If you do not agree to these terms, do not use the Service.
           </p>
         </section>
 
         <section class="mb-10">
           <h2 class="text-2xl font-bold text-white mb-4">2. Description of Service</h2>
           <p class="text-slate-300 leading-relaxed">
-            MintMine is a market research tool that aggregates and analyzes publicly available user feedback from various platforms including Reddit, GitHub, YouTube, and app stores. We provide AI-powered insights to help you identify product opportunities.
+            MintMine is a market research tool that aggregates and analyzes publicly available user
+            feedback from various platforms including Reddit, GitHub, YouTube, and app stores. We
+            provide AI-powered insights to help you identify product opportunities.
           </p>
         </section>
 
         <section class="mb-10">
           <h2 class="text-2xl font-bold text-white mb-4">3. User Accounts</h2>
-          <p class="text-slate-300 leading-relaxed mb-4">To use certain features of the Service, you must:</p>
+          <p class="text-slate-300 leading-relaxed mb-4">
+            To use certain features of the Service, you must:
+          </p>
           <ul class="list-disc list-inside text-slate-300 space-y-2">
             <li>Create an account with accurate information</li>
             <li>Maintain the security of your account credentials</li>
@@ -71,7 +76,9 @@ const lastUpdated = 'December 28, 2024'
         <section class="mb-10">
           <h2 class="text-2xl font-bold text-white mb-4">5. Intellectual Property</h2>
           <p class="text-slate-300 leading-relaxed">
-            The Service and its original content, features, and functionality are owned by MintMine and are protected by international copyright, trademark, and other intellectual property laws.
+            The Service and its original content, features, and functionality are owned by MintMine
+            and are protected by international copyright, trademark, and other intellectual property
+            laws.
           </p>
         </section>
 
@@ -89,14 +96,18 @@ const lastUpdated = 'December 28, 2024'
         <section class="mb-10">
           <h2 class="text-2xl font-bold text-white mb-4">7. Limitation of Liability</h2>
           <p class="text-slate-300 leading-relaxed">
-            MintMine shall not be liable for any indirect, incidental, special, consequential, or punitive damages resulting from your use of the Service. Our total liability shall not exceed the amount you paid us in the past 12 months.
+            MintMine shall not be liable for any indirect, incidental, special, consequential, or
+            punitive damages resulting from your use of the Service. Our total liability shall not
+            exceed the amount you paid us in the past 12 months.
           </p>
         </section>
 
         <section class="mb-10">
           <h2 class="text-2xl font-bold text-white mb-4">8. Changes to Terms</h2>
           <p class="text-slate-300 leading-relaxed">
-            We reserve the right to modify these terms at any time. We will notify users of significant changes via email or through the Service. Continued use after changes constitutes acceptance.
+            We reserve the right to modify these terms at any time. We will notify users of
+            significant changes via email or through the Service. Continued use after changes
+            constitutes acceptance.
           </p>
         </section>
 

@@ -7,7 +7,7 @@ onMounted(() => {
   document.documentElement.classList.add('dark')
 })
 
-const lastUpdated = 'December 28, 2024'
+const lastUpdated = 'December 28, 2025'
 </script>
 
 <template>
@@ -34,17 +34,29 @@ const lastUpdated = 'December 28, 2024'
         <section class="mb-10">
           <h2 class="text-2xl font-bold text-white mb-4">1. Introduction</h2>
           <p class="text-slate-300 leading-relaxed">
-            MintMine ("we", "our", or "us") is committed to protecting your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard your information when you use our service.
+            MintMine ("we", "our", or "us") is committed to protecting your privacy. This Privacy
+            Policy explains how we collect, use, disclose, and safeguard your information when you
+            use our service.
           </p>
         </section>
 
         <section class="mb-10">
           <h2 class="text-2xl font-bold text-white mb-4">2. Information We Collect</h2>
-          <p class="text-slate-300 leading-relaxed mb-4">We collect information you provide directly to us:</p>
+          <p class="text-slate-300 leading-relaxed mb-4">
+            We collect information you provide directly to us:
+          </p>
           <ul class="list-disc list-inside text-slate-300 space-y-2">
-            <li><strong>Account Information:</strong> Email address when you join our waitlist or create an account</li>
-            <li><strong>Usage Data:</strong> Information about how you interact with our service</li>
-            <li><strong>Payment Information:</strong> Processed securely through our payment provider (Lemon Squeezy)</li>
+            <li>
+              <strong>Account Information:</strong> Email address when you join our waitlist or
+              create an account
+            </li>
+            <li>
+              <strong>Usage Data:</strong> Information about how you interact with our service
+            </li>
+            <li>
+              <strong>Payment Information:</strong> Processed securely through our payment provider
+              (Lemon Squeezy)
+            </li>
           </ul>
         </section>
 
@@ -63,13 +75,17 @@ const lastUpdated = 'December 28, 2024'
         <section class="mb-10">
           <h2 class="text-2xl font-bold text-white mb-4">4. Data Storage & Security</h2>
           <p class="text-slate-300 leading-relaxed">
-            We use industry-standard security measures to protect your data. Your information is stored on secure servers provided by Supabase. We do not sell your personal information to third parties.
+            We use industry-standard security measures to protect your data. Your information is
+            stored on secure servers provided by Supabase. We do not sell your personal information
+            to third parties.
           </p>
         </section>
 
         <section class="mb-10">
           <h2 class="text-2xl font-bold text-white mb-4">5. Third-Party Services</h2>
-          <p class="text-slate-300 leading-relaxed mb-4">We use the following third-party services:</p>
+          <p class="text-slate-300 leading-relaxed mb-4">
+            We use the following third-party services:
+          </p>
           <ul class="list-disc list-inside text-slate-300 space-y-2">
             <li><strong>Supabase:</strong> Database and authentication</li>
             <li><strong>Lemon Squeezy:</strong> Payment processing</li>
