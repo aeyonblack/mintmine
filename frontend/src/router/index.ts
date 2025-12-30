@@ -1,6 +1,12 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import LandingView from '../views/LandingView.vue'
 
+declare global {
+  interface Window {
+    gtag?: (...args: unknown[]) => void
+  }
+}
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
@@ -8,6 +14,17 @@ const router = createRouter({
       path: '/',
       name: 'landing',
       component: LandingView,
+    },
+    {
+      path: '/blog',
+      name: 'blog',
+      component: () => import('../views/blog/BlogIndexView.vue'),
+    },
+    {
+      path: '/blog/:slug',
+      name: 'blog-post',
+      component: () => import('../views/blog/BlogPostView.vue'),
+      props: true,
     },
     {
       path: '/privacy',
@@ -28,6 +45,15 @@ const router = createRouter({
   scrollBehavior() {
     return { top: 0 }
   },
+})
+
+// Track page views for SPA navigation
+router.afterEach((to) => {
+  if (window.gtag) {
+    window.gtag('config', 'G-C6KY04DMEF', {
+      page_path: to.fullPath,
+    })
+  }
 })
 
 export default router
