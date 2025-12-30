@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* Import Google Fonts - Serif for blog reading */
+@import url('https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;0,8..60,600;0,8..60,700;1,8..60,400;1,8..60,500&display=swap');
+
 /* Custom Theme for Tailwind v4 */
 @theme {
   /* Brand Colors */
@@ -19,8 +22,9 @@
   --color-pain: #F43F5E;
   --color-gold: #FBBF24;
 
-  /* Font Family */
+  /* Font Families */
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-serif: 'Source Serif 4', 'Lora', Georgia, 'Times New Roman', serif;
 
   /* Custom Animations */
   --animate-blob: blob 7s infinite;
@@ -89,4 +93,243 @@ body {
 ::selection {
   background-color: var(--color-mint);
   color: var(--color-strata-950);
+}
+
+/* =====================================================
+   IMMERSIVE BLOG CONTENT STYLING
+   ===================================================== */
+
+.blog-content {
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  line-height: 1.9;
+  color: #c8d0dc;
+  letter-spacing: -0.01em;
+  font-feature-settings: 'liga' 1, 'kern' 1;
+}
+
+/* Paragraph spacing */
+.blog-content p {
+  margin-bottom: 1.75rem;
+  text-align: left;
+}
+
+/* First paragraph - lead style */
+.blog-content > p:first-of-type {
+  font-size: 1.375rem;
+  color: #e2e8f0;
+  line-height: 1.8;
+}
+
+/* Headings - Use sans-serif for contrast */
+.blog-content h1,
+.blog-content h2,
+.blog-content h3,
+.blog-content h4 {
+  font-family: var(--font-sans);
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+  margin-top: 3rem;
+  margin-bottom: 1.25rem;
+}
+
+.blog-content h2 {
+  font-size: 1.875rem;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--color-strata-800);
+}
+
+.blog-content h3 {
+  font-size: 1.5rem;
+  color: #f1f5f9;
+}
+
+.blog-content h4 {
+  font-size: 1.25rem;
+  color: #e2e8f0;
+}
+
+/* Links */
+.blog-content a {
+  color: var(--color-mint);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.2s ease;
+}
+
+.blog-content a:hover {
+  border-bottom-color: var(--color-mint);
+}
+
+/* Strong / Bold */
+.blog-content strong {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* Emphasis / Italic */
+.blog-content em {
+  font-style: italic;
+  color: #e2e8f0;
+}
+
+/* Lists */
+.blog-content ul,
+.blog-content ol {
+  margin-bottom: 1.75rem;
+  padding-left: 1.5rem;
+}
+
+.blog-content li {
+  margin-bottom: 0.75rem;
+  padding-left: 0.5rem;
+}
+
+.blog-content ul li::marker {
+  color: var(--color-mint);
+}
+
+.blog-content ol li::marker {
+  color: var(--color-mint);
+  font-weight: 600;
+}
+
+/* Blockquotes - Elegant callout style */
+.blog-content blockquote {
+  margin: 2.5rem 0;
+  padding: 1.5rem 2rem;
+  background: linear-gradient(135deg, var(--color-strata-900) 0%, var(--color-strata-800) 100%);
+  border-left: 4px solid var(--color-mint);
+  border-radius: 0 1rem 1rem 0;
+  font-style: italic;
+  color: #e2e8f0;
+  font-size: 1.125rem;
+}
+
+.blog-content blockquote p {
+  margin-bottom: 0;
+}
+
+/* Horizontal rule */
+.blog-content hr {
+  margin: 3rem auto;
+  width: 4rem;
+  border: none;
+  border-top: 2px solid var(--color-strata-700);
+}
+
+/* Images with captions */
+.blog-content img {
+  display: block;
+  max-width: 100%;
+  margin: 2.5rem auto;
+  border-radius: 1rem;
+  border: 1px solid var(--color-strata-700);
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+}
+
+/* Image captions (using em after img) */
+.blog-content img + em,
+.blog-content figure figcaption {
+  display: block;
+  text-align: center;
+  font-size: 0.875rem;
+  color: #64748b;
+  margin-top: -1.5rem;
+  margin-bottom: 2rem;
+  font-style: italic;
+}
+
+/* Code blocks */
+.blog-content pre {
+  margin: 2rem 0;
+  padding: 0;
+  background-color: var(--color-strata-900);
+  border: 1px solid var(--color-strata-700);
+  border-radius: 1rem;
+  overflow: hidden;
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.4);
+}
+
+.blog-content pre code {
+  display: block;
+  padding: 1.5rem;
+  overflow-x: auto;
+  font-size: 0.9rem;
+  line-height: 1.75;
+  font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+  letter-spacing: 0;
+}
+
+/* Inline code */
+.blog-content :not(pre) > code {
+  font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+  color: var(--color-mint);
+  background-color: var(--color-strata-800);
+  padding: 0.2rem 0.5rem;
+  border-radius: 0.375rem;
+  font-size: 0.9em;
+  font-weight: 500;
+}
+
+.blog-content :not(pre) > code::before,
+.blog-content :not(pre) > code::after {
+  content: none;
+}
+
+/* Shiki code highlighting */
+.blog-content .shiki {
+  background-color: transparent !important;
+}
+
+.blog-content .shiki code {
+  font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+}
+
+/* Tables */
+.blog-content table {
+  width: 100%;
+  margin: 2rem 0;
+  border-collapse: collapse;
+  font-size: 1rem;
+}
+
+.blog-content th,
+.blog-content td {
+  padding: 1rem;
+  border: 1px solid var(--color-strata-700);
+  text-align: left;
+}
+
+.blog-content th {
+  background-color: var(--color-strata-800);
+  font-family: var(--font-sans);
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.blog-content tr:nth-child(even) {
+  background-color: var(--color-strata-900);
+}
+
+/* Markdown body wrapper from plugin */
+.blog-content .markdown-body {
+  line-height: inherit;
+}
+
+/* =====================================================
+   LEGACY PROSE STYLING (for index cards etc)
+   ===================================================== */
+
+.prose {
+  --tw-prose-body: #94a3b8;
+  --tw-prose-headings: #ffffff;
+  --tw-prose-links: var(--color-mint);
+  --tw-prose-bold: #ffffff;
+  --tw-prose-quotes: #cbd5e1;
+  --tw-prose-quote-borders: var(--color-strata-700);
+  --tw-prose-code: var(--color-mint);
+  --tw-prose-pre-bg: var(--color-strata-900);
+  --tw-prose-hr: var(--color-strata-700);
 }
