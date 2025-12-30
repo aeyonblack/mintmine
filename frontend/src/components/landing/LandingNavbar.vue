@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
-import { Github, ChevronRight, ChevronDown, Database, Workflow, Rocket } from 'lucide-vue-next'
+import { RouterLink } from 'vue-router'
+import { Github, ChevronRight, ChevronDown, Database, Workflow, Rocket, BookOpen } from 'lucide-vue-next'
 import LogoSvg from '@/assets/logo_mintmine.svg'
 
 defineProps<{
@@ -205,6 +206,16 @@ onUnmounted(() => {
               class="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-mint"
             ></span>
           </button>
+
+          <!-- Blog Link -->
+          <RouterLink
+            to="/blog"
+            class="group relative px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 text-slate-400 hover:text-white flex items-center gap-1.5"
+          >
+            <BookOpen :size="14" class="hidden sm:block" />
+            <span class="hidden sm:inline">Blog</span>
+            <span class="sm:hidden">📝</span>
+          </RouterLink>
         </div>
 
         <!-- Right side -->
