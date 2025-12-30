@@ -79,8 +79,8 @@ const mintWords = ['Product Fit.', 'Core Feature.', 'Pricing Model.', 'SaaS Idea
         class="text-lg sm:text-xl text-slate-300 mb-10 max-w-2xl mx-auto leading-relaxed animate-fade-up"
         style="animation-delay: 200ms"
       >
-        Stop guessing what to build next. Mine real user frustrations across Reddit, GitHub, Youtube
-        and App Stores.
+        Stop guessing what to build next. Identify the exact problems users are actively trying to
+        pay to solve right now.
       </p>
 
       <!-- Waitlist Form -->
