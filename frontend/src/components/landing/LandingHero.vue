@@ -2,7 +2,7 @@
 import WaitlistForm from './WaitlistForm.vue'
 import TypewriterText from '../shared/TypewriterText.vue'
 
-const mintWords = ['Product.', 'Feature.', 'Startup.', 'Idea.']
+const mintWords = ['Product Fit.', 'Core Feature.', 'Pricing Model.', 'SaaS Idea.', 'User Demand.']
 </script>
 
 <template>
@@ -58,16 +58,17 @@ const mintWords = ['Product.', 'Feature.', 'Startup.', 'Idea.']
         class="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-black text-white tracking-tight mb-6 leading-[1.1] animate-fade-up"
         style="animation-delay: 100ms"
       >
-        Mine the Internet.
+        Don't Just Guess
         <br class="hidden sm:block" />
         <span
           class="text-transparent bg-clip-text bg-gradient-to-r from-mint via-mint-glow to-teal-300"
         >
-          Mint Your
+          Instantly Validate Your
+          <br class="hidden sm:block" />
           <TypewriterText
             :words="mintWords"
-            :typing-speed="100"
-            :deleting-speed="80"
+            :typing-speed="50"
+            :deleting-speed="60"
             :pause-duration="2000"
           />
         </span>
