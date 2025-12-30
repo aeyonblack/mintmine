@@ -33,15 +33,15 @@ const tiers = [
     monthlyPrice: 29,
     annualPrice: 290,
     icon: Zap,
-    iconBg: 'bg-gold/10',
-    iconColor: 'text-gold',
+    iconBg: 'bg-mint/10',
+    iconColor: 'text-mint',
     cta: 'Start Building',
-    ctaStyle: 'bg-gold hover:bg-yellow-400 text-strata-950',
+    ctaStyle: 'bg-mint hover:bg-mint-glow text-strata-950',
     popular: true,
-    cardGradient: 'bg-gradient-to-b from-gold/10 to-strata-900 border-2 border-gold/30 shadow-2xl shadow-gold/10',
-    badgeStyle: 'bg-gold text-strata-950',
-    checkBg: 'bg-gold/20',
-    checkColor: 'text-gold',
+    cardGradient: 'bg-gradient-to-b from-mint/10 to-strata-900 border-2 border-mint/30 shadow-2xl shadow-mint/10',
+    badgeStyle: 'bg-mint text-strata-950',
+    checkBg: 'bg-mint/20',
+    checkColor: 'text-mint',
     features: [
       { text: '5 projects', included: true, highlight: true },
       { text: 'Reddit + GitHub + App Store', included: true, highlight: true },
@@ -59,8 +59,8 @@ const tiers = [
     monthlyPrice: 79,
     annualPrice: 790,
     icon: Crown,
-    iconBg: 'bg-pain/10',
-    iconColor: 'text-pain',
+    iconBg: 'bg-gold/10',
+    iconColor: 'text-gold',
     cta: 'Go Pro',
     ctaStyle: 'bg-strata-800 hover:bg-strata-700 text-white border border-strata-700',
     popular: false,
@@ -250,21 +250,6 @@ const scrollToWaitlist = () => {
             </ul>
           </div>
         </div>
-      </div>
-
-      <!-- Bottom CTA -->
-      <div class="mt-16 text-center">
-        <p class="text-slate-400 mb-6">
-          Join the waitlist now and get a
-          <span class="text-mint font-semibold">50% discount</span> on any paid plan.
-        </p>
-        <button
-          @click="scrollToWaitlist"
-          class="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-mint hover:bg-mint-glow text-strata-950 font-bold text-lg transition-all shadow-lg shadow-mint/20 hover:shadow-mint/40 hover:scale-[1.02] active:scale-[0.98]"
-        >
-          Get Early Access
-          <ArrowRight :size="20" />
-        </button>
       </div>
     </div>
   </section>
