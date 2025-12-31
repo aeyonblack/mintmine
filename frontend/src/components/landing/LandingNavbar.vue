@@ -9,6 +9,8 @@ import {
   Workflow,
   Rocket,
   BookOpen,
+  Zap,
+  Gem,
 } from 'lucide-vue-next'
 import LogoSvg from '@/assets/logo_mintmine.svg'
 
@@ -138,8 +140,8 @@ onUnmounted(() => {
                   : 'text-slate-400 hover:text-white',
               ]"
             >
+              <Zap :size="14" class="sm:hidden" />
               <span class="hidden sm:inline">Features</span>
-              <span class="sm:hidden">⚡</span>
               <ChevronDown
                 :size="14"
                 class="transition-transform duration-200"
@@ -206,8 +208,8 @@ onUnmounted(() => {
             class="group relative px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200"
             :class="[activeSection === 'pricing' ? 'text-mint' : 'text-slate-400 hover:text-white']"
           >
+            <Gem :size="14" class="sm:hidden" />
             <span class="hidden sm:inline">Pricing</span>
-            <span class="sm:hidden">💎</span>
 
             <!-- Active indicator -->
             <span
@@ -221,9 +223,8 @@ onUnmounted(() => {
             to="/blog"
             class="group relative px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 text-slate-400 hover:text-white flex items-center gap-1.5"
           >
-            <BookOpen :size="14" class="hidden sm:block" />
+            <BookOpen :size="14" />
             <span class="hidden sm:inline">Blog</span>
-            <span class="sm:hidden">📝</span>
           </RouterLink>
         </div>
 

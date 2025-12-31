@@ -60,9 +60,7 @@ const mintWords = ['Product Fit.', 'Core Feature.', 'Pricing Model.', 'SaaS Idea
       >
         Don't Just Guess
         <br class="hidden sm:block" />
-        <span
-          class="text-transparent bg-clip-text bg-gradient-to-r from-mint via-mint-glow to-teal-300"
-        >
+        <span class="gradient-text">
           Instantly Validate Your
           <br class="hidden sm:block" />
           <TypewriterText

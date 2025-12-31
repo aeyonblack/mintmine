@@ -43,6 +43,14 @@
   }
 }
 
+/* Gradient text with iOS Safari fix */
+.gradient-text {
+  background: linear-gradient(to right, #00DC82, #34D399, #14b8a6);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
 /* Base Styles */
 html {
   scroll-behavior: smooth;
