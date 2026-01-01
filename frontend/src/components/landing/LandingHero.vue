@@ -60,6 +60,7 @@ const mintWords = ['Product Fit.', 'Core Feature.', 'Pricing Model.', 'SaaS Idea
       >
         Don't Just Guess
         <br class="hidden sm:block" />
+
         <span class="gradient-text">
           Instantly Validate Your
           <br class="hidden sm:block" />

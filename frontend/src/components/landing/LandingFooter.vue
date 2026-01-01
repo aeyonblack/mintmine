@@ -26,9 +26,9 @@ const scrollToTop = () => {
         <div class="space-y-6">
           <div>
             <h2 class="text-3xl sm:text-4xl font-black text-white mb-3">
-              Ready to Find Your Next
-              <span class="text-transparent bg-clip-text bg-gradient-to-r from-mint to-mint-glow">
-                Big Idea?
+              Stop Building What
+              <span class="gradient-text">
+                Nobody Wants.
               </span>
             </h2>
             <p class="text-slate-400 text-lg">
