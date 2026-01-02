@@ -170,10 +170,34 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <section class="relative px-4 sm:px-6 lg:px-8 pb-24 sm:pb-40 overflow-hidden">
-    <!-- Subtle grid background -->
-    <div class="absolute inset-0 opacity-[0.03] pointer-events-none">
-      <div class="absolute inset-0" style="background-image: linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px); background-size: 60px 60px;"></div>
+  <section class="relative px-4 sm:px-6 lg:px-8 pt-8 sm:pt-12 pb-24 sm:pb-40 overflow-hidden">
+    <!-- Hexagon Honeycomb Pattern (same as hero) -->
+    <div class="absolute inset-0 opacity-[0.055] pointer-events-none">
+      <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern
+            id="preview-hexagons"
+            width="56"
+            height="100"
+            patternUnits="userSpaceOnUse"
+            patternTransform="scale(1)"
+          >
+            <path
+              d="M28 66L0 50L0 16L28 0L56 16L56 50L28 66L28 100"
+              fill="none"
+              stroke="#00DC82"
+              stroke-width="0.5"
+            />
+            <path
+              d="M28 0L28 34L0 50L0 84L28 100L56 84L56 50L28 34"
+              fill="none"
+              stroke="#00DC82"
+              stroke-width="0.5"
+            />
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#preview-hexagons)" />
+      </svg>
     </div>
 
     <div class="relative max-w-5xl mx-auto">
