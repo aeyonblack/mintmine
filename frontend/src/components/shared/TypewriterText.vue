@@ -1,102 +1,112 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 
 const props = withDefaults(
   defineProps<{
     words: string[]
-    typingSpeed?: number
-    deletingSpeed?: number
-    pauseDuration?: number
+    duration?: number
   }>(),
   {
-    typingSpeed: 100,
-    deletingSpeed: 50,
-    pauseDuration: 2000,
+    duration: 3500,
   },
 )
 
-const displayText = ref('')
-const isTyping = ref(true)
-const isActive = ref(false) // True when actively typing/deleting
-const currentWordIndex = ref(0)
+const currentIndex = ref(0)
+const isTransitioning = ref(false)
 
-let timeoutId: ReturnType<typeof setTimeout> | null = null
+let intervalId: ReturnType<typeof setInterval> | null = null
 
-// Cursor should be solid when typing, blinking when idle
-const cursorClass = computed(() =>
-  isActive.value ? 'cursor-solid' : 'cursor-blink'
-)
+const cycleWord = () => {
+  isTransitioning.value = true
 
-const typeWord = () => {
-  const currentWord = props.words[currentWordIndex.value]
-  if (!currentWord) return
+  setTimeout(() => {
+    currentIndex.value = (currentIndex.value + 1) % props.words.length
 
-  if (isTyping.value) {
-    // Typing phase
-    if (displayText.value.length < currentWord.length) {
-      isActive.value = true
-      displayText.value = currentWord.slice(0, displayText.value.length + 1)
-      timeoutId = setTimeout(typeWord, props.typingSpeed)
-    } else {
-      // Finished typing, pause before deleting
-      isActive.value = false
-      isTyping.value = false
-      timeoutId = setTimeout(typeWord, props.pauseDuration)
-    }
-  } else {
-    // Deleting phase
-    if (displayText.value.length > 0) {
-      isActive.value = true
-      displayText.value = displayText.value.slice(0, -1)
-      timeoutId = setTimeout(typeWord, props.deletingSpeed)
-    } else {
-      // Finished deleting, move to next word
-      isActive.value = false
-      isTyping.value = true
-      currentWordIndex.value = (currentWordIndex.value + 1) % props.words.length
-      timeoutId = setTimeout(typeWord, 500)
-    }
-  }
+    // Small delay before removing transition class for enter animation
+    setTimeout(() => {
+      isTransitioning.value = false
+    }, 50)
+  }, 400)
 }
 
 onMounted(() => {
-  typeWord()
+  intervalId = setInterval(cycleWord, props.duration)
 })
 
 onUnmounted(() => {
-  if (timeoutId) {
-    clearTimeout(timeoutId)
+  if (intervalId) {
+    clearInterval(intervalId)
   }
 })
 </script>
 
 <template>
-  <span class="inline-flex items-baseline">
-    <span>{{ displayText }}</span>
+  <span class="word-cycle">
     <span
-      class="inline-block w-[3px] h-[1em] bg-mint ml-0.5 rounded-sm"
-      :class="cursorClass"
-      aria-hidden="true"
-    ></span>
+      class="word"
+      :class="{ 'word-exit': isTransitioning }"
+    >
+      <span class="word-bg"></span>
+      <span class="word-text">{{ words[currentIndex] }}</span>
+    </span>
   </span>
 </template>
 
 <style scoped>
-@keyframes blink {
-  0%, 50% {
-    opacity: 1;
-  }
-  50.1%, 100% {
-    opacity: 0;
-  }
+.word-cycle {
+  display: inline-block;
+  position: relative;
 }
 
-.cursor-blink {
-  animation: blink 530ms ease-in-out infinite;
+.word {
+  display: inline-block;
+  position: relative;
+  padding: 0.05em 0.25em;
+  margin: -0.05em -0.1em;
 }
 
-.cursor-solid {
-  opacity: 1;
-  animation: none;
+.word-bg {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    135deg,
+    rgba(0, 220, 130, 0.12) 0%,
+    rgba(52, 211, 153, 0.08) 50%,
+    rgba(20, 184, 166, 0.12) 100%
+  );
+  border-radius: 0.15em;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(0, 220, 130, 0.15);
+  box-shadow:
+    0 2px 16px rgba(0, 220, 130, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition:
+    transform 0.4s cubic-bezier(0.32, 0, 0.67, 0),
+    opacity 0.4s cubic-bezier(0.32, 0, 0.67, 0);
+}
+
+.word-text {
+  position: relative;
+  z-index: 1;
+  background: linear-gradient(to right, #00DC82, #34D399, #14b8a6);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  transition:
+    transform 0.4s cubic-bezier(0.32, 0, 0.67, 0),
+    opacity 0.4s cubic-bezier(0.32, 0, 0.67, 0),
+    filter 0.4s cubic-bezier(0.32, 0, 0.67, 0);
+}
+
+.word-exit .word-text {
+  opacity: 0;
+  transform: translateY(-12px);
+  filter: blur(6px);
+}
+
+.word-exit .word-bg {
+  opacity: 0;
+  transform: translateY(-6px) scaleY(0.9);
 }
 </style>
