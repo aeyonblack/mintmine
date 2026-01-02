@@ -40,10 +40,14 @@ const scenarios = [
   },
 ]
 
-const currentScenario = computed(() => scenarios[activeScenarioIndex.value])
+const currentScenario = computed(() => scenarios[activeScenarioIndex.value]!)
 
 // Content for each scenario
-const scenarioContent = {
+const scenarioContent: Record<number, {
+  opportunities: { title: string; requests: number; score: number; badge: string; description: string }[]
+  signals: { platform: string; sub: string; text: string; engagement: number; trend: number }[]
+  friction: { type: string; severity: string; text: string; reports: number }[]
+}> = {
   0: {
     // User Demand
     opportunities: [
@@ -97,7 +101,8 @@ const scenarioContent = {
   },
 }
 
-const currentContent = computed(() => scenarioContent[activeScenarioIndex.value as keyof typeof scenarioContent])
+const currentContent = computed(() => scenarioContent[activeScenarioIndex.value]!)
+const featuredOpportunity = computed(() => currentContent.value.opportunities[0]!)
 
 // Animated values
 const searchText = ref('')
@@ -136,13 +141,15 @@ let scenarioInterval: ReturnType<typeof setInterval> | null = null
 
 const switchScenario = () => {
   activeScenarioIndex.value = (activeScenarioIndex.value + 1) % scenarios.length
-  typeSearch(scenarios[activeScenarioIndex.value].query)
+  const scenario = scenarios[activeScenarioIndex.value]!
+  typeSearch(scenario.query)
 
   // Animate numbers for new scenario
   setTimeout(() => {
-    const content = scenarioContent[activeScenarioIndex.value as keyof typeof scenarioContent]
-    animateNumber(content.opportunities[0].requests * 12, (v) => resultsCount.value = v, 1500)
-    animateNumber(content.opportunities[0].score, (v) => opportunityScore.value = v, 1200)
+    const content = scenarioContent[activeScenarioIndex.value]!
+    const firstOpp = content.opportunities[0]!
+    animateNumber(firstOpp.requests * 12, (v) => resultsCount.value = v, 1500)
+    animateNumber(firstOpp.score, (v) => opportunityScore.value = v, 1200)
   }, 500)
 }
 
@@ -152,7 +159,7 @@ onMounted(() => {
   }, 100)
 
   // Initial typing
-  typeSearch(scenarios[0].query)
+  typeSearch(scenarios[0]!.query)
 
   // Initial numbers
   setTimeout(() => {
@@ -316,11 +323,11 @@ onUnmounted(() => {
             <!-- Featured Card -->
             <div class="bg-strata-800 p-3 rounded-lg border border-strata-700 relative overflow-hidden mb-2.5">
               <div class="absolute top-0 right-0 bg-mint text-strata-950 text-[9px] font-bold px-2 py-0.5 rounded-bl-lg">
-                {{ currentContent.opportunities[0].badge }}
+                {{ featuredOpportunity.badge }}
               </div>
 
-              <div class="font-bold text-white mb-1 text-sm">{{ currentContent.opportunities[0].title }}</div>
-              <p class="text-[11px] text-slate-400 mb-2 leading-relaxed">{{ currentContent.opportunities[0].description }}</p>
+              <div class="font-bold text-white mb-1 text-sm">{{ featuredOpportunity.title }}</div>
+              <p class="text-[11px] text-slate-400 mb-2 leading-relaxed">{{ featuredOpportunity.description }}</p>
 
               <div class="flex flex-wrap items-center gap-1 mb-2">
                 <span class="flex items-center gap-1 px-1.5 py-0.5 rounded bg-strata-950 border border-strata-700 text-[9px] text-slate-400">
