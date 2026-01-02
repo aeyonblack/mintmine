@@ -61,16 +61,9 @@ const mintWords = ['Product Fit.', 'Core Feature.', 'Pricing Model.', 'SaaS Idea
         Don't Just Guess
         <br class="hidden sm:block" />
 
-        <span class="gradient-text">
-          Instantly Validate Your
-          <br class="hidden sm:block" />
-          <TypewriterText
-            :words="mintWords"
-            :typing-speed="50"
-            :deleting-speed="60"
-            :pause-duration="2000"
-          />
-        </span>
+        <span class="gradient-text">Instantly Validate Your</span>
+        <br class="hidden sm:block" />
+        <TypewriterText :words="mintWords" :duration="3500" />
       </h1>
 
       <!-- Subheadline -->
