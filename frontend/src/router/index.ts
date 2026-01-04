@@ -27,6 +27,11 @@ const router = createRouter({
       props: true,
     },
     {
+      path: '/validate',
+      name: 'validate',
+      component: () => import('../views/validate/ValidateView.vue'),
+    },
+    {
       path: '/privacy',
       name: 'privacy',
       component: () => import('../views/PrivacyView.vue'),
