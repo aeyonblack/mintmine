@@ -91,10 +91,23 @@ body {
   background: var(--color-strata-800);
 }
 
-/* Focus styles */
+/* Focus styles - subtle for developer tools */
 *:focus-visible {
-  outline: 2px solid var(--color-mint);
-  outline-offset: 2px;
+  outline: none;
+}
+
+/* Keep focus ring for buttons and interactive elements, but not inputs */
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible {
+  outline: 1px solid var(--color-mint);
+  outline-offset: 1px;
+}
+
+/* Text inputs get subtle border change instead */
+input:focus,
+textarea:focus {
+  outline: none;
 }
 
 /* Selection colors */
