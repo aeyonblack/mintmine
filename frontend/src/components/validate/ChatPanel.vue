@@ -239,21 +239,27 @@ const orderedEntries = computed(() => {
           </div>
         </div>
 
-        <div class="flex items-center gap-2 bg-strata-900/60 rounded-xl border border-strata-700/40 focus-within:border-strata-600 transition-colors">
-          <input
+        <div class="flex flex-col gap-2 bg-strata-900/60 rounded-xl border border-strata-700/40 focus-within:border-strata-600 transition-colors p-2">
+          <textarea
             v-model="query"
-            type="text"
             placeholder="Continue researching..."
-            class="flex-1 bg-transparent text-sm text-white placeholder:text-slate-600 px-4 py-3 outline-none"
-            @keydown.enter="handleSubmit"
+            class="w-full bg-transparent text-sm text-white placeholder:text-slate-600 outline-none resize-none min-h-[28px] font-mono leading-relaxed"
+            @keydown.enter="e => {
+              if (e.metaKey || e.ctrlKey) {
+                handleSubmit()
+              }
+            }"
           />
-          <button
-            @click="handleSubmit"
-            :disabled="!query.trim()"
-            class="m-1.5 p-2 rounded-lg bg-mint hover:bg-mint-dark text-strata-950 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-          >
-            <Send :size="16" />
-          </button>
+          <div class="flex justify-between items-center">
+             <span class="text-[10px] text-slate-600 font-mono pl-1">CMD + ENTER</span>
+             <button
+               @click="handleSubmit"
+               :disabled="!query.trim()"
+               class="p-1.5 rounded-lg bg-mint hover:bg-mint-dark text-strata-950 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+             >
+               <Send :size="14" />
+             </button>
+          </div>
         </div>
       </div>
     </template>
