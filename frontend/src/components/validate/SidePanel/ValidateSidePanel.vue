@@ -2,7 +2,6 @@
 import { ref, computed } from 'vue'
 import { Plus, History, FolderOpen, SidebarClose, SidebarOpen } from 'lucide-vue-next'
 import { RouterLink } from 'vue-router'
-import LogoSvg from '@/assets/logo_mintmine.svg'
 import SidePanelHistory from './SidePanelHistory.vue'
 import SidePanelProjects from './SidePanelProjects.vue'
 import { useProjects } from '@/composables/useProjects'
@@ -57,17 +56,12 @@ const handleSelectProject = (project: Project) => {
     class="h-full flex flex-col bg-strata-950 border-r border-strata-800/30 transition-all duration-300 ease-out flex-shrink-0"
     :style="{ width: `${panelWidth}px` }"
   >
-    <!-- Header with Logo -->
+    <!-- Header with Brand Name -->
     <div class="flex items-center h-16 px-4 border-b border-strata-800/30">
       <RouterLink
         to="/"
-        class="flex items-center gap-3 group flex-1 min-w-0"
+        class="flex items-center group flex-1 min-w-0"
       >
-        <img
-          :src="LogoSvg"
-          alt="MintMine"
-          class="h-7 w-7 flex-shrink-0 group-hover:scale-110 transition-transform"
-        />
         <span
           v-if="isExpanded"
           class="font-bold text-lg text-white group-hover:text-mint transition-colors truncate tracking-tight"
