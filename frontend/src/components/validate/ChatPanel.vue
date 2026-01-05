@@ -60,8 +60,8 @@ const orderedEntries = computed(() => {
     >
       <!-- Hero -->
       <div class="text-center mb-8">
-        <h1 class="text-2xl sm:text-3xl font-bold text-white mb-2">What are you building?</h1>
-        <p class="text-slate-500 text-sm">Describe your idea and we'll find real user feedback.</p>
+        <h1 class="text-2xl sm:text-3xl font-bold text-white mb-2">Hey there!</h1>
+        <p class="text-slate-500 text-sm">Validate your idea with real user feedback.</p>
       </div>
 
       <!-- Search Input -->
