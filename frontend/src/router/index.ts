@@ -16,6 +16,11 @@ const router = createRouter({
       component: LandingView,
     },
     {
+      path: '/v1',
+      name: 'landing-variant-a',
+      component: () => import('../views/LandingViewVariantA.vue'),
+    },
+    {
       path: '/blog',
       name: 'blog',
       component: () => import('../views/blog/BlogIndexView.vue'),
