@@ -25,7 +25,7 @@ module.exports = {
         gold: '#FBBF24', // Amber-400 (For Pricing/Money)
       },
       fontFamily: {
-        sans: ['Inter', 'sans-serif'],
+        sans: ['Unbounded', 'sans-serif'],
       },
       animation: {
         blob: 'blob 7s infinite',
@@ -52,8 +52,22 @@ module.exports = {
           '0%': { opacity: '0' },
           '100%': { opacity: '1' },
         },
+        marquee: {
+          '0%': { transform: 'translateX(0%)' },
+          '100%': { transform: 'translateX(-50%)' },
+        },
+        marqueeReverse: {
+          '0%': { transform: 'translateX(-50%)' },
+          '100%': { transform: 'translateX(0%)' },
+        },
       },
-    },
-  },
+      animation: {
+        blob: 'blob 7s infinite',
+        'fade-up': 'fadeUp 0.5s ease-out forwards',
+        'slide-in-right': 'slideInRight 0.3s ease-out',
+        'fade-in': 'fadeIn 0.4s ease-out',
+        marquee: 'marquee 60s linear infinite',
+        'marquee-reverse': 'marqueeReverse 60s linear infinite',
+      },
   plugins: [],
 }
