@@ -4,9 +4,9 @@ Mine conversations about anything using Reddit's API.
 """
 
 import re
-from datetime import datetime, timedelta
-from typing import List, Optional, Literal
 from dataclasses import dataclass
+from datetime import datetime
+from typing import List, Optional, Literal
 
 import httpx
 
@@ -54,6 +54,8 @@ class RedditCommentData:
     created_utc: str
     permalink: str
     is_high_intent: bool = False
+    parent_id: Optional[str] = None
+    depth: int = 0
 
     def to_dict(self):
         return {
@@ -63,7 +65,9 @@ class RedditCommentData:
             "score": self.score,
             "created_utc": self.created_utc,
             "permalink": f"https://reddit.com{self.permalink}",
-            "is_high_intent": self.is_high_intent
+            "is_high_intent": self.is_high_intent,
+            "parent_id": self.parent_id,
+            "depth": self.depth
         }
 
 
@@ -95,12 +99,11 @@ class RedditMiner:
         """
         self.client = httpx.Client(
             headers={
-                "User-Agent": "MintMine Reddit Miner v1.0 (contact@mintmine.dev)"
+                "User-Agent": "MintMine Reddit Miner v1.0 (hi@mintmine.dev)"
             },
             timeout=30.0
         )
         self.base_url = "https://www.reddit.com"
-        print("[RedditMiner] Initialized (no auth required)")
 
     def search(
         self,
@@ -163,6 +166,56 @@ class RedditMiner:
 
         return posts
 
+    def _extract_nested_comments(
+        self,
+        children: List[dict],
+        parent_id: Optional[str] = None,
+        depth: int = 0,
+        high_intent_only: bool = False
+    ) -> List[RedditCommentData]:
+        """
+        Recursively extract comments and their replies.
+
+        Args:
+            children: List of comment objects from Reddit API
+            parent_id: Parent comment ID (None for top-level)
+            depth: Current nesting depth
+            high_intent_only: Filter for high-intent comments only
+
+        Returns:
+            Flat list of all comments including nested replies
+        """
+        comments = []
+
+        for child in children:
+            if child["kind"] == "t1":  # t1 = comment
+                comment_data = child["data"]
+
+                # Parse the comment
+                comment = self._parse_json_comment(comment_data, parent_id, depth)
+
+                # Filter by high intent if requested
+                if high_intent_only and not comment.is_high_intent:
+                    continue
+
+                comments.append(comment)
+
+                # Recursively extract replies if they exist
+                replies = comment_data.get("replies")
+                if replies and isinstance(replies, dict):
+                    # replies is a Listing object with children
+                    reply_children = replies.get("data", {}).get("children", [])
+                    if reply_children:
+                        nested_comments = self._extract_nested_comments(
+                            reply_children,
+                            parent_id=comment.id,
+                            depth=depth + 1,
+                            high_intent_only=high_intent_only
+                        )
+                        comments.extend(nested_comments)
+
+        return comments
+
     def get_post_comments(
         self,
         post_id: str,
@@ -170,19 +223,18 @@ class RedditMiner:
         high_intent_only: bool = False
     ) -> List[RedditCommentData]:
         """
-        Get comments from a specific post using JSON API.
+        Get all comments from a specific post, including nested replies.
 
         Args:
             post_id: Reddit post ID
-            limit: Max comments to return
+            limit: Max top-level comments to fetch (nested replies are always included)
             high_intent_only: Only return high-intent comments
 
         Returns:
-            List of RedditCommentData objects
+            Flat list of all comments (top-level and nested)
         """
         print(f"[RedditMiner] Fetching comments for post: {post_id}")
 
-        # Get post details to find subreddit
         url = f"{self.base_url}/comments/{post_id}.json"
 
         response = self.client.get(url, params={"limit": limit})
@@ -193,18 +245,15 @@ class RedditMiner:
         comments = []
         # data[1] contains comments (data[0] is the post itself)
         if len(data) > 1:
-            for child in data[1]["data"]["children"]:
-                if child["kind"] == "t1":  # t1 = comment
-                    comment_data = child["data"]
-                    comment = self._parse_json_comment(comment_data)
+            children = data[1]["data"]["children"]
+            comments = self._extract_nested_comments(
+                children,
+                parent_id=None,
+                depth=0,
+                high_intent_only=high_intent_only
+            )
 
-                    # Filter by high intent if requested
-                    if high_intent_only and not comment.is_high_intent:
-                        continue
-
-                    comments.append(comment)
-
-        print(f"[RedditMiner] Found {len(comments)} comments")
+        print(f"[RedditMiner] Found {len(comments)} total comments (including nested)")
         return comments
 
     def search_subreddit_posts(
@@ -266,7 +315,7 @@ class RedditMiner:
             sentiment=sentiment
         )
 
-    def _parse_json_comment(self, data: dict) -> RedditCommentData:
+    def _parse_json_comment(self, data: dict, parent_id: Optional[str] = None, depth: int = 0) -> RedditCommentData:
         """Parse JSON comment data into RedditCommentData"""
         body = data.get("body", "")
         is_high_intent = self._is_high_intent(body.lower())
@@ -278,7 +327,9 @@ class RedditMiner:
             score=data.get("score", 0),
             created_utc=datetime.fromtimestamp(data.get("created_utc", 0)).isoformat(),
             permalink=data.get("permalink", ""),
-            is_high_intent=is_high_intent
+            is_high_intent=is_high_intent,
+            parent_id=parent_id,
+            depth=depth
         )
 
     def _is_high_intent(self, text: str) -> bool:
@@ -326,48 +377,3 @@ def search_reddit(
     miner = RedditMiner()
     posts = miner.search(query, subreddit=subreddit, limit=limit, high_intent_only=high_intent_only)
     return [p.to_dict() for p in posts]
-
-
-if __name__ == "__main__":
-    # Test the miner
-    import sys
-    import json
-
-    query = sys.argv[1] if len(sys.argv) > 1 else "email marketing"
-    subreddit = sys.argv[2] if len(sys.argv) > 2 else "all"
-
-    print(f"\n{'='*60}")
-    print(f"Testing Reddit Miner")
-    print(f"{'='*60}\n")
-
-    miner = RedditMiner()
-
-    # Search
-    posts = miner.search(
-        query=query,
-        subreddit=subreddit,
-        time_filter="week",
-        limit=10,
-        high_intent_only=False
-    )
-
-    print(f"\n{'='*60}")
-    print(f"Results for: '{query}' in r/{subreddit}")
-    print(f"{'='*60}\n")
-
-    for i, post in enumerate(posts[:5], 1):
-        print(f"{i}. [{post.subreddit}] {post.title}")
-        print(f"   Author: u/{post.author} | Score: {post.score} | Comments: {post.num_comments}")
-        print(f"   High Intent: {'✅' if post.is_high_intent else '❌'} | Sentiment: {post.sentiment}")
-        print(f"   URL: {post.permalink}")
-        if post.body:
-            print(f"   Body: {post.body[:100]}...")
-        print()
-
-    # Save to JSON
-    output_file = f"{query.replace(' ', '_')}_reddit.json"
-    with open(output_file, "w") as f:
-        json.dump([p.to_dict() for p in posts], f, indent=2)
-
-    print(f"✅ Saved {len(posts)} posts to {output_file}")
-    print()

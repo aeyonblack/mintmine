@@ -31,6 +31,8 @@ class RedditCommentModel(BaseModel):
     created_utc: str
     permalink: str
     is_high_intent: bool = False
+    parent_id: Optional[str] = None
+    depth: int = 0
 
 
 class RedditSearchRequest(BaseModel):

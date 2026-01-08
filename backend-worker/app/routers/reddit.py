@@ -15,7 +15,7 @@ from app.models.reddit import (
 )
 from app.services.reddit_scraper import RedditMiner
 
-router = APIRouter(prefix="/reddit", tags=["reddit"])
+router = APIRouter(prefix="/api/reddit", tags=["reddit"])
 
 
 @router.post("/search", response_model=RedditSearchResponse)

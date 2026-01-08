@@ -1,6 +1,6 @@
 # MintMine Content Miner
 
-Mine conversations and reviews from **Reddit** (fully working!) and Shopify App Store.
+Mine conversations and reviews from **Reddit**, HackerNews, App Stores and more.
 
 ## 🚀 Features
 
@@ -17,7 +17,7 @@ Mine conversations and reviews from **Reddit** (fully working!) and Shopify App 
 - Fast (~1-2 seconds per search)
 - JSON export
 
-**See:** [REDDIT_MINER_DEMO.md](REDDIT_MINER_DEMO.md) for live results!
+**See:** [REDDIT_MINER_DEMO.md](docs/REDDIT_MINER_DEMO.md) for live results!
 
 ### ⚠️ Shopify Scraper (Limited)
 
@@ -160,10 +160,10 @@ Shopify App Store uses **heavily protected React/Vue components** for reviews:
 
 ## 📚 Documentation
 
-- **[ARCHITECTURE.md](ARCHITECTURE.md)** - System design & data flow
-- **[NEXT_STEPS.md](NEXT_STEPS.md)** - Improvement roadmap
+- **[ARCHITECTURE.md](docs/ARCHITECTURE.md)** - System design & data flow
+- **[NEXT_STEPS.md](docs/NEXT_STEPS.md)** - Improvement roadmap
 - **[SHOPIFY_LIMITATIONS.md](SHOPIFY_LIMITATIONS.md)** - Shopify-specific challenges
-- **[DEMONSTRATION.md](DEMONSTRATION.md)** - What the scraper can do
+- **[DEMONSTRATION.md](docs/DEMONSTRATION.md)** - What the scraper can do
 
 ## 🎯 Recommended Approach
 

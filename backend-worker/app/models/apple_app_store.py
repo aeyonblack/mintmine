@@ -5,7 +5,6 @@ Pydantic models for Apple App Store data.
 from typing import List, Optional
 from pydantic import BaseModel, Field
 
-
 class AppleAppStoreReviewModel(BaseModel):
     """Individual Apple App Store review"""
     review_id: str
@@ -36,7 +35,6 @@ class AppleAppStoreAppModel(BaseModel):
     version: str
     release_date: str
     bundle_id: str
-
 
 class AppleAppStoreSearchResult(BaseModel):
     """Search result item"""
