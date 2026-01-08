@@ -50,12 +50,10 @@ const handleScroll = () => {
       const currentScrollY = window.scrollY
 
       // Show/hide based on scroll direction
-      if (currentScrollY < 50) {
-        isVisible.value = true
-      } else if (currentScrollY < lastScrollY) {
-        isVisible.value = true
-      } else if (currentScrollY > lastScrollY && currentScrollY > 100) {
-        isVisible.value = false
+      // Navbar should always be visible per user request
+      isVisible.value = true
+      
+      if (currentScrollY > lastScrollY && currentScrollY > 100) {
         featuresOpen.value = false
       }
 
@@ -119,7 +117,7 @@ onUnmounted(() => {
           <img
             :src="LogoSvg"
             alt="MintMine"
-            class="h-8 w-auto group-hover:scale-105 transition-transform duration-200"
+            class="h-6 w-auto group-hover:scale-105 transition-transform duration-200"
           />
           <span
             class="font-extrabold text-lg tracking-tight text-white group-hover:text-mint transition-colors hidden sm:inline"
