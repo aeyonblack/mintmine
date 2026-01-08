@@ -6,13 +6,13 @@ Mine conversations and reviews from Reddit, Shopify, and more.
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routers import shopify, reddit, google_play, apple_app_store, hackernews, producthunt
+from app.routers import shopify, reddit, google_play, apple_app_store, hackernews, producthunt, chrome_web_store
 
 # Create FastAPI app
 app = FastAPI(
     title="MintMine Content Miner",
-    description="Mine conversations and reviews from Reddit, Google Play, Apple App Store, Hacker News, Product Hunt, and more",
-    version="0.6.0"
+    description="Mine conversations and reviews from Reddit, Google Play, Apple App Store, Chrome Web Store, Hacker News, Product Hunt, and more",
+    version="0.7.0"
 )
 
 # CORS middleware (allow frontend to connect)
@@ -29,6 +29,7 @@ app.include_router(shopify.router)
 app.include_router(reddit.router)
 app.include_router(google_play.router)
 app.include_router(apple_app_store.router)
+app.include_router(chrome_web_store.router)
 app.include_router(hackernews.router)
 app.include_router(producthunt.router)
 
@@ -38,13 +39,14 @@ async def root():
     """Root endpoint"""
     return {
         "service": "MintMine Content Miner",
-        "version": "0.6.0",
+        "version": "0.7.0",
         "status": "running",
         "endpoints": {
-            "reddit": "/reddit/*",
+            "reddit": "/api/reddit/*",
             "shopify": "/shopify/*",
             "google_play": "/google-play/*",
             "apple_app_store": "/apple-app-store/*",
+            "chrome_web_store": "/api/chrome-web-store/*",
             "hackernews": "/hackernews/*",
             "producthunt": "/producthunt/*"
         },
