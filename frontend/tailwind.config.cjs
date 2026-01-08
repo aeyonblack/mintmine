@@ -25,7 +25,7 @@ module.exports = {
         gold: '#FBBF24', // Amber-400 (For Pricing/Money)
       },
       fontFamily: {
-        sans: ['Unbounded', 'sans-serif'],
+        sans: ['Space Grotesk', 'sans-serif'],
       },
       animation: {
         blob: 'blob 7s infinite',
