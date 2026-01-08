@@ -1,7 +1,63 @@
-from fastapi import FastAPI
+"""
+MintMine Backend Worker - Content Mining Service
+Mine conversations and reviews from Reddit, Shopify, and more.
+"""
 
-app = FastAPI()
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.routers import shopify, reddit, google_play, apple_app_store, hackernews, producthunt
+
+# Create FastAPI app
+app = FastAPI(
+    title="MintMine Content Miner",
+    description="Mine conversations and reviews from Reddit, Google Play, Apple App Store, Hacker News, Product Hunt, and more",
+    version="0.6.0"
+)
+
+# CORS middleware (allow frontend to connect)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://localhost:3000"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Include routers
+app.include_router(shopify.router)
+app.include_router(reddit.router)
+app.include_router(google_play.router)
+app.include_router(apple_app_store.router)
+app.include_router(hackernews.router)
+app.include_router(producthunt.router)
+
 
 @app.get("/")
-def read_root():
-    return {"message": "Hello World"}
+async def root():
+    """Root endpoint"""
+    return {
+        "service": "MintMine Content Miner",
+        "version": "0.6.0",
+        "status": "running",
+        "endpoints": {
+            "reddit": "/reddit/*",
+            "shopify": "/shopify/*",
+            "google_play": "/google-play/*",
+            "apple_app_store": "/apple-app-store/*",
+            "hackernews": "/hackernews/*",
+            "producthunt": "/producthunt/*"
+        },
+        "docs": "/docs"
+    }
+
+
+@app.get("/health")
+async def health():
+    """Health check"""
+    return {"status": "ok"}
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8000)
