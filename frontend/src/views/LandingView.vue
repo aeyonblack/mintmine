@@ -24,9 +24,7 @@ onMounted(() => {
     <BackgroundArt />
 
     <!-- Navigation -->
-    <LandingNavbar
-      github-url="https://github.com/aeyonblack/mintmine-community/tree/master?tab=readme-ov-file"
-    />
+    <LandingNavbar />
 
     <!-- Main Content -->
     <main class="relative z-10">
