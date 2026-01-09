@@ -178,32 +178,40 @@ onUnmounted(() => {
 
 <template>
   <section class="relative px-4 sm:px-6 lg:px-8 pt-8 sm:pt-12 pb-24 sm:pb-40 overflow-hidden">
-    <!-- Hexagon Honeycomb Pattern (same as hero) -->
-    <div class="absolute inset-0 opacity-[0.055] pointer-events-none">
+    <!-- Honeycomb Pattern (same as hero) -->
+    <div class="absolute inset-0 opacity-[0.1] pointer-events-none">
       <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
         <defs>
           <pattern
-            id="preview-hexagons"
+            id="preview-honeycomb"
             width="56"
-            height="100"
+            height="48.5"
             patternUnits="userSpaceOnUse"
-            patternTransform="scale(1)"
           >
+            <!-- First hexagon -->
             <path
-              d="M28 66L0 50L0 16L28 0L56 16L56 50L28 66L28 100"
+              d="M28 1 L41 9 L41 24 L28 32 L15 24 L15 9 Z"
               fill="none"
               stroke="#00DC82"
               stroke-width="0.5"
             />
+            <!-- Second hexagon (offset) -->
             <path
-              d="M28 0L28 34L0 50L0 84L28 100L56 84L56 50L28 34"
+              d="M0 25 L13 33 L13 48 L0 56 L-13 48 L-13 33 Z"
+              fill="none"
+              stroke="#00DC82"
+              stroke-width="0.5"
+            />
+            <!-- Third hexagon (offset, right side) -->
+            <path
+              d="M56 25 L69 33 L69 48 L56 56 L43 48 L43 33 Z"
               fill="none"
               stroke="#00DC82"
               stroke-width="0.5"
             />
           </pattern>
         </defs>
-        <rect width="100%" height="100%" fill="url(#preview-hexagons)" />
+        <rect width="100%" height="100%" fill="url(#preview-honeycomb)" />
       </svg>
     </div>
 
