@@ -69,5 +69,7 @@ module.exports = {
         marquee: 'marquee 60s linear infinite',
         'marquee-reverse': 'marqueeReverse 60s linear infinite',
       },
+    },
+  },
   plugins: [],
 }
