@@ -25,11 +25,13 @@ module.exports = {
         gold: '#FBBF24', // Amber-400 (For Pricing/Money)
       },
       fontFamily: {
-        sans: ['Inter', 'sans-serif'],
+        sans: ['Lexend', 'sans-serif'],
       },
       animation: {
         blob: 'blob 7s infinite',
         'fade-up': 'fadeUp 0.5s ease-out forwards',
+        'slide-in-right': 'slideInRight 0.3s ease-out',
+        'fade-in': 'fadeIn 0.4s ease-out',
       },
       keyframes: {
         blob: {
@@ -42,6 +44,30 @@ module.exports = {
           '0%': { opacity: '0', transform: 'translateY(20px)' },
           '100%': { opacity: '1', transform: 'translateY(0)' },
         },
+        slideInRight: {
+          '0%': { opacity: '0', transform: 'translateX(100%)' },
+          '100%': { opacity: '1', transform: 'translateX(0)' },
+        },
+        fadeIn: {
+          '0%': { opacity: '0' },
+          '100%': { opacity: '1' },
+        },
+        marquee: {
+          '0%': { transform: 'translateX(0%)' },
+          '100%': { transform: 'translateX(-50%)' },
+        },
+        marqueeReverse: {
+          '0%': { transform: 'translateX(-50%)' },
+          '100%': { transform: 'translateX(0%)' },
+        },
+      },
+      animation: {
+        blob: 'blob 7s infinite',
+        'fade-up': 'fadeUp 0.5s ease-out forwards',
+        'slide-in-right': 'slideInRight 0.3s ease-out',
+        'fade-in': 'fadeIn 0.4s ease-out',
+        marquee: 'marquee 60s linear infinite',
+        'marquee-reverse': 'marqueeReverse 60s linear infinite',
       },
     },
   },

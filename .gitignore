@@ -138,3 +138,7 @@ __screenshots__/
 # Logs
 logs
 *.log
+
+# Documentation
+docs/
+backend-worker/docs/

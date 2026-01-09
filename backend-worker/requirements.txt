@@ -1,0 +1,21 @@
+fastapi>=0.109.0
+uvicorn>=0.27.0
+httpx>=0.26.0
+openai>=1.10.0
+pydantic>=2.5.0
+python-dotenv>=1.0.0
+
+# HTML parsing for scraping
+beautifulsoup4>=4.12.0
+lxml>=5.0.0
+
+# Browser automation for JS-rendered content
+playwright>=1.40.0
+
+# Reddit API access
+praw>=7.7.0
+
+# App store scraping
+google-play-scraper>=1.2.0
+app-store-web-scraper>=0.2.0
+itunes-app-scraper-dmi>=0.9.6

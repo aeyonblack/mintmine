@@ -1,0 +1,379 @@
+"""
+General-purpose Reddit scraper.
+Mine conversations about anything using Reddit's API.
+"""
+
+import re
+from dataclasses import dataclass
+from datetime import datetime
+from typing import List, Optional, Literal
+
+import httpx
+
+
+@dataclass
+class RedditPost:
+    """Reddit post data"""
+    id: str
+    title: str
+    body: str
+    author: str
+    subreddit: str
+    score: int
+    num_comments: int
+    url: str
+    created_utc: str
+    permalink: str
+    is_high_intent: bool = False
+    sentiment: Optional[str] = None
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "title": self.title,
+            "body": self.body,
+            "author": self.author,
+            "subreddit": self.subreddit,
+            "score": self.score,
+            "num_comments": self.num_comments,
+            "url": self.url,
+            "created_utc": self.created_utc,
+            "permalink": f"https://reddit.com{self.permalink}",
+            "is_high_intent": self.is_high_intent,
+            "sentiment": self.sentiment
+        }
+
+
+@dataclass
+class RedditCommentData:
+    """Reddit comment data"""
+    id: str
+    body: str
+    author: str
+    score: int
+    created_utc: str
+    permalink: str
+    is_high_intent: bool = False
+    parent_id: Optional[str] = None
+    depth: int = 0
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "body": self.body,
+            "author": self.author,
+            "score": self.score,
+            "created_utc": self.created_utc,
+            "permalink": f"https://reddit.com{self.permalink}",
+            "is_high_intent": self.is_high_intent,
+            "parent_id": self.parent_id,
+            "depth": self.depth
+        }
+
+
+class RedditMiner:
+    """
+    General-purpose Reddit miner.
+    Search and extract conversations about any topic.
+    """
+
+    # High-intent keywords (looking for/need/recommend)
+    HIGH_INTENT_PATTERNS = [
+        r'\blooking for\b',
+        r'\bneed\b.*\btool\b',
+        r'\brecommend\b',
+        r'\bsuggestions?\b',
+        r'\bwhat.*should i use\b',
+        r'\bwhat.*do you use\b',
+        r'\bbest.*for\b',
+        r'\balternative to\b',
+        r'\bhelp.*find\b',
+        r'\banyone know\b',
+        r'\bshould i get\b',
+    ]
+
+    def __init__(self):
+        """
+        Initialize Reddit miner using public JSON API.
+        No authentication required!
+        """
+        self.client = httpx.Client(
+            headers={
+                "User-Agent": "MintMine Reddit Miner v1.0 (hi@mintmine.dev)"
+            },
+            timeout=30.0
+        )
+        self.base_url = "https://www.reddit.com"
+
+    def search(
+        self,
+        query: str,
+        subreddit: str = "all",
+        time_filter: Literal["hour", "day", "week", "month", "year", "all"] = "month",
+        sort: Literal["relevance", "hot", "top", "new", "comments"] = "relevance",
+        limit: int = 100,
+        high_intent_only: bool = False
+    ) -> List[RedditPost]:
+        """
+        Search Reddit for a query using public JSON API.
+
+        Args:
+            query: Search terms (e.g., "invoicing tool", "email marketing")
+            subreddit: Subreddit to search (default: "all")
+            time_filter: Time period to search
+            sort: How to sort results
+            limit: Max results to return
+            high_intent_only: Only return high-intent posts
+
+        Returns:
+            List of RedditPost objects
+        """
+        print(f"[RedditMiner] Searching r/{subreddit} for: '{query}'")
+        print(f"[RedditMiner] Filters: time={time_filter}, sort={sort}, limit={limit}")
+
+        # Build search URL
+        url = f"{self.base_url}/r/{subreddit}/search.json"
+
+        params = {
+            "q": query,
+            "sort": sort,
+            "t": time_filter,
+            "limit": min(limit, 100),  # Reddit API max is 100
+            "restrict_sr": "on"
+        }
+
+        # Fetch results
+        response = self.client.get(url, params=params)
+        response.raise_for_status()
+
+        data = response.json()
+
+        posts = []
+        for child in data["data"]["children"]:
+            post_data = child["data"]
+            post = self._parse_json_post(post_data)
+
+            # Filter by high intent if requested
+            if high_intent_only and not post.is_high_intent:
+                continue
+
+            posts.append(post)
+
+        print(f"[RedditMiner] Found {len(posts)} posts")
+        if high_intent_only:
+            high_intent_count = sum(1 for p in posts if p.is_high_intent)
+            print(f"[RedditMiner] High-intent posts: {high_intent_count}")
+
+        return posts
+
+    def _extract_nested_comments(
+        self,
+        children: List[dict],
+        parent_id: Optional[str] = None,
+        depth: int = 0,
+        high_intent_only: bool = False
+    ) -> List[RedditCommentData]:
+        """
+        Recursively extract comments and their replies.
+
+        Args:
+            children: List of comment objects from Reddit API
+            parent_id: Parent comment ID (None for top-level)
+            depth: Current nesting depth
+            high_intent_only: Filter for high-intent comments only
+
+        Returns:
+            Flat list of all comments including nested replies
+        """
+        comments = []
+
+        for child in children:
+            if child["kind"] == "t1":  # t1 = comment
+                comment_data = child["data"]
+
+                # Parse the comment
+                comment = self._parse_json_comment(comment_data, parent_id, depth)
+
+                # Filter by high intent if requested
+                if high_intent_only and not comment.is_high_intent:
+                    continue
+
+                comments.append(comment)
+
+                # Recursively extract replies if they exist
+                replies = comment_data.get("replies")
+                if replies and isinstance(replies, dict):
+                    # replies is a Listing object with children
+                    reply_children = replies.get("data", {}).get("children", [])
+                    if reply_children:
+                        nested_comments = self._extract_nested_comments(
+                            reply_children,
+                            parent_id=comment.id,
+                            depth=depth + 1,
+                            high_intent_only=high_intent_only
+                        )
+                        comments.extend(nested_comments)
+
+        return comments
+
+    def get_post_comments(
+        self,
+        post_id: str,
+        limit: int = 50,
+        high_intent_only: bool = False
+    ) -> List[RedditCommentData]:
+        """
+        Get all comments from a specific post, including nested replies.
+
+        Args:
+            post_id: Reddit post ID
+            limit: Max top-level comments to fetch (nested replies are always included)
+            high_intent_only: Only return high-intent comments
+
+        Returns:
+            Flat list of all comments (top-level and nested)
+        """
+        print(f"[RedditMiner] Fetching comments for post: {post_id}")
+
+        url = f"{self.base_url}/comments/{post_id}.json"
+
+        response = self.client.get(url, params={"limit": limit})
+        response.raise_for_status()
+
+        data = response.json()
+
+        comments = []
+        # data[1] contains comments (data[0] is the post itself)
+        if len(data) > 1:
+            children = data[1]["data"]["children"]
+            comments = self._extract_nested_comments(
+                children,
+                parent_id=None,
+                depth=0,
+                high_intent_only=high_intent_only
+            )
+
+        print(f"[RedditMiner] Found {len(comments)} total comments (including nested)")
+        return comments
+
+    def search_subreddit_posts(
+        self,
+        subreddit: str,
+        sort: Literal["hot", "new", "top", "rising"] = "hot",
+        time_filter: Literal["hour", "day", "week", "month", "year", "all"] = "week",
+        limit: int = 50
+    ) -> List[RedditPost]:
+        """
+        Get recent posts from a subreddit (no search query) using JSON API.
+
+        Useful for monitoring specific communities.
+        """
+        print(f"[RedditMiner] Fetching {sort} posts from r/{subreddit}")
+
+        # Build URL
+        url = f"{self.base_url}/r/{subreddit}/{sort}.json"
+
+        params = {
+            "limit": min(limit, 100),
+            "t": time_filter if sort == "top" else "all"
+        }
+
+        response = self.client.get(url, params=params)
+        response.raise_for_status()
+
+        data = response.json()
+
+        posts = []
+        for child in data["data"]["children"]:
+            post_data = child["data"]
+            posts.append(self._parse_json_post(post_data))
+
+        print(f"[RedditMiner] Found {len(posts)} posts")
+        return posts
+
+    def _parse_json_post(self, data: dict) -> RedditPost:
+        """Parse JSON post data into RedditPost"""
+        # Check for high intent
+        text = f"{data.get('title', '')} {data.get('selftext', '')}".lower()
+        is_high_intent = self._is_high_intent(text)
+
+        # Basic sentiment
+        sentiment = self._detect_sentiment(text)
+
+        return RedditPost(
+            id=data.get("id", ""),
+            title=data.get("title", ""),
+            body=data.get("selftext", ""),
+            author=data.get("author", "[deleted]"),
+            subreddit=data.get("subreddit", ""),
+            score=data.get("score", 0),
+            num_comments=data.get("num_comments", 0),
+            url=data.get("url", ""),
+            created_utc=datetime.fromtimestamp(data.get("created_utc", 0)).isoformat(),
+            permalink=data.get("permalink", ""),
+            is_high_intent=is_high_intent,
+            sentiment=sentiment
+        )
+
+    def _parse_json_comment(self, data: dict, parent_id: Optional[str] = None, depth: int = 0) -> RedditCommentData:
+        """Parse JSON comment data into RedditCommentData"""
+        body = data.get("body", "")
+        is_high_intent = self._is_high_intent(body.lower())
+
+        return RedditCommentData(
+            id=data.get("id", ""),
+            body=body,
+            author=data.get("author", "[deleted]"),
+            score=data.get("score", 0),
+            created_utc=datetime.fromtimestamp(data.get("created_utc", 0)).isoformat(),
+            permalink=data.get("permalink", ""),
+            is_high_intent=is_high_intent,
+            parent_id=parent_id,
+            depth=depth
+        )
+
+    def _is_high_intent(self, text: str) -> bool:
+        """Check if text contains high-intent signals"""
+        for pattern in self.HIGH_INTENT_PATTERNS:
+            if re.search(pattern, text, re.IGNORECASE):
+                return True
+        return False
+
+    def _detect_sentiment(self, text: str) -> Optional[str]:
+        """
+        Basic sentiment detection.
+        Returns: "positive", "negative", or "neutral"
+        """
+        # Simple keyword-based sentiment
+        positive_words = ['great', 'awesome', 'love', 'best', 'excellent', 'amazing', 'perfect']
+        negative_words = ['bad', 'terrible', 'hate', 'worst', 'awful', 'sucks', 'broken', 'issue']
+
+        text_lower = text.lower()
+
+        pos_count = sum(1 for word in positive_words if word in text_lower)
+        neg_count = sum(1 for word in negative_words if word in text_lower)
+
+        if pos_count > neg_count:
+            return "positive"
+        elif neg_count > pos_count:
+            return "negative"
+        else:
+            return "neutral"
+
+
+# Convenience function
+def search_reddit(
+    query: str,
+    subreddit: str = "all",
+    limit: int = 50,
+    high_intent_only: bool = False
+) -> List[dict]:
+    """
+    Quick search function.
+
+    Usage:
+        results = search_reddit("invoicing tool", limit=20)
+    """
+    miner = RedditMiner()
+    posts = miner.search(query, subreddit=subreddit, limit=limit, high_intent_only=high_intent_only)
+    return [p.to_dict() for p in posts]
