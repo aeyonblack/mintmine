@@ -2,7 +2,6 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import {
-  Github,
   ChevronRight,
   ChevronDown,
   Database,
@@ -14,12 +13,9 @@ import {
 } from 'lucide-vue-next'
 import LogoSvg from '@/assets/logo_mintmine.svg'
 
-defineProps<{
-  githubUrl?: string
-}>()
-
 const isVisible = ref(true)
 const isScrolled = ref(false)
+const isCollapsed = ref(false)
 const activeSection = ref('')
 const featuresOpen = ref(false)
 let lastScrollY = 0
@@ -49,12 +45,22 @@ const handleScroll = () => {
     window.requestAnimationFrame(() => {
       const currentScrollY = window.scrollY
 
-      // Show/hide based on scroll direction
-      // Navbar should always be visible per user request
+      // Navbar is always visible
       isVisible.value = true
-      
+
+      // Collapse when scrolling down, expand when scrolling up
       if (currentScrollY > lastScrollY && currentScrollY > 100) {
+        // Scrolling down - collapse navbar
+        isCollapsed.value = true
         featuresOpen.value = false
+      } else if (currentScrollY < lastScrollY) {
+        // Scrolling up - expand navbar
+        isCollapsed.value = false
+      }
+
+      // Also expand if near top of page
+      if (currentScrollY < 50) {
+        isCollapsed.value = false
       }
 
       // Add background when scrolled
@@ -104,14 +110,17 @@ onUnmounted(() => {
     :class="[isVisible ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0']"
   >
     <div
-      class="max-w-5xl mx-auto rounded-2xl transition-all duration-300"
+      class="mx-auto rounded-2xl transition-all duration-700 ease-[cubic-bezier(0.4,0,0.2,1)]"
       :class="[
         isScrolled
           ? 'bg-strata-900/95 backdrop-blur-xl shadow-2xl shadow-black/50 border border-strata-700/50'
           : 'bg-strata-900/70 backdrop-blur-md border border-strata-700/30',
+        isCollapsed ? 'max-w-md' : 'max-w-5xl',
       ]"
     >
-      <div class="flex justify-between items-center h-14 px-4 sm:px-6">
+      <div
+        class="flex justify-between items-center h-14 px-4 sm:px-6 transition-all duration-700 ease-[cubic-bezier(0.4,0,0.2,1)]"
+      >
         <!-- Logo -->
         <a href="/" class="flex items-center gap-2 group flex-shrink-0">
           <img
@@ -120,9 +129,9 @@ onUnmounted(() => {
             class="h-6 w-auto group-hover:scale-105 transition-transform duration-200"
           />
           <span
-            class="font-extrabold text-lg tracking-tight text-white group-hover:text-mint transition-colors hidden sm:inline"
-            >MintMine</span
-          >
+            class="font-extrabold text-lg tracking-tight text-white group-hover:text-mint hidden sm:inline overflow-hidden whitespace-nowrap transition-all duration-500 ease-[cubic-bezier(0.4,0,0.2,1)]"
+            :class="[isCollapsed ? 'max-w-0 opacity-0' : 'max-w-[100px] opacity-100']"
+          >MintMine</span>
         </a>
 
         <!-- Center Navigation -->
@@ -227,22 +236,12 @@ onUnmounted(() => {
         </div>
 
         <!-- Right side -->
-        <div class="flex items-center gap-2 flex-shrink-0">
-          <a
-            v-if="githubUrl"
-            :href="githubUrl"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-strata-700/50 transition-all duration-200"
-            aria-label="GitHub"
-          >
-            <Github :size="18" />
-          </a>
-
-          <!-- CTA Button -->
+        <div class="flex items-center gap-2 flex-shrink-0 overflow-hidden">
+          <!-- CTA Button - Hidden when collapsed -->
           <button
             @click="scrollToSection('waitlist')"
-            class="group flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-mint hover:bg-mint-glow text-strata-950 text-sm font-bold transition-all duration-200"
+            class="group flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-mint hover:bg-mint-glow text-strata-950 text-sm font-bold transition-all duration-500 ease-[cubic-bezier(0.4,0,0.2,1)] whitespace-nowrap"
+            :class="[isCollapsed ? 'max-w-0 opacity-0 px-0 overflow-hidden' : 'max-w-[200px] opacity-100']"
           >
             <span class="hidden sm:inline">Get Early Access</span>
             <span class="sm:hidden">Join</span>
