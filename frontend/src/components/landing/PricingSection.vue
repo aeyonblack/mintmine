@@ -1,15 +1,37 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { Check, X, Sparkles, Zap, Crown, ArrowRight } from 'lucide-vue-next'
+import { Check, X, Sparkles, Zap, Crown, Rocket, ArrowRight } from 'lucide-vue-next'
 
 const isAnnual = ref(true)
 
 const tiers = [
   {
+    name: 'Starter',
+    description: 'For exploring',
+    monthlyPrice: 19,
+    annualPrice: 190,
+    icon: Rocket,
+    iconBg: 'bg-slate-500/10',
+    iconColor: 'text-slate-400',
+    cta: 'Get Started',
+    ctaStyle: 'bg-strata-800 hover:bg-strata-700 text-white border border-strata-700',
+    popular: false,
+    features: [
+      { text: '2 projects', included: true, highlight: true },
+      { text: 'Reddit + App Store', included: true, highlight: true },
+      { text: '50 searches/month', included: true, highlight: false },
+      { text: '30 days of history', included: true, highlight: false },
+      { text: '500 pain points', included: true, highlight: false },
+      { text: 'AI Clustering', included: true, highlight: false },
+      { text: 'CSV Export', included: true, highlight: false },
+      { text: 'Email integration', included: true, highlight: false },
+    ],
+  },
+  {
     name: 'Builder',
     description: 'For solo founders',
-    monthlyPrice: 29,
-    annualPrice: 290,
+    monthlyPrice: 39,
+    annualPrice: 390,
     icon: Zap,
     iconBg: 'bg-mint/10',
     iconColor: 'text-mint',
@@ -28,7 +50,7 @@ const tiers = [
       { text: 'Unlimited pain points', included: true, highlight: false },
       { text: 'AI Clustering', included: true, highlight: true },
       { text: 'CSV Export', included: true, highlight: false },
-      { text: 'GitHub & GitLab', included: true, highlight: false },
+      { text: 'GitHub & Email', included: true, highlight: false },
     ],
   },
   {
@@ -138,7 +160,7 @@ const scrollToWaitlist = () => {
       </div>
 
       <!-- Pricing Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 max-w-4xl mx-auto">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 max-w-6xl mx-auto">
         <div v-for="tier in tiers" :key="tier.name" class="relative group">
           <!-- Popular Badge -->
           <div v-if="tier.popular" class="absolute -top-4 left-1/2 -translate-x-1/2 z-10">
