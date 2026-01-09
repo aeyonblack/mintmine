@@ -74,8 +74,8 @@ const scrollToWaitlist = () => {
     <div
       class="absolute inset-0 opacity-[0.03]"
       style="
-        background-image: linear-gradient(#00DC82 1px, transparent 1px),
-          linear-gradient(90deg, #00DC82 1px, transparent 1px);
+        background-image: linear-gradient(#A3E635 1px, transparent 1px),
+          linear-gradient(90deg, #A3E635 1px, transparent 1px);
         background-size: 60px 60px;
       "
     ></div>

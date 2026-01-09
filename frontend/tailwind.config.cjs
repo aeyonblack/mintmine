@@ -7,11 +7,11 @@ module.exports = {
       colors: {
         // THE BRAND COLORS
         mint: {
-          DEFAULT: '#00DC82', // The primary "Vue/Nuxt" style green - very crisp
-          glow: '#34D399', // A lighter version for text gradients
-          dim: '#047857', // Darker for borders/backgrounds
-          50: '#F0FDF4',
-          900: '#14532D',
+          DEFAULT: '#A3E635', // Bright lime green - punchy and vibrant
+          glow: '#BEF264', // Even brighter lime for text gradients and glows
+          dim: '#84CC16', // Darker lime for borders/backgrounds
+          50: '#F7FEE7',
+          900: '#365314',
         },
         // THE DARK MODE BASE (Cooler than standard Slate)
         strata: {

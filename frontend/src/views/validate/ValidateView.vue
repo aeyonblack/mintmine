@@ -139,7 +139,7 @@ const showCanvas = computed(() => canvasOpen.value && !!activeEntry.value)
               <path
                 d="M28 66L0 50L0 16L28 0L56 16L56 50L28 66L28 100"
                 fill="none"
-                stroke="#00DC82"
+                stroke="#A3E635"
                 stroke-width="0.5"
               />
             </pattern>

@@ -6,11 +6,11 @@
 /* Custom Theme for Tailwind v4 */
 @theme {
   /* Brand Colors */
-  --color-mint: #00DC82;
-  --color-mint-glow: #34D399;
-  --color-mint-dim: #047857;
-  --color-mint-50: #F0FDF4;
-  --color-mint-900: #14532D;
+  --color-mint: #A3E635;
+  --color-mint-glow: #BEF264;
+  --color-mint-dim: #84CC16;
+  --color-mint-50: #F7FEE7;
+  --color-mint-900: #365314;
 
   /* Dark Mode Base - Almost black matte gray */
   --color-strata-950: #0a0a0a;
@@ -45,7 +45,7 @@
 
 /* Gradient text with iOS Safari fix */
 .gradient-text {
-  background: linear-gradient(to right, #00DC82, #34D399, #14b8a6);
+  background: linear-gradient(to right, #A3E635, #BEF264, #84CC16);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;

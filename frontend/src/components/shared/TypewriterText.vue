@@ -70,16 +70,16 @@ onUnmounted(() => {
   inset: 0;
   background: linear-gradient(
     135deg,
-    rgba(0, 220, 130, 0.12) 0%,
-    rgba(52, 211, 153, 0.08) 50%,
-    rgba(20, 184, 166, 0.12) 100%
+    rgba(163, 230, 53, 0.12) 0%,
+    rgba(190, 242, 100, 0.08) 50%,
+    rgba(132, 204, 22, 0.12) 100%
   );
   border-radius: 0.15em;
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(0, 220, 130, 0.15);
+  border: 1px solid rgba(163, 230, 53, 0.15);
   box-shadow:
-    0 2px 16px rgba(0, 220, 130, 0.08),
+    0 2px 16px rgba(163, 230, 53, 0.08),
     inset 0 1px 0 rgba(255, 255, 255, 0.06);
   transition:
     transform 0.4s cubic-bezier(0.32, 0, 0.67, 0),
@@ -89,7 +89,7 @@ onUnmounted(() => {
 .word-text {
   position: relative;
   z-index: 1;
-  background: linear-gradient(to right, #00DC82, #34D399, #14b8a6);
+  background: linear-gradient(to right, #A3E635, #BEF264, #84CC16);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;

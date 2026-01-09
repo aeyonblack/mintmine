@@ -192,21 +192,21 @@ onUnmounted(() => {
             <path
               d="M28 1 L41 9 L41 24 L28 32 L15 24 L15 9 Z"
               fill="none"
-              stroke="#00DC82"
+              stroke="#A3E635"
               stroke-width="0.5"
             />
             <!-- Second hexagon (offset) -->
             <path
               d="M0 25 L13 33 L13 48 L0 56 L-13 48 L-13 33 Z"
               fill="none"
-              stroke="#00DC82"
+              stroke="#A3E635"
               stroke-width="0.5"
             />
             <!-- Third hexagon (offset, right side) -->
             <path
               d="M56 25 L69 33 L69 48 L56 56 L43 48 L43 33 Z"
               fill="none"
-              stroke="#00DC82"
+              stroke="#A3E635"
               stroke-width="0.5"
             />
           </pattern>
