@@ -16,11 +16,6 @@ const router = createRouter({
       component: LandingView,
     },
     {
-      path: '/v1',
-      name: 'landing-variant-a',
-      component: () => import('../views/LandingViewVariantA.vue'),
-    },
-    {
       path: '/blog',
       name: 'blog',
       component: () => import('../views/blog/BlogIndexView.vue'),
@@ -30,11 +25,6 @@ const router = createRouter({
       name: 'blog-post',
       component: () => import('../views/blog/BlogPostView.vue'),
       props: true,
-    },
-    {
-      path: '/validate',
-      name: 'validate',
-      component: () => import('../views/validate/ValidateView.vue'),
     },
     {
       path: '/privacy',
