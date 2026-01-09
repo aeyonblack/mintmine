@@ -6,28 +6,6 @@ const isAnnual = ref(true)
 
 const tiers = [
   {
-    name: 'Free',
-    description: 'Explore the platform',
-    monthlyPrice: 0,
-    annualPrice: 0,
-    icon: Sparkles,
-    iconBg: 'bg-slate-800',
-    iconColor: 'text-slate-400',
-    cta: 'Get Started',
-    ctaStyle: 'bg-strata-800 hover:bg-strata-700 text-white border border-strata-700',
-    popular: false,
-    features: [
-      { text: '1 project', included: true, highlight: false },
-      { text: 'Reddit data only', included: true, highlight: false },
-      { text: '10 searches / month', included: true, highlight: false },
-      { text: '7 days of history', included: true, highlight: false },
-      { text: 'Top 5 pain points', included: true, highlight: false },
-      { text: 'AI Clustering', included: false, highlight: false },
-      { text: 'Export & API', included: false, highlight: false },
-      { text: 'Integrations', included: false, highlight: false },
-    ],
-  },
-  {
     name: 'Builder',
     description: 'For solo founders',
     monthlyPrice: 29,
@@ -113,13 +91,13 @@ const scrollToWaitlist = () => {
         </div>
 
         <h2 class="text-4xl sm:text-5xl md:text-6xl font-black text-white mb-5 tracking-tight">
-          Start Free.
+          Simple Pricing.
           <span class="text-transparent bg-clip-text bg-gradient-to-r from-mint to-mint-glow">
             Scale as You Grow.
           </span>
         </h2>
         <p class="text-slate-400 text-lg sm:text-xl max-w-2xl mx-auto leading-relaxed">
-          No credit card required. Upgrade when you're ready.
+          Choose the plan that fits your needs. Cancel anytime.
         </p>
 
         <!-- Billing Toggle -->
@@ -160,7 +138,7 @@ const scrollToWaitlist = () => {
       </div>
 
       <!-- Pricing Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 max-w-4xl mx-auto">
         <div v-for="tier in tiers" :key="tier.name" class="relative group">
           <!-- Popular Badge -->
           <div v-if="tier.popular" class="absolute -top-4 left-1/2 -translate-x-1/2 z-10">
@@ -203,10 +181,9 @@ const scrollToWaitlist = () => {
                 <span class="text-slate-500 text-sm">/month</span>
               </div>
               <p class="text-slate-500 text-xs mt-1 h-4">
-                <span v-if="tier.annualPrice > 0 && isAnnual">
+                <span v-if="isAnnual">
                   Billed annually (${{ tier.annualPrice }}/year)
                 </span>
-                <span v-else-if="tier.monthlyPrice === 0"> Free forever </span>
               </p>
             </div>
 
