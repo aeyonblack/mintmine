@@ -16,6 +16,30 @@ const router = createRouter({
       component: LandingView,
     },
     {
+      path: '/app',
+      redirect: '/app/search',
+    },
+    {
+      path: '/app/search',
+      name: 'app-search',
+      component: () => import('../views/app/SearchView.vue'),
+    },
+    {
+      path: '/app/alerts',
+      name: 'app-alerts',
+      component: () => import('../views/app/AlertsView.vue'),
+    },
+    {
+      path: '/app/library',
+      name: 'app-library',
+      component: () => import('../views/app/LibraryView.vue'),
+    },
+    {
+      path: '/app/engagement',
+      name: 'app-engagement',
+      component: () => import('../views/app/EngagementView.vue'),
+    },
+    {
       path: '/blog',
       name: 'blog',
       component: () => import('../views/blog/BlogIndexView.vue'),
