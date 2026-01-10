@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   Menu,
@@ -25,7 +25,12 @@ import LogoSvg from '@/assets/logo_mintmine.svg'
 
 const route = useRoute()
 
-// Sidebar state
+// Sidebar state - persisted in localStorage
+const SIDEBAR_STATE_KEY = 'mintmine-sidebar-state'
+const PROJECTS_EXPANDED_KEY = 'mintmine-projects-expanded'
+const COMPETITORS_EXPANDED_KEY = 'mintmine-competitors-expanded'
+const TRACKING_EXPANDED_KEY = 'mintmine-tracking-expanded'
+
 const showMobileSidebar = ref(false)
 const showLeftSidebar = ref(true)
 
@@ -42,7 +47,7 @@ const user = {
 
 // Main navigation items (with routes)
 const mainNavItems = [
-  { name: 'Search', path: '/app/search', icon: Search },
+  { name: 'Search Box', path: '/app/search', icon: Search },
   { name: 'Smart Alerts', path: '/app/alerts', icon: Bell },
   { name: 'Library', path: '/app/library', icon: Library },
   { name: 'Engagement', path: '/app/engagement', icon: BarChart3 },
@@ -84,6 +89,8 @@ const closeMobileSidebar = () => {
 
 const toggleLeftSidebar = () => {
   showLeftSidebar.value = !showLeftSidebar.value
+  // Persist state to localStorage
+  localStorage.setItem(SIDEBAR_STATE_KEY, JSON.stringify(showLeftSidebar.value))
 }
 
 const getUserInitials = (name: string) => {
@@ -93,6 +100,47 @@ const getUserInitials = (name: string) => {
     .join('')
     .toUpperCase()
     .slice(0, 2)
+}
+
+// Load persisted state on mount
+onMounted(() => {
+  // Load sidebar state
+  const savedSidebarState = localStorage.getItem(SIDEBAR_STATE_KEY)
+  if (savedSidebarState !== null) {
+    showLeftSidebar.value = JSON.parse(savedSidebarState)
+  }
+
+  // Load expandable sections state
+  const savedProjectsState = localStorage.getItem(PROJECTS_EXPANDED_KEY)
+  if (savedProjectsState !== null) {
+    projectsExpanded.value = JSON.parse(savedProjectsState)
+  }
+
+  const savedCompetitorsState = localStorage.getItem(COMPETITORS_EXPANDED_KEY)
+  if (savedCompetitorsState !== null) {
+    competitorsExpanded.value = JSON.parse(savedCompetitorsState)
+  }
+
+  const savedTrackingState = localStorage.getItem(TRACKING_EXPANDED_KEY)
+  if (savedTrackingState !== null) {
+    trackingExpanded.value = JSON.parse(savedTrackingState)
+  }
+})
+
+// Watch and persist expandable section states
+const toggleProjects = () => {
+  projectsExpanded.value = !projectsExpanded.value
+  localStorage.setItem(PROJECTS_EXPANDED_KEY, JSON.stringify(projectsExpanded.value))
+}
+
+const toggleCompetitors = () => {
+  competitorsExpanded.value = !competitorsExpanded.value
+  localStorage.setItem(COMPETITORS_EXPANDED_KEY, JSON.stringify(competitorsExpanded.value))
+}
+
+const toggleTracking = () => {
+  trackingExpanded.value = !trackingExpanded.value
+  localStorage.setItem(TRACKING_EXPANDED_KEY, JSON.stringify(trackingExpanded.value))
 }
 
 // User menu state
@@ -142,7 +190,7 @@ const userMenuOpen = ref(false)
         <!-- Projects section -->
         <div>
           <button
-            @click="projectsExpanded = !projectsExpanded"
+            @click="toggleProjects"
             class="w-full flex items-center justify-between px-3 py-2 text-muted hover:text-primary transition-colors"
           >
             <div class="flex items-center gap-2">
@@ -184,7 +232,7 @@ const userMenuOpen = ref(false)
         <!-- Competitors section -->
         <div>
           <button
-            @click="competitorsExpanded = !competitorsExpanded"
+            @click="toggleCompetitors"
             class="w-full flex items-center justify-between px-3 py-2 text-muted hover:text-primary transition-colors"
           >
             <div class="flex items-center gap-2">
@@ -218,7 +266,7 @@ const userMenuOpen = ref(false)
         <!-- Tracking section -->
         <div>
           <button
-            @click="trackingExpanded = !trackingExpanded"
+            @click="toggleTracking"
             class="w-full flex items-center justify-between px-3 py-2 text-muted hover:text-primary transition-colors"
           >
             <div class="flex items-center gap-2">
@@ -295,7 +343,7 @@ const userMenuOpen = ref(false)
           class="flex items-center transition-all duration-300"
           :class="showLeftSidebar ? 'gap-3' : 'justify-center'"
         >
-          <img :src="LogoSvg" class="h-8" alt="Logo" />
+          <img :src="LogoSvg" class="h-7" alt="Logo" />
           <span
             class="text-2xl font-bold text-primary tracking-tight whitespace-nowrap overflow-hidden transition-all duration-300 ease-in-out"
             :class="showLeftSidebar ? 'w-auto opacity-100 ml-3' : 'w-0 opacity-0 ml-0'"
@@ -331,15 +379,18 @@ const userMenuOpen = ref(false)
           </router-link>
         </div>
 
-        <!-- Secondary Sections (Hidden when collapsed) -->
-        <div v-show="showLeftSidebar">
+        <!-- Secondary Sections (Visually hidden when collapsed, but state persists) -->
+        <div
+          class="transition-all duration-300 overflow-hidden"
+          :class="showLeftSidebar ? 'opacity-100' : 'opacity-0 h-0'"
+        >
           <!-- Separator -->
           <div class="border-t border-secondary mb-6"></div>
 
           <!-- Projects section -->
           <div class="mb-6">
             <button
-              @click="projectsExpanded = !projectsExpanded"
+              @click="toggleProjects"
               class="w-full flex items-center justify-between px-3 py-2 text-muted hover:text-primary transition-colors"
             >
               <div class="flex items-center gap-2">
@@ -352,7 +403,10 @@ const userMenuOpen = ref(false)
                 :class="{ 'rotate-180': !projectsExpanded }"
               />
             </button>
-            <div v-show="projectsExpanded" class="mt-1 space-y-0.5">
+            <div
+              v-show="projectsExpanded"
+              class="mt-1 space-y-0.5"
+            >
               <button
                 v-for="project in projects"
                 :key="project.id"
@@ -381,7 +435,7 @@ const userMenuOpen = ref(false)
           <!-- Competitors section -->
           <div class="mb-6">
             <button
-              @click="competitorsExpanded = !competitorsExpanded"
+              @click="toggleCompetitors"
               class="w-full flex items-center justify-between px-3 py-2 text-muted hover:text-primary transition-colors"
             >
               <div class="flex items-center gap-2">
@@ -394,7 +448,10 @@ const userMenuOpen = ref(false)
                 :class="{ 'rotate-180': !competitorsExpanded }"
               />
             </button>
-            <div v-show="competitorsExpanded" class="mt-1 space-y-0.5">
+            <div
+              v-show="competitorsExpanded"
+              class="mt-1 space-y-0.5"
+            >
               <div
                 v-for="competitor in competitors"
                 :key="competitor.id"
@@ -415,7 +472,7 @@ const userMenuOpen = ref(false)
           <!-- Tracking section -->
           <div>
             <button
-              @click="trackingExpanded = !trackingExpanded"
+              @click="toggleTracking"
               class="w-full flex items-center justify-between px-3 py-2 text-muted hover:text-primary transition-colors"
             >
               <div class="flex items-center gap-2">
@@ -428,7 +485,10 @@ const userMenuOpen = ref(false)
                 :class="{ 'rotate-180': !trackingExpanded }"
               />
             </button>
-            <div v-show="trackingExpanded" class="mt-1 space-y-0.5">
+            <div
+              v-show="trackingExpanded"
+              class="mt-1 space-y-0.5"
+            >
               <div
                 v-for="keyword in trackedKeywords"
                 :key="keyword.id"
