@@ -297,8 +297,8 @@ const userMenuOpen = ref(false)
         >
           <img :src="LogoSvg" class="h-8" alt="Logo" />
           <span
-            v-show="showLeftSidebar"
-            class="text-xl font-bold text-primary tracking-tight whitespace-nowrap transition-opacity duration-300"
+            class="text-xl font-bold text-primary tracking-tight whitespace-nowrap overflow-hidden transition-all duration-300 ease-in-out"
+            :class="showLeftSidebar ? 'w-auto opacity-100 ml-3' : 'w-0 opacity-0 ml-0'"
           >
             MintMine
           </span>
@@ -313,7 +313,7 @@ const userMenuOpen = ref(false)
             v-for="item in mainNavItems"
             :key="item.path"
             :to="item.path"
-            class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all"
+            class="flex items-center px-3 py-2.5 rounded-lg transition-all"
             :class="[
               isNavActive(item.path)
                 ? 'bg-container text-primary shadow-border-xs'
@@ -321,10 +321,10 @@ const userMenuOpen = ref(false)
               !showLeftSidebar ? 'justify-center' : '',
             ]"
           >
-            <component :is="item.icon" :size="20" />
+            <component :is="item.icon" :size="20" class="shrink-0" />
             <span
-              v-show="showLeftSidebar"
-              class="text-sm font-medium whitespace-nowrap transition-opacity duration-300"
+              class="text-sm font-medium whitespace-nowrap overflow-hidden transition-all duration-300 ease-in-out"
+              :class="showLeftSidebar ? 'w-auto opacity-100 ml-3' : 'w-0 opacity-0 ml-0'"
             >
               {{ item.name }}
             </span>
@@ -451,8 +451,8 @@ const userMenuOpen = ref(false)
       <div class="shrink-0 p-4 border-t border-secondary">
         <button
           @click="userMenuOpen = !userMenuOpen"
-          class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-surface-hover transition-all"
-          :class="{ 'justify-center': !showLeftSidebar }"
+          class="w-full flex items-center px-3 py-2 rounded-lg hover:bg-surface-hover transition-all"
+          :class="{ 'justify-center': !showLeftSidebar, 'gap-3': showLeftSidebar }"
         >
           <div
             class="w-9 h-9 rounded-full bg-brand flex items-center justify-center text-inverse font-semibold text-sm shrink-0"
@@ -460,8 +460,8 @@ const userMenuOpen = ref(false)
             {{ getUserInitials(user.name) }}
           </div>
           <div
-            v-show="showLeftSidebar"
-            class="flex-1 text-left whitespace-nowrap overflow-hidden transition-opacity duration-300"
+            class="flex-1 text-left whitespace-nowrap overflow-hidden transition-all duration-300 ease-in-out"
+            :class="showLeftSidebar ? 'w-auto opacity-100 ml-0' : 'w-0 opacity-0'"
           >
             <p class="text-sm font-medium text-primary truncate">{{ user.name }}</p>
           </div>
