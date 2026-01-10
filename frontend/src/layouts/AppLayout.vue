@@ -297,7 +297,7 @@ const userMenuOpen = ref(false)
         >
           <img :src="LogoSvg" class="h-8" alt="Logo" />
           <span
-            class="text-xl font-bold text-primary tracking-tight whitespace-nowrap overflow-hidden transition-all duration-300 ease-in-out"
+            class="text-2xl font-bold text-primary tracking-tight whitespace-nowrap overflow-hidden transition-all duration-300 ease-in-out"
             :class="showLeftSidebar ? 'w-auto opacity-100 ml-3' : 'w-0 opacity-0 ml-0'"
           >
             MintMine
@@ -471,7 +471,7 @@ const userMenuOpen = ref(false)
 
     <!-- SHARED - Main content -->
     <main class="flex-1 overflow-y-auto bg-base">
-      <div class="w-full h-full px-4 lg:px-8 py-6 max-w-7xl mx-auto">
+      <div class="w-full h-full px-4 lg:px-8 py-6 max-w-5xl mx-auto">
         <!-- Top bar: Sidebar toggle + Breadcrumbs -->
         <div class="hidden lg:flex items-center gap-3 mb-6">
           <button
