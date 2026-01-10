@@ -1,0 +1,47 @@
+/**
+ * Design System Tokens
+ * Dark-first color and typography tokens for mintmine
+ */
+
+@theme {
+  /* ===== BRAND COLORS ===== */
+  --color-mint: #A3E635;
+  --color-mint-glow: #BEF264;
+  --color-mint-dim: #84CC16;
+  --color-mint-50: #F7FEE7;
+  --color-mint-900: #365314;
+
+  /* ===== SURFACE COLORS (Dark Mode Base) ===== */
+  --color-strata-950: #0a0a0a;
+  --color-strata-900: #121212;
+  --color-strata-800: #1a1a1a;
+  --color-strata-700: #2a2a2a;
+  --color-strata-600: #3a3a3a;
+
+  /* ===== SEMANTIC COLORS ===== */
+  --color-pain: #F43F5E;
+  --color-gold: #FBBF24;
+
+  /* New accent colors */
+  --color-blue-400: #60A5FA;
+  --color-blue-500: #3B82F6;
+  --color-purple-400: #C084FC;
+  --color-purple-500: #A855F7;
+
+  /* Supporting colors */
+  --color-amber-400: #FBBF24;
+  --color-amber-500: #F59E0B;
+  --color-emerald-400: #34D399;
+  --color-emerald-500: #10B981;
+
+  /* ===== SEMANTIC TEXT TOKENS ===== */
+  --text-primary: #ffffff;
+  --text-secondary: #cbd5e1;
+  --text-tertiary: #94a3b8;
+  --text-muted: #64748b;
+  --text-subtle: #475569;
+
+  /* ===== FONT FAMILIES ===== */
+  --font-sans: 'Lexend', system-ui, -apple-system, sans-serif;
+  --font-serif: 'Source Serif 4', 'Lora', Georgia, 'Times New Roman', serif;
+}

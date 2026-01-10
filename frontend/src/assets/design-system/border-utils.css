@@ -1,0 +1,146 @@
+/**
+ * Border Utilities
+ * Semantic border color utilities for surfaces and components
+ */
+
+/* ===== BORDER HIERARCHY ===== */
+/* Matches Maybe's semantic border tokens */
+
+.border-primary {
+  border-color: color-mix(in srgb, var(--color-strata-700) 50%, transparent);
+}
+
+.border-secondary {
+  border-color: color-mix(in srgb, var(--color-strata-700) 30%, transparent);
+}
+
+.border-tertiary {
+  border-color: color-mix(in srgb, var(--color-strata-700) 20%, transparent);
+}
+
+.border-base {
+  border-color: var(--color-strata-800);
+}
+
+.border-subtle {
+  border-color: color-mix(in srgb, var(--color-strata-700) 50%, transparent);
+}
+
+.border-muted {
+  border-color: var(--color-strata-700);
+}
+
+.border-interactive {
+  border-color: var(--color-strata-600);
+}
+
+/* ===== SEMANTIC BORDERS ===== */
+
+/* Brand */
+.border-brand {
+  border-color: var(--color-mint);
+}
+
+.border-brand-muted {
+  border-color: color-mix(in srgb, var(--color-mint) 30%, transparent);
+}
+
+.border-brand\/50 {
+  border-color: color-mix(in srgb, var(--color-mint) 50%, transparent);
+}
+
+.border-brand\/30 {
+  border-color: color-mix(in srgb, var(--color-mint) 30%, transparent);
+}
+
+/* Error */
+.border-error {
+  border-color: var(--color-pain);
+}
+
+.border-error-muted {
+  border-color: color-mix(in srgb, var(--color-pain) 30%, transparent);
+}
+
+.border-error\/30 {
+  border-color: color-mix(in srgb, var(--color-pain) 30%, transparent);
+}
+
+/* Warning */
+.border-warning {
+  border-color: var(--color-amber-500);
+}
+
+.border-warning-muted {
+  border-color: color-mix(in srgb, var(--color-amber-500) 30%, transparent);
+}
+
+.border-warning\/30 {
+  border-color: color-mix(in srgb, var(--color-amber-500) 30%, transparent);
+}
+
+/* Info (NEW) */
+.border-info {
+  border-color: var(--color-blue-500);
+}
+
+.border-info-muted {
+  border-color: color-mix(in srgb, var(--color-blue-500) 30%, transparent);
+}
+
+.border-info\/30 {
+  border-color: color-mix(in srgb, var(--color-blue-500) 30%, transparent);
+}
+
+/* Premium (NEW) */
+.border-premium {
+  border-color: var(--color-purple-500);
+}
+
+.border-premium-muted {
+  border-color: color-mix(in srgb, var(--color-purple-500) 30%, transparent);
+}
+
+.border-premium\/30 {
+  border-color: color-mix(in srgb, var(--color-purple-500) 30%, transparent);
+}
+
+/* Price */
+.border-price {
+  border-color: var(--color-gold);
+}
+
+.border-price-muted {
+  border-color: color-mix(in srgb, var(--color-gold) 30%, transparent);
+}
+
+.border-price\/30 {
+  border-color: color-mix(in srgb, var(--color-gold) 30%, transparent);
+}
+
+/* ===== DIRECTIONAL BORDER UTILITIES ===== */
+
+/* Left borders for semantic highlights */
+.border-l-brand {
+  border-left-color: var(--color-mint);
+}
+
+.border-l-error {
+  border-left-color: var(--color-pain);
+}
+
+.border-l-warning {
+  border-left-color: var(--color-amber-500);
+}
+
+.border-l-info {
+  border-left-color: var(--color-blue-500);
+}
+
+.border-l-premium {
+  border-left-color: var(--color-purple-500);
+}
+
+.border-l-price {
+  border-left-color: var(--color-gold);
+}

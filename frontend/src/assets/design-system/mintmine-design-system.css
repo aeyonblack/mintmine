@@ -1,0 +1,25 @@
+/**
+ * Mintmine Design System
+ *
+ * Dark-first semantic design tokens and utilities inspired by Maybe's design system.
+ * Provides semantic naming for colors, typography, and component patterns to enable
+ * easy theme experimentation without touching component code.
+ *
+ * Usage:
+ *   - Use semantic tokens (bg-surface, text-primary) instead of direct colors
+ *   - Component utilities (button-primary, input-base) for consistent patterns
+ *   - All utilities are dark-mode only (no light mode variants)
+ *
+ * Structure:
+ *   - tokens.css: Color and typography token definitions
+ *   - background-utils.css: Semantic background utilities (bg-*)
+ *   - foreground-utils.css: Semantic text utilities (text-*)
+ *   - border-utils.css: Semantic border utilities (border-*)
+ *   - component-utils.css: Reusable component patterns
+ */
+
+@import './tokens.css';
+@import './background-utils.css';
+@import './foreground-utils.css';
+@import './border-utils.css';
+@import './component-utils.css';
