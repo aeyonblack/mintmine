@@ -287,8 +287,9 @@ const userMenuOpen = ref(false)
     >
       <!-- Logo -->
       <div class="px-6 py-6 border-b border-secondary shrink-0">
-        <router-link to="/app/search">
+        <router-link to="/app/search" class="flex items-center gap-3">
           <img :src="LogoSvg" class="h-8" alt="Logo" />
+          <span class="text-xl font-bold text-primary tracking-tight">MintMine</span>
         </router-link>
       </div>
 
