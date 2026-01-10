@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import LandingView from '../views/LandingView.vue'
+import LandingView from '../views/landing/LandingView.vue'
 
 declare global {
   interface Window {
@@ -29,20 +29,23 @@ const router = createRouter({
     {
       path: '/privacy',
       name: 'privacy',
-      component: () => import('../views/PrivacyView.vue'),
+      component: () => import('../views/landing/PrivacyView.vue'),
     },
     {
       path: '/terms',
       name: 'terms',
-      component: () => import('../views/TermsView.vue'),
+      component: () => import('../views/landing/TermsView.vue'),
     },
     {
       path: '/refund',
       name: 'refund',
-      component: () => import('../views/RefundView.vue'),
+      component: () => import('../views/landing/RefundView.vue'),
     },
   ],
-  scrollBehavior() {
+  scrollBehavior(to, from, savedPosition) {
+    if (savedPosition) {
+      return savedPosition
+    }
     return { top: 0 }
   },
 })

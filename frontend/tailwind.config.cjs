@@ -23,6 +23,15 @@ module.exports = {
         // SEMANTIC COLORS
         pain: '#F43F5E', // Rose-500 (For Bugs/Complaints)
         gold: '#FBBF24', // Amber-400 (For Pricing/Money)
+        // NEW ACCENT COLORS (Design System)
+        blue: {
+          400: '#60A5FA', // Info states
+          500: '#3B82F6', // Info primary
+        },
+        purple: {
+          400: '#C084FC', // Premium states
+          500: '#A855F7', // Premium primary
+        },
       },
       fontFamily: {
         sans: ['Lexend', 'sans-serif'],
