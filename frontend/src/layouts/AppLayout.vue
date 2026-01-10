@@ -283,13 +283,25 @@ const userMenuOpen = ref(false)
     <!-- DESKTOP - Integrated Sidebar -->
     <aside
       class="hidden lg:flex flex-col h-full bg-surface border-r border-secondary transition-all duration-300 overflow-hidden"
-      :class="showLeftSidebar ? 'w-64' : 'w-0'"
+      :class="showLeftSidebar ? 'w-64' : 'w-20'"
     >
       <!-- Logo -->
-      <div class="px-6 py-6 border-b border-secondary shrink-0">
-        <router-link to="/app/search" class="flex items-center gap-3">
+      <div
+        class="py-6 border-b border-secondary shrink-0 transition-all duration-300"
+        :class="showLeftSidebar ? 'px-6' : 'px-0 flex justify-center'"
+      >
+        <router-link
+          to="/app/search"
+          class="flex items-center transition-all duration-300"
+          :class="showLeftSidebar ? 'gap-3' : 'justify-center'"
+        >
           <img :src="LogoSvg" class="h-8" alt="Logo" />
-          <span class="text-xl font-bold text-primary tracking-tight">MintMine</span>
+          <span
+            v-show="showLeftSidebar"
+            class="text-xl font-bold text-primary tracking-tight whitespace-nowrap transition-opacity duration-300"
+          >
+            MintMine
+          </span>
         </router-link>
       </div>
 
@@ -302,125 +314,134 @@ const userMenuOpen = ref(false)
             :key="item.path"
             :to="item.path"
             class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all"
-            :class="
+            :class="[
               isNavActive(item.path)
                 ? 'bg-container text-primary shadow-border-xs'
-                : 'text-secondary hover:bg-surface-hover hover:text-primary'
-            "
+                : 'text-secondary hover:bg-surface-hover hover:text-primary',
+              !showLeftSidebar ? 'justify-center' : '',
+            ]"
           >
             <component :is="item.icon" :size="20" />
-            <span class="text-sm font-medium">{{ item.name }}</span>
+            <span
+              v-show="showLeftSidebar"
+              class="text-sm font-medium whitespace-nowrap transition-opacity duration-300"
+            >
+              {{ item.name }}
+            </span>
           </router-link>
         </div>
 
-        <!-- Separator -->
-        <div class="border-t border-secondary"></div>
+        <!-- Secondary Sections (Hidden when collapsed) -->
+        <div v-show="showLeftSidebar">
+          <!-- Separator -->
+          <div class="border-t border-secondary mb-6"></div>
 
-        <!-- Projects section -->
-        <div>
-          <button
-            @click="projectsExpanded = !projectsExpanded"
-            class="w-full flex items-center justify-between px-3 py-2 text-muted hover:text-primary transition-colors"
-          >
-            <div class="flex items-center gap-2">
-              <FolderOpen :size="16" />
-              <span class="text-xs font-semibold uppercase tracking-wider">Projects</span>
-            </div>
-            <ChevronDown
-              :size="16"
-              class="transition-transform"
-              :class="{ 'rotate-180': !projectsExpanded }"
-            />
-          </button>
-          <div v-show="projectsExpanded" class="mt-1 space-y-0.5">
+          <!-- Projects section -->
+          <div class="mb-6">
             <button
-              v-for="project in projects"
-              :key="project.id"
-              class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-left transition-all"
-              :class="
-                project.active
-                  ? 'bg-container text-primary shadow-border-xs'
-                  : 'text-secondary hover:bg-surface-hover hover:text-primary'
-              "
+              @click="projectsExpanded = !projectsExpanded"
+              class="w-full flex items-center justify-between px-3 py-2 text-muted hover:text-primary transition-colors"
             >
-              <div
-                class="w-2 h-2 rounded-full"
-                :class="project.active ? 'bg-brand' : 'bg-muted'"
-              ></div>
-              <span class="text-sm truncate">{{ project.name }}</span>
+              <div class="flex items-center gap-2">
+                <FolderOpen :size="16" />
+                <span class="text-xs font-semibold uppercase tracking-wider">Projects</span>
+              </div>
+              <ChevronDown
+                :size="16"
+                class="transition-transform"
+                :class="{ 'rotate-180': !projectsExpanded }"
+              />
             </button>
-            <button
-              class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-secondary hover:bg-surface-hover hover:text-primary transition-all text-left"
-            >
-              <Plus :size="16" />
-              <span class="text-sm">New Project</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Competitors section -->
-        <div>
-          <button
-            @click="competitorsExpanded = !competitorsExpanded"
-            class="w-full flex items-center justify-between px-3 py-2 text-muted hover:text-primary transition-colors"
-          >
-            <div class="flex items-center gap-2">
-              <Users :size="16" />
-              <span class="text-xs font-semibold uppercase tracking-wider">Competitors</span>
-            </div>
-            <ChevronDown
-              :size="16"
-              class="transition-transform"
-              :class="{ 'rotate-180': !competitorsExpanded }"
-            />
-          </button>
-          <div v-show="competitorsExpanded" class="mt-1 space-y-0.5">
-            <div
-              v-for="competitor in competitors"
-              :key="competitor.id"
-              class="flex items-center justify-between px-3 py-2 text-secondary hover:bg-surface-hover hover:text-primary rounded-lg transition-all cursor-pointer"
-            >
-              <span class="text-sm truncate">{{ competitor.name }}</span>
-              <span class="text-xs text-muted">{{ competitor.mentions }}</span>
-            </div>
-            <button
-              class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-secondary hover:bg-surface-hover hover:text-primary transition-all text-left"
-            >
-              <Plus :size="16" />
-              <span class="text-sm">Add Competitor</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Tracking section -->
-        <div>
-          <button
-            @click="trackingExpanded = !trackingExpanded"
-            class="w-full flex items-center justify-between px-3 py-2 text-muted hover:text-primary transition-colors"
-          >
-            <div class="flex items-center gap-2">
-              <TrendingUp :size="16" />
-              <span class="text-xs font-semibold uppercase tracking-wider">Tracking</span>
-            </div>
-            <ChevronDown
-              :size="16"
-              class="transition-transform"
-              :class="{ 'rotate-180': !trackingExpanded }"
-            />
-          </button>
-          <div v-show="trackingExpanded" class="mt-1 space-y-0.5">
-            <div
-              v-for="keyword in trackedKeywords"
-              :key="keyword.id"
-              class="flex items-center justify-between px-3 py-2 text-secondary hover:bg-surface-hover hover:text-primary rounded-lg transition-all cursor-pointer"
-            >
-              <span class="text-sm truncate">{{ keyword.keyword }}</span>
-              <span
-                class="text-xs"
-                :class="keyword.trend.startsWith('+') ? 'text-success' : 'text-error'"
+            <div v-show="projectsExpanded" class="mt-1 space-y-0.5">
+              <button
+                v-for="project in projects"
+                :key="project.id"
+                class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-left transition-all"
+                :class="
+                  project.active
+                    ? 'bg-container text-primary shadow-border-xs'
+                    : 'text-secondary hover:bg-surface-hover hover:text-primary'
+                "
               >
-                {{ keyword.trend }}
-              </span>
+                <div
+                  class="w-2 h-2 rounded-full"
+                  :class="project.active ? 'bg-brand' : 'bg-muted'"
+                ></div>
+                <span class="text-sm truncate">{{ project.name }}</span>
+              </button>
+              <button
+                class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-secondary hover:bg-surface-hover hover:text-primary transition-all text-left"
+              >
+                <Plus :size="16" />
+                <span class="text-sm">New Project</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Competitors section -->
+          <div class="mb-6">
+            <button
+              @click="competitorsExpanded = !competitorsExpanded"
+              class="w-full flex items-center justify-between px-3 py-2 text-muted hover:text-primary transition-colors"
+            >
+              <div class="flex items-center gap-2">
+                <Users :size="16" />
+                <span class="text-xs font-semibold uppercase tracking-wider">Competitors</span>
+              </div>
+              <ChevronDown
+                :size="16"
+                class="transition-transform"
+                :class="{ 'rotate-180': !competitorsExpanded }"
+              />
+            </button>
+            <div v-show="competitorsExpanded" class="mt-1 space-y-0.5">
+              <div
+                v-for="competitor in competitors"
+                :key="competitor.id"
+                class="flex items-center justify-between px-3 py-2 text-secondary hover:bg-surface-hover hover:text-primary rounded-lg transition-all cursor-pointer"
+              >
+                <span class="text-sm truncate">{{ competitor.name }}</span>
+                <span class="text-xs text-muted">{{ competitor.mentions }}</span>
+              </div>
+              <button
+                class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-secondary hover:bg-surface-hover hover:text-primary transition-all text-left"
+              >
+                <Plus :size="16" />
+                <span class="text-sm">Add Competitor</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Tracking section -->
+          <div>
+            <button
+              @click="trackingExpanded = !trackingExpanded"
+              class="w-full flex items-center justify-between px-3 py-2 text-muted hover:text-primary transition-colors"
+            >
+              <div class="flex items-center gap-2">
+                <TrendingUp :size="16" />
+                <span class="text-xs font-semibold uppercase tracking-wider">Tracking</span>
+              </div>
+              <ChevronDown
+                :size="16"
+                class="transition-transform"
+                :class="{ 'rotate-180': !trackingExpanded }"
+              />
+            </button>
+            <div v-show="trackingExpanded" class="mt-1 space-y-0.5">
+              <div
+                v-for="keyword in trackedKeywords"
+                :key="keyword.id"
+                class="flex items-center justify-between px-3 py-2 text-secondary hover:bg-surface-hover hover:text-primary rounded-lg transition-all cursor-pointer"
+              >
+                <span class="text-sm truncate">{{ keyword.keyword }}</span>
+                <span
+                  class="text-xs"
+                  :class="keyword.trend.startsWith('+') ? 'text-success' : 'text-error'"
+                >
+                  {{ keyword.trend }}
+                </span>
+              </div>
             </div>
           </div>
         </div>
@@ -431,14 +452,18 @@ const userMenuOpen = ref(false)
         <button
           @click="userMenuOpen = !userMenuOpen"
           class="w-full flex items-center gap-3 px-3 py-2 rounded-lg hover:bg-surface-hover transition-all"
+          :class="{ 'justify-center': !showLeftSidebar }"
         >
           <div
-            class="w-9 h-9 rounded-full bg-brand flex items-center justify-center text-inverse font-semibold text-sm"
+            class="w-9 h-9 rounded-full bg-brand flex items-center justify-center text-inverse font-semibold text-sm shrink-0"
           >
             {{ getUserInitials(user.name) }}
           </div>
-          <div class="flex-1 text-left">
-            <p class="text-sm font-medium text-primary">{{ user.name }}</p>
+          <div
+            v-show="showLeftSidebar"
+            class="flex-1 text-left whitespace-nowrap overflow-hidden transition-opacity duration-300"
+          >
+            <p class="text-sm font-medium text-primary truncate">{{ user.name }}</p>
           </div>
         </button>
       </div>
