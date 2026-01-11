@@ -4,6 +4,7 @@ import LogoSvg from '@/assets/logo_mintmine.svg'
 import SlackLogo from '@/assets/slack-icon-svgrepo-com.svg'
 import DiscordLogo from '@/assets/discord-svgrepo-com.svg'
 import GmailLogo from '@/assets/gmail-svgrepo-com.svg'
+import WhatsAppLogo from '@/assets/whatsapp-icon-logo-svgrepo-com.svg'
 </script>
 
 <template>
@@ -44,12 +45,18 @@ import GmailLogo from '@/assets/gmail-svgrepo-com.svg'
             <!-- Row 1 -->
             <div class="flex justify-center gap-3 sm:gap-4">
               <div class="w-14 h-14 sm:w-20 sm:h-20 rounded-xl bg-strata-800/40 border border-strata-700/30"></div>
-              <div class="w-14 h-14 sm:w-20 sm:h-20 rounded-xl bg-strata-800/40 border border-strata-700/30"></div>
+              <!-- Gmail -->
+              <div class="w-14 h-14 sm:w-20 sm:h-20 rounded-xl bg-strata-800 border border-strata-600/50 flex items-center justify-center shadow-lg shadow-black/30 hover:scale-105 hover:border-mint/30 transition-all duration-300 cursor-pointer group">
+                <img :src="GmailLogo" alt="Gmail" class="w-8 h-8 sm:w-12 sm:h-12 object-contain group-hover:scale-110 transition-transform" />
+              </div>
               <!-- Slack -->
               <div class="w-14 h-14 sm:w-20 sm:h-20 rounded-xl bg-strata-800 border border-strata-600/50 flex items-center justify-center shadow-lg shadow-black/30 hover:scale-105 hover:border-mint/30 transition-all duration-300 cursor-pointer group">
                 <img :src="SlackLogo" alt="Slack" class="w-8 h-8 sm:w-12 sm:h-12 object-contain group-hover:scale-110 transition-transform" />
               </div>
-              <div class="w-14 h-14 sm:w-20 sm:h-20 rounded-xl bg-strata-800/40 border border-strata-700/30"></div>
+              <!-- WhatsApp -->
+              <div class="w-14 h-14 sm:w-20 sm:h-20 rounded-xl bg-strata-800 border border-strata-600/50 flex items-center justify-center shadow-lg shadow-black/30 hover:scale-105 hover:border-mint/30 transition-all duration-300 cursor-pointer group">
+                <img :src="WhatsAppLogo" alt="WhatsApp" class="w-8 h-8 sm:w-12 sm:h-12 object-contain group-hover:scale-110 transition-transform" />
+              </div>
               <div class="w-14 h-14 sm:w-20 sm:h-20 rounded-xl bg-strata-800/40 border border-strata-700/30"></div>
             </div>
 
@@ -78,10 +85,7 @@ import GmailLogo from '@/assets/gmail-svgrepo-com.svg'
             <div class="flex justify-center gap-3 sm:gap-4">
               <div class="w-14 h-14 sm:w-20 sm:h-20 rounded-xl bg-strata-800/40 border border-strata-700/30"></div>
               <div class="w-14 h-14 sm:w-20 sm:h-20 rounded-xl bg-strata-800/40 border border-strata-700/30"></div>
-              <!-- Email -->
-              <div class="w-14 h-14 sm:w-20 sm:h-20 rounded-xl bg-strata-800 border border-strata-600/50 flex items-center justify-center shadow-lg shadow-black/30 hover:scale-105 hover:border-mint/30 transition-all duration-300 cursor-pointer group">
-                <img :src="GmailLogo" alt="Email" class="w-8 h-8 sm:w-12 sm:h-12 object-contain group-hover:scale-110 transition-transform" />
-              </div>
+              <div class="w-14 h-14 sm:w-20 sm:h-20 rounded-xl bg-strata-800/40 border border-strata-700/30"></div>
               <div class="w-14 h-14 sm:w-20 sm:h-20 rounded-xl bg-strata-800/40 border border-strata-700/30"></div>
               <div class="w-14 h-14 sm:w-20 sm:h-20 rounded-xl bg-strata-800/40 border border-strata-700/30"></div>
             </div>
@@ -106,10 +110,17 @@ import GmailLogo from '@/assets/gmail-svgrepo-com.svg'
           </div>
         </div>
         <div class="flex items-center gap-3">
-          <img :src="GmailLogo" alt="Email" class="w-6 h-6" />
+          <img :src="GmailLogo" alt="Gmail" class="w-6 h-6" />
           <div>
-            <p class="text-white font-bold text-sm">Email</p>
-            <p class="text-slate-500 text-xs">Weekly digests</p>
+            <p class="text-white font-bold text-sm">Gmail</p>
+            <p class="text-slate-500 text-xs">Email insights</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <img :src="WhatsAppLogo" alt="WhatsApp" class="w-6 h-6" />
+          <div>
+            <p class="text-white font-bold text-sm">WhatsApp</p>
+            <p class="text-slate-500 text-xs">Instant alerts</p>
           </div>
         </div>
         <div class="flex items-center gap-3">

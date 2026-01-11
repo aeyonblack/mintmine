@@ -350,8 +350,8 @@ const userMenuOpen = ref(false)
         style="
           height: calc(100vh - 1.5rem);
           box-shadow:
-            0 10px 40px -10px rgba(0, 0, 0, 0.5),
-            0 0 0 1px rgba(163, 230, 53, 0.05);
+            0 10px 20px -10px rgba(0, 0, 0, 0.5),
+            0 0 0 0.5px rgba(163, 230, 53, 0.05);
         "
       >
         <!-- Logo -->
@@ -551,7 +551,7 @@ const userMenuOpen = ref(false)
 
     <!-- SHARED - Main content -->
     <main class="flex-1 overflow-y-auto bg-base">
-      <div class="w-full h-full px-4 lg:px-8 py-6 max-w-5xl mx-auto">
+      <div class="w-full h-full px-4 lg:px-8 py-6 max-w-3xl mx-auto">
         <!-- Top bar: Sidebar toggle + Breadcrumbs -->
         <div class="hidden lg:flex items-center gap-3 mb-6">
           <button
