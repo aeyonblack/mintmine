@@ -152,7 +152,7 @@ const formatNumber = (num: number) => {
           <span>{{ formatNumber(result.metadata.upvotes) }}</span>
         </div>
         <div class="flex items-center gap-1">
-          <MessageSquare :size="12} />
+          <MessageSquare :size="12" />
           <span>{{ formatNumber(result.metadata.comments) }}</span>
         </div>
         <span>u/{{ result.metadata.author }}</span>
