@@ -427,7 +427,7 @@ onBeforeUnmount(() => {
                       <div class="relative">
                         <button
                           @click="toggleModePopup"
-                          class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-interactive text-secondary"
+                          class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-interactive hover:text-primary text-secondary"
                         >
                           <Feather :size="18" class="shrink-0 text-tertiary" />
                           <span class="text-sm flex-1 font-medium">Mode</span>
@@ -444,7 +444,7 @@ onBeforeUnmount(() => {
                               v-for="mode in searchModes"
                               :key="mode.id"
                               @click="selectMode(mode.id)"
-                              class="w-full flex items-start gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-interactive"
+                              class="w-full flex items-start gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-interactive hover:text-primary"
                               :class="
                                 selectedMode === mode.id
                                   ? 'text-primary bg-interactive/50'
@@ -481,7 +481,7 @@ onBeforeUnmount(() => {
                         v-for="source in availableSources"
                         :key="source.id"
                         @click.stop="toggleSource(source.id)"
-                        class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-interactive text-secondary"
+                        class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-interactive hover:text-primary text-secondary"
                       >
                         <!-- Source Icon -->
                         <div class="w-5 h-5 shrink-0 flex items-center justify-center">
@@ -593,7 +593,7 @@ onBeforeUnmount(() => {
                     <div class="max-h-80 overflow-y-auto p-2">
                       <button
                         @click.stop="toggleSubreddit('')"
-                        class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all hover:bg-interactive text-secondary"
+                        class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all hover:bg-interactive hover:text-primary text-secondary"
                       >
                         <Hash :size="16" class="shrink-0 text-tertiary" />
                         <span class="text-sm flex-1 font-medium">All Subreddits</span>
@@ -611,7 +611,7 @@ onBeforeUnmount(() => {
                         v-for="subreddit in filteredSubreddits"
                         :key="subreddit"
                         @click.stop="toggleSubreddit(subreddit)"
-                        class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all hover:bg-interactive text-secondary"
+                        class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all hover:bg-interactive hover:text-primary text-secondary"
                       >
                         <Hash :size="16" class="shrink-0 text-tertiary" />
                         <span class="text-sm flex-1 font-medium">r/{{ subreddit }}</span>
