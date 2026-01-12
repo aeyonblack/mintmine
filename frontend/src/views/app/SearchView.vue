@@ -455,9 +455,7 @@ onBeforeUnmount(() => {
                                 :is="mode.icon"
                                 :size="18"
                                 class="shrink-0 mt-0.5"
-                                :class="
-                                  selectedMode === mode.id ? 'text-info' : 'text-tertiary'
-                                "
+                                :class="selectedMode === mode.id ? 'text-info' : 'text-tertiary'"
                               />
                               <div class="flex-1">
                                 <div class="text-sm font-medium">{{ mode.name }}</div>
@@ -551,9 +549,7 @@ onBeforeUnmount(() => {
               <!-- Mode Badge -->
               <div
                 :class="
-                  selectedMode === 'keyword'
-                    ? 'badge-mode-keyword'
-                    : 'badge-mode-conversation'
+                  selectedMode === 'keyword' ? 'badge-mode-keyword' : 'badge-mode-conversation'
                 "
               >
                 <component :is="searchModes.find((m) => m.id === selectedMode)?.icon" :size="14" />
@@ -643,7 +639,7 @@ onBeforeUnmount(() => {
                 class="flex items-center justify-center w-10 h-10 rounded-xl transition-all"
                 :class="
                   canSearch
-                    ? 'bg-brand hover:bg-brand-bright text-base cursor-pointer shadow-lg shadow-brand/20'
+                    ? 'bg-brand hover:bg-brand-bright text-base text-strata-900 cursor-pointer shadow-lg shadow-brand/20'
                     : 'bg-elevated text-subtle cursor-not-allowed'
                 "
               >
