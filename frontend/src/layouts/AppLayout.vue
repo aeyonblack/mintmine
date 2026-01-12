@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   Menu,
@@ -14,6 +14,11 @@ import {
   FolderOpen,
   Users,
   TrendingUp,
+  Settings,
+  Megaphone,
+  MessageCircle,
+  LogOut,
+  CreditCard,
 } from 'lucide-vue-next'
 import LogoSvg from '@/assets/logo_mintmine.svg'
 
@@ -41,7 +46,8 @@ const trackingExpanded = ref(false)
 
 // Mock user data
 const user = {
-  name: 'John Doe',
+  name: 'Tanyaradzwa Masvita',
+  email: 'tanyamasvitaog@gmail.com',
   avatar: null,
 }
 
@@ -125,6 +131,14 @@ onMounted(() => {
   if (savedTrackingState !== null) {
     trackingExpanded.value = JSON.parse(savedTrackingState)
   }
+
+  // Add click outside handler for user menu
+  document.addEventListener('click', handleClickOutside)
+})
+
+// Clean up event listener
+onUnmounted(() => {
+  document.removeEventListener('click', handleClickOutside)
 })
 
 // Watch and persist expandable section states
@@ -145,6 +159,24 @@ const toggleTracking = () => {
 
 // User menu state
 const userMenuOpen = ref(false)
+
+// Close user menu when clicking outside
+const handleClickOutside = (event: MouseEvent) => {
+  if (userMenuOpen.value) {
+    const target = event.target as HTMLElement
+    const menuElement = document.querySelector('.user-menu-popup')
+    const buttonElement = document.querySelector('.user-menu-button')
+
+    if (
+      menuElement &&
+      buttonElement &&
+      !menuElement.contains(target) &&
+      !buttonElement.contains(target)
+    ) {
+      userMenuOpen.value = false
+    }
+  }
+}
 </script>
 
 <template>
@@ -343,7 +375,78 @@ const userMenuOpen = ref(false)
     </nav>
 
     <!-- DESKTOP - Integrated Sidebar (Floating with rounded corners) -->
-    <div class="hidden lg:flex p-3">
+    <div class="hidden lg:flex p-3 relative">
+      <!-- User Menu Popup - Independent of sidebar -->
+      <div
+        v-if="userMenuOpen"
+        class="user-menu-popup fixed bg-strata-900 border border-strata-700 rounded-xl overflow-hidden shadow-2xl"
+        :style="{
+          bottom: '5rem',
+          left: '1.75rem',
+          width: showLeftSidebar ? '14.5rem' : '16rem',
+          zIndex: 100,
+        }"
+      >
+        <!-- User Info -->
+        <div class="px-4 py-4 border-b border-strata-700 flex items-center gap-3">
+          <div
+            class="w-12 h-12 rounded-full bg-mint flex items-center justify-center text-strata-950 font-semibold shrink-0"
+          >
+            {{ getUserInitials(user.name) }}
+          </div>
+          <div class="flex-1 min-w-0">
+            <p class="text-white font-semibold text-sm truncate">{{ user.name }}</p>
+            <p class="text-slate-400 text-xs truncate">{{ user.email }}</p>
+          </div>
+        </div>
+
+        <!-- Menu Items -->
+        <div class="py-2">
+          <button
+            @click="() => {}"
+            class="w-full flex items-center gap-3 px-4 py-2.5 text-slate-300 hover:bg-strata-800 hover:text-white transition-all text-left cursor-pointer"
+          >
+            <Settings :size="18" class="shrink-0" />
+            <span class="text-sm">Settings</span>
+          </button>
+
+          <button
+            @click="() => {}"
+            class="w-full flex items-center gap-3 px-4 py-2.5 text-slate-300 hover:bg-strata-800 hover:text-white transition-all text-left cursor-pointer"
+          >
+            <CreditCard :size="18" class="shrink-0" />
+            <span class="text-sm">Upgrade plan</span>
+          </button>
+
+          <button
+            @click="() => {}"
+            class="w-full flex items-center gap-3 px-4 py-2.5 text-slate-300 hover:bg-strata-800 hover:text-white transition-all text-left cursor-pointer"
+          >
+            <Megaphone :size="18" class="shrink-0" />
+            <span class="text-sm">Feedback</span>
+          </button>
+
+          <button
+            @click="() => {}"
+            class="w-full flex items-center gap-3 px-4 py-2.5 text-slate-300 hover:bg-strata-800 hover:text-white transition-all text-left cursor-pointer"
+          >
+            <MessageCircle :size="18" class="shrink-0" />
+            <span class="text-sm">Contact</span>
+          </button>
+        </div>
+
+        <!-- Log Out -->
+        <div class="border-t border-strata-700">
+          <button
+            @click="() => {}"
+            class="w-full flex items-center gap-3 px-4 py-3 text-red-400 hover:bg-strata-800 hover:text-red-300 transition-all text-left cursor-pointer"
+          >
+            <LogOut :size="18" class="shrink-0" />
+            <span class="text-sm font-medium">Log out</span>
+          </button>
+        </div>
+      </div>
+
       <aside
         class="flex flex-col bg-surface border border-secondary rounded-2xl transition-all duration-300 overflow-hidden"
         :class="showLeftSidebar ? 'w-64' : 'w-20'"
@@ -528,9 +631,10 @@ const userMenuOpen = ref(false)
 
         <!-- User menu at bottom -->
         <div class="shrink-0 p-4 border-t border-secondary">
+          <!-- User Button -->
           <button
             @click="userMenuOpen = !userMenuOpen"
-            class="w-full flex items-center px-3 py-2 rounded-lg hover:bg-surface-hover transition-all"
+            class="user-menu-button w-full flex items-center px-3 py-2 rounded-lg hover:bg-surface-hover transition-all"
             :class="{ 'justify-center': !showLeftSidebar, 'gap-3': showLeftSidebar }"
           >
             <div
@@ -542,7 +646,7 @@ const userMenuOpen = ref(false)
               class="flex-1 text-left whitespace-nowrap overflow-hidden transition-all duration-300 ease-in-out"
               :class="showLeftSidebar ? 'w-auto opacity-100 ml-0' : 'w-0 opacity-0'"
             >
-              <p class="text-sm font-medium text-primary truncate">{{ user.name }}</p>
+              <p class="text-sm font-light truncate">{{ user.name }}</p>
             </div>
           </button>
         </div>
