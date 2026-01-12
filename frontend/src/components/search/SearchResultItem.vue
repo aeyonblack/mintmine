@@ -1,0 +1,246 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { Bookmark, MessageSquare, ArrowUp, Star, Shield } from 'lucide-vue-next'
+import RedditIcon from '@/assets/reddit-color-svgrepo-com.svg'
+import AppStoreIcon from '@/assets/apple-app-store-svgrepo-com.svg'
+import GooglePlayIcon from '@/assets/google-play-svgrepo-com.svg'
+import ProductHuntIcon from '@/assets/product-hunt-vertical-logo-red.png'
+
+interface Props {
+  result: any
+  keywords?: string[]
+}
+
+const props = defineProps<Props>()
+const emit = defineEmits<{
+  save: [id: string]
+}>()
+
+// Source configuration
+const sourceConfig = {
+  reddit: {
+    name: 'Reddit',
+    icon: RedditIcon,
+    iconType: 'image',
+    color: '#FF4500',
+  },
+  hackernews: {
+    name: 'Hacker News',
+    icon: 'hn',
+    iconType: 'svg',
+    color: '#FF6600',
+  },
+  producthunt: {
+    name: 'Product Hunt',
+    icon: ProductHuntIcon,
+    iconType: 'image',
+    color: '#DA552F',
+  },
+  googleplay: {
+    name: 'Google Play',
+    icon: GooglePlayIcon,
+    iconType: 'image',
+    color: '#01875F',
+  },
+  appstore: {
+    name: 'App Store',
+    icon: AppStoreIcon,
+    iconType: 'image',
+    color: '#0D7EFF',
+  },
+}
+
+const sourceInfo = computed(() => sourceConfig[props.result.source as keyof typeof sourceConfig])
+
+// Highlight keywords in text
+const highlightedContent = computed(() => {
+  let text = props.result.content
+  if (!props.keywords || props.keywords.length === 0) return text
+
+  props.keywords.forEach((keyword) => {
+    if (keyword.length < 2) return
+    const regex = new RegExp(`(${keyword})`, 'gi')
+    text = text.replace(regex, '<mark class="keyword-highlight">$1</mark>')
+  })
+
+  return text
+})
+
+// Format date
+const formatDate = (dateString: string) => {
+  const date = new Date(dateString)
+  const now = new Date()
+  const diffTime = Math.abs(now.getTime() - date.getTime())
+  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+
+  if (diffDays === 0) return 'Today'
+  if (diffDays === 1) return 'Yesterday'
+  if (diffDays < 7) return `${diffDays}d ago`
+  if (diffDays < 30) return `${Math.floor(diffDays / 7)}w ago`
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+}
+
+// Format numbers (1000 -> 1k)
+const formatNumber = (num: number) => {
+  if (num >= 1000) {
+    return `${(num / 1000).toFixed(1)}k`
+  }
+  return num.toString()
+}
+</script>
+
+<template>
+  <div
+    class="card-interactive p-5 group hover:shadow-lg transition-all duration-200"
+  >
+    <!-- Header: Source + Save -->
+    <div class="flex items-start justify-between gap-3 mb-3">
+      <!-- Source Icon + Name -->
+      <div class="flex items-center gap-2">
+        <div class="w-5 h-5 shrink-0 flex items-center justify-center">
+          <img
+            v-if="sourceInfo.iconType === 'image'"
+            :src="sourceInfo.icon"
+            :alt="sourceInfo.name"
+            class="w-5 h-5 object-contain"
+          />
+          <svg
+            v-else-if="sourceInfo.icon === 'hn'"
+            viewBox="0 0 24 24"
+            class="w-5 h-5"
+            :style="{ color: sourceInfo.color }"
+            fill="currentColor"
+          >
+            <path
+              d="M0 24V0h24v24H0zM6.951 5.896l4.112 7.708v5.064h1.583v-4.972l4.148-7.799h-1.749l-2.457 4.875c-.372.745-.688 1.434-.688 1.434s-.297-.708-.651-1.434L8.831 5.896h-1.88z"
+            />
+          </svg>
+        </div>
+        <span class="text-xs font-medium text-tertiary">{{ sourceInfo.name }}</span>
+      </div>
+
+      <!-- Save Button -->
+      <button
+        @click.stop="emit('save', result.id)"
+        class="p-2 rounded-lg hover:bg-elevated transition-all opacity-0 group-hover:opacity-100"
+        title="Save to library"
+      >
+        <Bookmark :size="16" class="text-tertiary hover:text-brand transition-colors" />
+      </button>
+    </div>
+
+    <!-- Title -->
+    <h3 class="text-base font-semibold text-primary mb-2 line-clamp-2 leading-snug">
+      {{ result.title }}
+    </h3>
+
+    <!-- Content with keyword highlighting -->
+    <div
+      class="text-sm text-secondary leading-relaxed line-clamp-3 mb-4"
+      v-html="highlightedContent"
+    />
+
+    <!-- Metadata Row -->
+    <div class="flex items-center gap-4 text-xs text-muted flex-wrap">
+      <!-- Reddit Metadata -->
+      <template v-if="result.source === 'reddit'">
+        <div class="flex items-center gap-1.5">
+          <span class="text-tertiary">r/{{ result.metadata.subreddit }}</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <ArrowUp :size="12" />
+          <span>{{ formatNumber(result.metadata.upvotes) }}</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <MessageSquare :size="12} />
+          <span>{{ formatNumber(result.metadata.comments) }}</span>
+        </div>
+        <span>u/{{ result.metadata.author }}</span>
+        <span>{{ formatDate(result.metadata.date) }}</span>
+      </template>
+
+      <!-- Hacker News Metadata -->
+      <template v-else-if="result.source === 'hackernews'">
+        <div class="flex items-center gap-1">
+          <ArrowUp :size="12" />
+          <span>{{ formatNumber(result.metadata.points) }} points</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <MessageSquare :size="12" />
+          <span>{{ formatNumber(result.metadata.comments) }}</span>
+        </div>
+        <span>by {{ result.metadata.author }}</span>
+        <span>{{ formatDate(result.metadata.date) }}</span>
+      </template>
+
+      <!-- Product Hunt Metadata -->
+      <template v-else-if="result.source === 'producthunt'">
+        <div class="flex items-center gap-1">
+          <ArrowUp :size="12" />
+          <span>{{ formatNumber(result.metadata.upvotes) }} upvotes</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <MessageSquare :size="12" />
+          <span>{{ formatNumber(result.metadata.comments) }}</span>
+        </div>
+        <span>{{ formatDate(result.metadata.date) }}</span>
+      </template>
+
+      <!-- Google Play Metadata -->
+      <template v-else-if="result.source === 'googleplay'">
+        <div class="flex items-center gap-1">
+          <Star :size="12" class="text-amber-400 fill-amber-400" />
+          <span>{{ result.metadata.rating }}/5</span>
+        </div>
+        <span v-if="result.metadata.verified" class="flex items-center gap-1">
+          <Shield :size="12" class="text-info" />
+          <span>Verified</span>
+        </span>
+        <span class="text-tertiary">{{ result.metadata.appName }}</span>
+        <span>by {{ result.metadata.author }}</span>
+        <span>{{ formatDate(result.metadata.date) }}</span>
+      </template>
+
+      <!-- App Store Metadata -->
+      <template v-else-if="result.source === 'appstore'">
+        <div class="flex items-center gap-1">
+          <Star :size="12" class="text-amber-400 fill-amber-400" />
+          <span>{{ result.metadata.rating }}/5</span>
+        </div>
+        <span v-if="result.metadata.verified" class="flex items-center gap-1">
+          <Shield :size="12" class="text-info" />
+          <span>Verified</span>
+        </span>
+        <span class="text-tertiary">{{ result.metadata.appName }}</span>
+        <span>by {{ result.metadata.author }}</span>
+        <span>{{ formatDate(result.metadata.date) }}</span>
+      </template>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+/* Keyword highlighting with brand color */
+:deep(.keyword-highlight) {
+  background-color: color-mix(in srgb, var(--color-mint) 30%, transparent);
+  color: var(--color-mint-dim);
+  font-weight: 600;
+  padding: 0.125rem 0.25rem;
+  border-radius: 0.25rem;
+}
+
+/* Line clamp utilities */
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.line-clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+</style>
