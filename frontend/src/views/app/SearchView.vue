@@ -11,6 +11,8 @@ import {
   Hash,
   Plus,
   ChevronRight as ChevronRightIcon,
+  Bell,
+  BellRing,
 } from 'lucide-vue-next'
 import RedditIcon from '@/assets/reddit-color-svgrepo-com.svg'
 import AppStoreIcon from '@/assets/apple-app-store-svgrepo-com.svg'
@@ -119,6 +121,7 @@ const hasSearched = ref(false)
 const currentSort = ref('Most Relevant')
 const sortDropdownOpen = ref(false)
 const filterPanelOpen = ref(false)
+const isTracking = ref(false)
 
 // Computed
 const isRedditSelected = computed(() => selectedSources.value.includes('reddit'))
@@ -368,8 +371,9 @@ const generateMockResults = (query: string) => {
 
 // Action handlers
 const handleTrackKeywords = () => {
-  console.log('Track keywords:', searchKeywords.value)
-  // TODO: Implement keyword tracking
+  isTracking.value = !isTracking.value
+  console.log('Track keywords:', searchKeywords.value, 'Tracking:', isTracking.value)
+  // TODO: Implement keyword tracking API call
 }
 
 const toggleSortDropdown = () => {
@@ -780,15 +784,22 @@ onBeforeUnmount(() => {
           </div>
         </div>
 
-        <!-- Helper Text -->
-        <div class="mt-4 text-center">
-          <p class="text-sm text-muted">
-            <span v-if="selectedMode === 'keyword'">
-              Separate keywords with semicolons for better results
-            </span>
-            <span v-else> Ask anything about user feedback, complaints, or feature requests </span>
-          </p>
-        </div>
+        <!-- Helper Text (hide when results appear) -->
+        <Transition
+          enter-active-class="transition-opacity duration-300"
+          leave-active-class="transition-opacity duration-300"
+          enter-from-class="opacity-0"
+          leave-to-class="opacity-0"
+        >
+          <div v-if="searchResults.length === 0" class="mt-4 text-center">
+            <p class="text-sm text-muted">
+              <span v-if="selectedMode === 'keyword'">
+                Separate keywords with semicolons for better results
+              </span>
+              <span v-else> Ask anything about user feedback, complaints, or feature requests </span>
+            </p>
+          </div>
+        </Transition>
       </div>
 
       <!-- Action Bar (Track, Sort, Filter) -->
@@ -799,21 +810,15 @@ onBeforeUnmount(() => {
         <!-- Left: Track Keywords -->
         <button
           @click="handleTrackKeywords"
-          class="flex items-center gap-2 px-4 py-2 rounded-xl bg-elevated hover:bg-interactive border border-base hover:border-interactive text-secondary hover:text-primary transition-all"
+          class="flex items-center gap-2 px-4 py-2 rounded-xl border transition-all"
+          :class="
+            isTracking
+              ? 'bg-brand hover:bg-brand-bright border-brand text-base'
+              : 'bg-elevated hover:bg-interactive border-base hover:border-interactive text-secondary hover:text-primary'
+          "
         >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M21 12a9 9 0 0 1-9 9m9-9a9 9 0 0 0-9-9m9 9H3m9 9a9 9 0 0 1-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 0 1 9-9" />
-          </svg>
+          <Bell v-if="!isTracking" :size="16" />
+          <BellRing v-else :size="16" />
           <span class="text-sm font-medium">Track</span>
         </button>
 
@@ -822,7 +827,7 @@ onBeforeUnmount(() => {
           <!-- Sort Dropdown -->
           <button
             @click="toggleSortDropdown"
-            class="flex items-center gap-2 px-4 py-2 rounded-xl bg-elevated hover:bg-interactive border border-base hover:border-interactive text-secondary hover:text-primary transition-all"
+            class="flex items-center gap-2 px-4 py-2 rounded-xl hover:bg-elevated text-secondary hover:text-primary transition-all"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -847,7 +852,7 @@ onBeforeUnmount(() => {
           <!-- Filter Button -->
           <button
             @click="toggleFilterPanel"
-            class="flex items-center gap-2 px-4 py-2 rounded-xl bg-elevated hover:bg-interactive border border-base hover:border-interactive text-secondary hover:text-primary transition-all"
+            class="flex items-center gap-2 px-4 py-2 rounded-xl bg-brand hover:bg-brand-bright text-base font-semibold transition-all shadow-lg shadow-brand/20"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -868,7 +873,7 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- Search Results List -->
-      <div v-if="searchResults.length > 0" class="mt-6 space-y-4">
+      <div v-if="searchResults.length > 0" class="mt-6">
         <SearchResultItem
           v-for="result in searchResults"
           :key="result.id"

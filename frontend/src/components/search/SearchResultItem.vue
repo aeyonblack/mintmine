@@ -91,7 +91,7 @@ const formatNumber = (num: number) => {
 
 <template>
   <div
-    class="card-interactive p-5 group hover:shadow-lg transition-all duration-200"
+    class="py-5 group border-b border-subtle transition-all duration-200 hover:bg-elevated/30"
   >
     <!-- Header: Source + Save -->
     <div class="flex items-start justify-between gap-3 mb-3">
