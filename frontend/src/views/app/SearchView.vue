@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import AppLayout from '@/layouts/AppLayout.vue'
+import SearchResultItem from '@/components/search/SearchResultItem.vue'
 import {
   ChevronRight,
   ChevronDown,
@@ -112,8 +113,23 @@ const popularSubreddits = [
 
 const selectedSubreddits = ref<string[]>([])
 
+// Search results state
+const searchResults = ref<any[]>([])
+const hasSearched = ref(false)
+const currentSort = ref('Most Relevant')
+const sortDropdownOpen = ref(false)
+const filterPanelOpen = ref(false)
+
 // Computed
 const isRedditSelected = computed(() => selectedSources.value.includes('reddit'))
+
+const searchKeywords = computed(() => {
+  if (selectedMode.value === 'keyword') {
+    return keywords.value
+  }
+  // For conversation mode, extract potential keywords (simplified)
+  return searchQuery.value.split(' ').filter((w) => w.length > 3)
+})
 
 const currentPlaceholder = computed(() => {
   if (selectedMode.value === 'keyword') {
@@ -253,7 +269,122 @@ const handleSearch = () => {
     subreddits: selectedSubreddits.value,
   })
 
-  // TODO: Implement actual search logic
+  hasSearched.value = true
+
+  // TODO: Replace with actual API call
+  // Mock results for demonstration
+  searchResults.value = generateMockResults(query)
+}
+
+// Mock data generator (remove when API is ready)
+const generateMockResults = (query: string) => {
+  const mockData = []
+  const sources = selectedSources.value
+
+  if (sources.includes('reddit')) {
+    mockData.push({
+      id: 'reddit-1',
+      source: 'reddit',
+      title: 'Best project management tools for remote teams',
+      content:
+        'I have been using Asana for project management but finding it too complex for our small team of 5. Looking for something simple yet powerful enough to handle multiple projects. Any recommendations?',
+      metadata: {
+        subreddit: 'projectmanagement',
+        author: 'remote_worker_123',
+        upvotes: 247,
+        comments: 83,
+        date: '2024-01-10',
+      },
+    })
+  }
+
+  if (sources.includes('hackernews')) {
+    mockData.push({
+      id: 'hn-1',
+      source: 'hackernews',
+      title: 'Show HN: Built a minimal project tracking tool',
+      content:
+        'After struggling with bloated PM tools, I built a minimal alternative focused on simplicity. Would love feedback from the community.',
+      metadata: {
+        author: 'builder_dev',
+        points: 342,
+        comments: 127,
+        date: '2024-01-09',
+      },
+    })
+  }
+
+  if (sources.includes('producthunt')) {
+    mockData.push({
+      id: 'ph-1',
+      source: 'producthunt',
+      title: 'TaskFlow - Minimal Project Management',
+      content: 'A beautiful, simple project management tool for small teams. No bloat, just what you need.',
+      metadata: {
+        upvotes: 892,
+        comments: 45,
+        date: '2024-01-08',
+        tagline: 'Project management without the complexity',
+      },
+    })
+  }
+
+  if (sources.includes('googleplay')) {
+    mockData.push({
+      id: 'gp-1',
+      source: 'googleplay',
+      title: 'Great app but needs better project views',
+      content:
+        'The app is really good for task management but the project overview is lacking. Would love to see a kanban view or timeline view for better project visualization.',
+      metadata: {
+        rating: 4,
+        author: 'Alex M.',
+        date: '2024-01-07',
+        appName: 'TaskMaster Pro',
+        verified: true,
+      },
+    })
+  }
+
+  if (sources.includes('appstore')) {
+    mockData.push({
+      id: 'as-1',
+      source: 'appstore',
+      title: 'Perfect for small teams',
+      content:
+        'We switched from Jira to this app and productivity has increased. The simple interface makes it easy for everyone to use without training.',
+      metadata: {
+        rating: 5,
+        author: 'Sarah K.',
+        date: '2024-01-06',
+        appName: 'TeamSync',
+        verified: true,
+      },
+    })
+  }
+
+  return mockData
+}
+
+// Action handlers
+const handleTrackKeywords = () => {
+  console.log('Track keywords:', searchKeywords.value)
+  // TODO: Implement keyword tracking
+}
+
+const toggleSortDropdown = () => {
+  sortDropdownOpen.value = !sortDropdownOpen.value
+  // TODO: Implement sort dropdown
+}
+
+const toggleFilterPanel = () => {
+  filterPanelOpen.value = !filterPanelOpen.value
+  // TODO: Implement filter panel
+}
+
+const handleSaveResult = (resultId: string) => {
+  console.log('Save result:', resultId)
+  // TODO: Implement save to library
 }
 
 // Toggle sources popup with proper positioning
@@ -332,12 +463,12 @@ onBeforeUnmount(() => {
     </template>
 
     <!-- Main Content -->
-    <div class="max-w-5xl mx-auto">
-      <!-- Search Container - Claude Inspired -->
-      <div class="relative">
+    <div class="max-w-5xl mx-auto pb-20">
+      <!-- Sticky Search Container - Claude Inspired -->
+      <div class="sticky top-0 z-50 bg-base/95 backdrop-blur-xl pb-6 -mt-8 pt-8">
         <!-- Main Input Card -->
         <div
-          class="bg-surface rounded-3xl border border-base shadow-2xl shadow-black/20 overflow-visible relative"
+          class="bg-strata-800 rounded-3xl border border-base shadow-2xl shadow-black/20 overflow-visible relative"
         >
           <!-- Input Area -->
           <div class="relative">
@@ -658,6 +789,142 @@ onBeforeUnmount(() => {
             <span v-else> Ask anything about user feedback, complaints, or feature requests </span>
           </p>
         </div>
+      </div>
+
+      <!-- Action Bar (Track, Sort, Filter) -->
+      <div
+        v-if="searchResults.length > 0"
+        class="flex items-center justify-between gap-3 py-4 border-b border-subtle"
+      >
+        <!-- Left: Track Keywords -->
+        <button
+          @click="handleTrackKeywords"
+          class="flex items-center gap-2 px-4 py-2 rounded-xl bg-elevated hover:bg-interactive border border-base hover:border-interactive text-secondary hover:text-primary transition-all"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M21 12a9 9 0 0 1-9 9m9-9a9 9 0 0 0-9-9m9 9H3m9 9a9 9 0 0 1-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 0 1 9-9" />
+          </svg>
+          <span class="text-sm font-medium">Track</span>
+        </button>
+
+        <!-- Right: Sort and Filter -->
+        <div class="flex items-center gap-2">
+          <!-- Sort Dropdown -->
+          <button
+            @click="toggleSortDropdown"
+            class="flex items-center gap-2 px-4 py-2 rounded-xl bg-elevated hover:bg-interactive border border-base hover:border-interactive text-secondary hover:text-primary transition-all"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="m3 16 4 4 4-4" />
+              <path d="M7 20V4" />
+              <path d="m21 8-4-4-4 4" />
+              <path d="M17 4v16" />
+            </svg>
+            <span class="text-sm font-medium">{{ currentSort }}</span>
+            <ChevronDown :size="14" />
+          </button>
+
+          <!-- Filter Button -->
+          <button
+            @click="toggleFilterPanel"
+            class="flex items-center gap-2 px-4 py-2 rounded-xl bg-elevated hover:bg-interactive border border-base hover:border-interactive text-secondary hover:text-primary transition-all"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+            </svg>
+            <span class="text-sm font-medium">Filter</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Search Results List -->
+      <div v-if="searchResults.length > 0" class="mt-6 space-y-4">
+        <SearchResultItem
+          v-for="result in searchResults"
+          :key="result.id"
+          :result="result"
+          :keywords="searchKeywords"
+          @save="handleSaveResult"
+        />
+      </div>
+
+      <!-- Empty State -->
+      <div
+        v-else-if="hasSearched"
+        class="mt-20 text-center"
+      >
+        <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-elevated flex items-center justify-center">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="32"
+            height="32"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="text-muted"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.35-4.35" />
+          </svg>
+        </div>
+        <h3 class="text-xl font-medium text-primary mb-2">No results found</h3>
+        <p class="text-tertiary">Try adjusting your search terms or filters</p>
+      </div>
+
+      <!-- Initial State -->
+      <div v-else class="mt-20 text-center">
+        <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-elevated flex items-center justify-center">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="32"
+            height="32"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="text-brand"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.35-4.35" />
+          </svg>
+        </div>
+        <h3 class="text-xl font-medium text-primary mb-2">Start your search</h3>
+        <p class="text-tertiary">Discover insights from across multiple platforms</p>
       </div>
     </div>
   </AppLayout>
