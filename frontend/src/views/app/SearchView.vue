@@ -617,7 +617,7 @@ onBeforeUnmount(() => {
     <!-- Main Content -->
     <div class="max-w-5xl mx-auto pb-20">
       <!-- Sticky Search Container - Claude Inspired -->
-      <div class="sticky top-0 z-50 bg-base/95 backdrop-blur-xl pb-6 -mt-8 pt-8">
+      <div class="sticky top-0 z-50 bg-base -mt-8 pt-8">
         <!-- Main Input Card -->
         <div
           class="bg-strata-800 rounded-3xl border border-base shadow-2xl shadow-black/20 overflow-visible relative"
@@ -948,21 +948,20 @@ onBeforeUnmount(() => {
             </p>
           </div>
         </Transition>
-      </div>
 
-      <!-- Action Bar (Track, Sort, Filter) -->
-      <div
-        v-if="searchResults.length > 0"
-        class="flex items-center justify-between gap-3 py-4 border-b border-subtle"
-      >
+        <!-- Action Bar (Track, Sort, Filter) -->
+        <div
+          v-if="searchResults.length > 0"
+          class="flex items-center justify-between gap-3 pt-6 pb-4 border-b border-subtle"
+        >
         <!-- Left: Track Keywords -->
         <button
           @click="handleTrackKeywords"
-          class="flex items-center gap-2 px-4 py-2 rounded-xl border transition-all"
+          class="flex items-center gap-2 px-4 py-2 rounded-xl transition-all"
           :class="
             isTracking
-              ? 'bg-brand hover:bg-brand-bright border-brand text-base'
-              : 'bg-elevated hover:bg-interactive border-base hover:border-interactive text-secondary hover:text-primary'
+              ? 'bg-elevated text-brand'
+              : 'hover:bg-elevated text-secondary hover:text-primary'
           "
         >
           <Bell v-if="!isTracking" :size="16" />
@@ -1000,7 +999,7 @@ onBeforeUnmount(() => {
           <!-- Filter Button -->
           <button
             @click="toggleFilterPanel"
-            class="flex items-center gap-2 px-4 py-2 rounded-xl bg-brand hover:bg-brand-bright text-base font-semibold transition-all shadow-lg shadow-brand/20"
+            class="flex items-center gap-2 px-4 py-2 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 text-purple-400 font-semibold transition-all border border-purple-500/30"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -1019,6 +1018,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
       </div>
+      <!-- End Sticky Container -->
 
       <!-- Search Results List -->
       <div v-if="searchResults.length > 0" class="mt-6">
