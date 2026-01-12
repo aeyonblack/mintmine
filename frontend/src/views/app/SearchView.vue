@@ -19,6 +19,7 @@ import ProductHuntIcon from '@/assets/product-hunt-vertical-logo-red.png'
 /**
  * MintMine Search - Claude Inspired Design
  * Premium search interface with nested menus and stacked source icons
+ * Uses MintMine Design System for consistent styling
  */
 
 // Search state
@@ -316,17 +317,17 @@ onBeforeUnmount(() => {
     <!-- Breadcrumbs -->
     <template #breadcrumbs>
       <div class="flex items-center gap-1.5 text-sm">
-        <span class="text-slate-400">Home</span>
-        <ChevronRight :size="14" class="text-slate-600" />
-        <span class="text-white font-medium">Search</span>
+        <span class="text-tertiary">Home</span>
+        <ChevronRight :size="14" class="text-subtle" />
+        <span class="text-primary font-medium">Search</span>
       </div>
     </template>
 
     <!-- Page Header -->
     <template #page-header>
       <div class="mb-8">
-        <h1 class="text-3xl font-medium text-white mb-2">Search</h1>
-        <p class="text-slate-400">Discover insights across platforms</p>
+        <h1 class="text-3xl font-medium text-primary mb-2">Search</h1>
+        <p class="text-tertiary">Discover insights across platforms</p>
       </div>
     </template>
 
@@ -336,7 +337,7 @@ onBeforeUnmount(() => {
       <div class="relative">
         <!-- Main Input Card -->
         <div
-          class="bg-strata-900 rounded-3xl border border-strata-700 shadow-2xl shadow-black/20 overflow-visible relative"
+          class="bg-surface rounded-3xl border border-base shadow-2xl shadow-black/20 overflow-visible relative"
         >
           <!-- Input Area -->
           <div class="relative">
@@ -349,7 +350,7 @@ onBeforeUnmount(() => {
               <div
                 v-for="(keyword, index) in keywords"
                 :key="index"
-                class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-500/20 text-blue-300 rounded-lg text-sm font-medium border border-blue-500/30 animate-in fade-in slide-in-from-left-2 duration-200"
+                class="badge-keyword animate-in fade-in slide-in-from-left-2 duration-200"
               >
                 <span>{{ keyword }}</span>
                 <button
@@ -380,7 +381,7 @@ onBeforeUnmount(() => {
                 :placeholder="keywords.length === 0 ? currentPlaceholder : 'Add another keyword...'"
                 @keydown="handleKeywordInput"
                 @keydown.enter.exact.prevent="handleSearch"
-                class="flex-1 min-w-[200px] bg-transparent text-white text-lg placeholder:text-slate-500 focus:outline-none"
+                class="flex-1 min-w-[200px] bg-transparent text-primary text-lg placeholder:text-muted focus:outline-none"
               />
             </div>
 
@@ -391,13 +392,13 @@ onBeforeUnmount(() => {
               :placeholder="currentPlaceholder"
               @keydown.enter.exact.prevent="handleSearch"
               rows="1"
-              class="w-full bg-transparent px-4 pt-4 pb-2 text-white text-lg placeholder:text-slate-500 resize-none focus:outline-none"
+              class="w-full bg-transparent px-4 pt-4 pb-2 text-primary text-lg placeholder:text-muted resize-none focus:outline-none"
               style="field-sizing: content; max-height: 200px"
             />
           </div>
 
           <!-- Bottom Bar with Controls -->
-          <div class="px-3 pb-2 flex items-center justify-between gap-2 border-strata-800">
+          <div class="px-3 pb-2 flex items-center justify-between gap-2 border-muted">
             <!-- Left: Add Button, Source Icons, Mode Badge, and Controls -->
             <div class="flex items-center gap-3">
               <!-- Add Sources Button (Leftmost) - Click to Open -->
@@ -405,16 +406,16 @@ onBeforeUnmount(() => {
                 <button
                   ref="sourcesButtonRef"
                   @click.stop="toggleSourcesPopup"
-                  class="w-8 h-8 rounded-full bg-strata-800 hover:bg-strata-700 flex items-center justify-center transition-all border border-strata-700 hover:border-strata-600"
+                  class="w-8 h-8 rounded-full bg-elevated hover:bg-interactive flex items-center justify-center transition-all border border-base hover:border-interactive"
                 >
-                  <Plus :size="16" class="text-slate-400" />
+                  <Plus :size="16" class="text-tertiary" />
                 </button>
 
                 <!-- Sources Dropdown Menu - Anchored Below Button -->
                 <Teleport to="body">
                   <div
                     v-if="sourcesOpen"
-                    class="dropdown-sources fixed bg-strata-800 border border-strata-700 rounded-2xl shadow-2xl overflow-visible z-[100]"
+                    class="dropdown-sources fixed bg-elevated border border-base rounded-2xl shadow-2xl overflow-visible z-[100]"
                     style="min-width: 280px"
                     :style="{
                       top: `${sourcesPopupPos.top}px`,
@@ -426,28 +427,28 @@ onBeforeUnmount(() => {
                       <div class="relative">
                         <button
                           @click="toggleModePopup"
-                          class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-strata-700 text-slate-300"
+                          class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-interactive text-secondary"
                         >
-                          <Feather :size="18" class="shrink-0 text-slate-400" />
+                          <Feather :size="18" class="shrink-0 text-tertiary" />
                           <span class="text-sm flex-1 font-medium">Mode</span>
-                          <ChevronRightIcon :size="16" class="text-slate-500 shrink-0" />
+                          <ChevronRightIcon :size="16" class="text-muted shrink-0" />
                         </button>
 
                         <!-- Nested Mode Menu -->
                         <div
                           v-if="modePopupOpen"
-                          class="absolute left-full top-0 ml-2 min-w-[320px] bg-strata-800 border border-strata-700 rounded-2xl shadow-2xl overflow-hidden z-[110]"
+                          class="absolute left-full top-0 ml-2 min-w-[320px] bg-elevated border border-base rounded-2xl shadow-2xl overflow-hidden z-[110]"
                         >
                           <div class="p-2">
                             <button
                               v-for="mode in searchModes"
                               :key="mode.id"
                               @click="selectMode(mode.id)"
-                              class="w-full flex items-start gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-strata-700"
+                              class="w-full flex items-start gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-interactive"
                               :class="
                                 selectedMode === mode.id
-                                  ? 'text-white bg-strata-700/50'
-                                  : 'text-slate-300'
+                                  ? 'text-primary bg-interactive/50'
+                                  : 'text-secondary'
                               "
                             >
                               <component
@@ -455,19 +456,19 @@ onBeforeUnmount(() => {
                                 :size="18"
                                 class="shrink-0 mt-0.5"
                                 :class="
-                                  selectedMode === mode.id ? 'text-blue-400' : 'text-slate-400'
+                                  selectedMode === mode.id ? 'text-info' : 'text-tertiary'
                                 "
                               />
                               <div class="flex-1">
                                 <div class="text-sm font-medium">{{ mode.name }}</div>
-                                <div class="text-xs text-slate-500 mt-0.5">
+                                <div class="text-xs text-muted mt-0.5">
                                   {{ mode.description }}
                                 </div>
                               </div>
                               <Check
                                 v-if="selectedMode === mode.id"
                                 :size="18"
-                                class="text-blue-400 shrink-0 mt-0.5"
+                                class="text-info shrink-0 mt-0.5"
                               />
                             </button>
                           </div>
@@ -475,14 +476,14 @@ onBeforeUnmount(() => {
                       </div>
 
                       <!-- Divider -->
-                      <div class="h-px bg-strata-700 my-2"></div>
+                      <div class="divider-horizontal"></div>
 
                       <!-- Sources List -->
                       <button
                         v-for="source in availableSources"
                         :key="source.id"
                         @click.stop="toggleSource(source.id)"
-                        class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-strata-700 text-slate-300"
+                        class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-interactive text-secondary"
                       >
                         <!-- Source Icon -->
                         <div class="w-5 h-5 shrink-0 flex items-center justify-center">
@@ -507,11 +508,11 @@ onBeforeUnmount(() => {
                         <div class="w-5 h-5 shrink-0 flex items-center justify-center">
                           <div
                             v-if="isSourceSelected(source.id)"
-                            class="w-5 h-5 rounded-md bg-blue-500 flex items-center justify-center"
+                            class="w-5 h-5 rounded-md bg-info flex items-center justify-center"
                           >
-                            <Check :size="14" class="text-white" />
+                            <Check :size="14" class="text-primary" />
                           </div>
-                          <div v-else class="w-5 h-5 rounded-md border-2 border-strata-600" />
+                          <div v-else class="w-5 h-5 rounded-md border-2 border-muted" />
                         </div>
                       </button>
                     </div>
@@ -524,7 +525,7 @@ onBeforeUnmount(() => {
                 <div
                   v-for="(source, index) in selectedSourcesData"
                   :key="source?.id"
-                  class="w-8 h-8 rounded-full bg-strata-800 border-2 border-strata-900 flex items-center justify-center shadow-lg hover:z-10 transition-all hover:scale-110"
+                  class="w-8 h-8 rounded-full bg-elevated border-2 border-surface flex items-center justify-center shadow-lg hover:z-10 transition-all hover:scale-110"
                   :style="{ zIndex: selectedSourcesData.length - index }"
                   :title="source?.name"
                 >
@@ -549,11 +550,10 @@ onBeforeUnmount(() => {
 
               <!-- Mode Badge -->
               <div
-                class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5"
                 :class="
                   selectedMode === 'keyword'
-                    ? 'bg-violet-500/20 text-violet-300'
-                    : 'bg-blue-500/20 text-blue-300'
+                    ? 'badge-mode-keyword'
+                    : 'badge-mode-conversation'
                 "
               >
                 <component :is="searchModes.find((m) => m.id === selectedMode)?.icon" :size="14" />
@@ -565,18 +565,18 @@ onBeforeUnmount(() => {
                 <button
                   ref="subredditButtonRef"
                   @click.stop="toggleSubredditPopup"
-                  class="flex items-center gap-2 px-3 py-1.5 hover:bg-strata-800 rounded-lg text-sm text-slate-300 hover:text-white transition-all"
+                  class="flex items-center gap-2 px-3 py-1.5 hover:bg-elevated rounded-lg text-sm text-secondary hover:text-primary transition-all"
                 >
-                  <Hash :size="14" class="text-slate-500" />
+                  <Hash :size="14" class="text-muted" />
                   <span class="text-xs">{{ subredditButtonText }}</span>
-                  <ChevronDown :size="14" class="text-slate-600" />
+                  <ChevronDown :size="14" class="text-subtle" />
                 </button>
 
                 <!-- Subreddit Dropdown Menu - Anchored Below Button -->
                 <Teleport to="body">
                   <div
                     v-if="subredditOpen"
-                    class="dropdown-subreddit fixed w-80 bg-strata-800 rounded-2xl shadow-2xl overflow-hidden z-[100]"
+                    class="dropdown-subreddit fixed w-80 bg-elevated rounded-2xl shadow-2xl overflow-hidden z-[100]"
                     :style="{
                       top: `${subredditPopupPos.top}px`,
                       left: `${subredditPopupPos.left}px`,
@@ -588,7 +588,7 @@ onBeforeUnmount(() => {
                         v-model="subredditSearch"
                         type="text"
                         placeholder="Search subreddits..."
-                        class="w-full bg-strata-900 rounded-lg px-4 py-2 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+                        class="input-base text-sm focus-ring-brand"
                         @click.stop
                       />
                     </div>
@@ -597,36 +597,36 @@ onBeforeUnmount(() => {
                     <div class="max-h-80 overflow-y-auto p-2">
                       <button
                         @click.stop="toggleSubreddit('')"
-                        class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all hover:bg-strata-700 text-slate-300"
+                        class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all hover:bg-interactive text-secondary"
                       >
-                        <Hash :size="16" class="shrink-0 text-slate-400" />
+                        <Hash :size="16" class="shrink-0 text-tertiary" />
                         <span class="text-sm flex-1 font-medium">All Subreddits</span>
                         <div class="w-5 h-5 shrink-0 flex items-center justify-center">
                           <div
                             v-if="isSubredditSelected('')"
-                            class="w-5 h-5 rounded-md bg-blue-500 flex items-center justify-center"
+                            class="w-5 h-5 rounded-md bg-info flex items-center justify-center"
                           >
-                            <Check :size="14" class="text-white" />
+                            <Check :size="14" class="text-primary" />
                           </div>
-                          <div v-else class="w-5 h-5 rounded-md border-2 border-strata-600" />
+                          <div v-else class="w-5 h-5 rounded-md border-2 border-muted" />
                         </div>
                       </button>
                       <button
                         v-for="subreddit in filteredSubreddits"
                         :key="subreddit"
                         @click.stop="toggleSubreddit(subreddit)"
-                        class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all hover:bg-strata-700 text-slate-300"
+                        class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all hover:bg-interactive text-secondary"
                       >
-                        <Hash :size="16" class="shrink-0 text-slate-400" />
+                        <Hash :size="16" class="shrink-0 text-tertiary" />
                         <span class="text-sm flex-1 font-medium">r/{{ subreddit }}</span>
                         <div class="w-5 h-5 shrink-0 flex items-center justify-center">
                           <div
                             v-if="isSubredditSelected(subreddit)"
-                            class="w-5 h-5 rounded-md bg-blue-500 flex items-center justify-center"
+                            class="w-5 h-5 rounded-md bg-info flex items-center justify-center"
                           >
-                            <Check :size="14" class="text-white" />
+                            <Check :size="14" class="text-primary" />
                           </div>
-                          <div v-else class="w-5 h-5 rounded-md border-2 border-strata-600" />
+                          <div v-else class="w-5 h-5 rounded-md border-2 border-muted" />
                         </div>
                       </button>
                     </div>
@@ -643,8 +643,8 @@ onBeforeUnmount(() => {
                 class="flex items-center justify-center w-10 h-10 rounded-xl transition-all"
                 :class="
                   canSearch
-                    ? 'bg-mint hover:bg-mint-glow text-strata-900 cursor-pointer shadow-lg shadow-mint/20'
-                    : 'bg-strata-800 text-slate-600 cursor-not-allowed'
+                    ? 'bg-brand hover:bg-brand-bright text-base cursor-pointer shadow-lg shadow-brand/20'
+                    : 'bg-elevated text-subtle cursor-not-allowed'
                 "
               >
                 <ArrowUp :size="20" class="stroke-[2.5]" />
@@ -655,7 +655,7 @@ onBeforeUnmount(() => {
 
         <!-- Helper Text -->
         <div class="mt-4 text-center">
-          <p class="text-sm text-slate-500">
+          <p class="text-sm text-muted">
             <span v-if="selectedMode === 'keyword'">
               Separate keywords with semicolons for better results
             </span>
