@@ -13,6 +13,7 @@ import {
   ChevronRight as ChevronRightIcon,
   Bell,
   BellRing,
+  Layout,
 } from 'lucide-vue-next'
 import RedditIcon from '@/assets/reddit-color-svgrepo-com.svg'
 import AppStoreIcon from '@/assets/apple-app-store-svgrepo-com.svg'
@@ -996,27 +997,16 @@ onBeforeUnmount(() => {
             <ChevronDown :size="14" />
           </button>
 
-          <!-- Filter Button -->
+          <!-- Canvas Button -->
           <button
             @click="toggleFilterPanel"
-            class="flex items-center gap-2 px-4 py-2 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 text-purple-400 font-semibold transition-all border border-purple-500/30"
+            class="flex items-center gap-2 px-4 py-2 rounded-xl bg-strata-800 hover:bg-strata-700 text-secondary hover:text-primary transition-all"
           >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
-            </svg>
-            <span class="text-sm font-medium">Filter</span>
+            <Layout :size="16" />
+            <span class="text-sm font-medium">Canvas</span>
           </button>
         </div>
+      </div>
       </div>
       <!-- End Sticky Container -->
 
