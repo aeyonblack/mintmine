@@ -68,9 +68,8 @@ import WhatsAppLogo from '@/assets/whatsapp-icon-logo-svgrepo-com.svg'
                 <img :src="DiscordLogo" alt="Discord" class="w-8 h-8 sm:w-12 sm:h-12 object-contain group-hover:scale-110 transition-transform" />
               </div>
               <!-- MintMine Center - Larger -->
-              <div class="w-20 h-20 sm:w-28 sm:h-28 rounded-2xl bg-gradient-to-br from-mint/20 to-strata-800 border-2 border-mint/40 flex items-center justify-center shadow-2xl shadow-mint/20 relative">
-                <div class="absolute inset-0 rounded-2xl bg-mint/5 animate-pulse"></div>
-                <img :src="LogoSvg" alt="MintMine" class="w-12 h-12 sm:w-16 sm:h-16 object-contain relative z-10" />
+              <div class="w-20 h-20 sm:w-28 sm:h-28 rounded-2xl bg-strata-800 border-2 border-strata-600 flex items-center justify-center shadow-2xl shadow-black/30">
+                <img :src="LogoSvg" alt="MintMine" class="w-12 h-12 sm:w-16 sm:h-16 object-contain" />
               </div>
               <!-- GitHub -->
               <div class="w-14 h-14 sm:w-20 sm:h-20 rounded-xl bg-strata-800 border border-strata-600/50 flex items-center justify-center shadow-lg shadow-black/30 hover:scale-105 hover:border-mint/30 transition-all duration-300 cursor-pointer group">
