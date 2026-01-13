@@ -931,7 +931,7 @@ onBeforeUnmount(() => {
                 :class="
                   canSearch
                     ? 'bg-brand hover:bg-brand-bright text-base text-strata-900 cursor-pointer shadow-lg shadow-brand/20'
-                    : 'bg-elevated text-subtle cursor-not-allowed'
+                    : 'bg-strata-700 text-subtle cursor-not-allowed'
                 "
               >
                 <ArrowUp :size="20" class="stroke-[2.5]" />
@@ -942,12 +942,12 @@ onBeforeUnmount(() => {
 
         <!-- Helper Text (hide when results appear) -->
         <Transition
-          enter-active-class="transition-opacity duration-300"
-          leave-active-class="transition-opacity duration-300"
+          enter-active-class="transition-all duration-400 ease-out"
+          leave-active-class="transition-all duration-400 ease-out"
           enter-from-class="opacity-0"
-          leave-to-class="opacity-0"
+          leave-to-class="opacity-0 scale-95"
         >
-          <div v-if="searchResults.length === 0" class="mt-4 text-center">
+          <div v-if="searchResults.length === 0 && !hasSearched" class="mt-4 text-center">
             <p class="text-sm text-muted">
               <span v-if="selectedMode === 'keyword'">
                 Separate keywords with semicolons for better results
@@ -961,9 +961,9 @@ onBeforeUnmount(() => {
 
         <!-- Action Bar (Track, Sort, Filter) -->
         <Transition
-          enter-active-class="transition-all duration-500 ease-out"
+          enter-active-class="transition-all duration-600 ease-out"
           leave-active-class="transition-all duration-300 ease-out"
-          enter-from-class="opacity-0 translate-y-2"
+          enter-from-class="opacity-0 -translate-y-4"
           leave-to-class="opacity-0 translate-y-2"
         >
           <div
@@ -1027,22 +1027,22 @@ onBeforeUnmount(() => {
       <!-- End Sticky Container -->
 
       <!-- Search Results List -->
-      <TransitionGroup
-        v-if="searchResults.length > 0"
-        enter-active-class="transition-all duration-500 ease-out"
-        enter-from-class="opacity-0 translate-y-4"
-        class="mt-6 space-y-4"
-        tag="div"
+      <Transition
+        enter-active-class="transition-all duration-700 ease-out"
+        leave-active-class="transition-all duration-300 ease-out"
+        enter-from-class="opacity-0 translate-y-8"
+        leave-to-class="opacity-0 -translate-y-4"
       >
-        <SearchResultItem
-          v-for="(result, index) in searchResults"
-          :key="result.id"
-          :result="result"
-          :keywords="searchKeywords"
-          :style="{ transitionDelay: `${index * 50}ms` }"
-          @save="handleSaveResult"
-        />
-      </TransitionGroup>
+        <div v-if="searchResults.length > 0" class="mt-6 space-y-4">
+          <SearchResultItem
+            v-for="result in searchResults"
+            :key="result.id"
+            :result="result"
+            :keywords="searchKeywords"
+            @save="handleSaveResult"
+          />
+        </div>
+      </Transition>
 
       <!-- Empty State -->
       <Transition
