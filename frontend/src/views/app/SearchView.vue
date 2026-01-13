@@ -14,6 +14,8 @@ import {
   Bell,
   BellRing,
   Layout,
+  Bookmark,
+  Share2,
   X,
 } from 'lucide-vue-next'
 import RedditIcon from '@/assets/reddit-color-svgrepo-com.svg'
@@ -673,9 +675,9 @@ onBeforeUnmount(() => {
       </template>
 
       <!-- Main Content - Fixed height with scroll only for results -->
-      <div class="flex flex-col h-full max-w-5xl mx-auto px-2 md:px-0">
+      <div class="flex flex-col min-h-full max-w-5xl mx-auto px-2 md:px-0">
         <!-- Fixed Search Container - Claude Inspired -->
-        <div class="shrink-0 bg-base pt-2 md:pt-4 pb-4">
+        <div class="shrink-0 bg-base pt-2 md:pt-4 sticky top-0 z-30">
           <!-- Main Input Card -->
           <div
             class="bg-strata-800 rounded-2xl md:rounded-3xl border border-base shadow-2xl shadow-black/20 overflow-visible relative"
@@ -1222,7 +1224,7 @@ onBeforeUnmount(() => {
         >
           <div
             v-if="canvasOpen && windowWidth >= 1280"
-            class="fixed top-0 right-0 h-screen transition-all duration-500 ease-out z-50 p-6"
+            class="fixed top-0 right-0 h-screen transition-all duration-500 ease-out z-50 p-3"
             :style="{ width: `${canvasWidth}vw` }"
           >
             <div
@@ -1236,12 +1238,29 @@ onBeforeUnmount(() => {
                   <Layout :size="18" class="text-primary" />
                   <h2 class="text-lg font-medium text-primary">Canvas</h2>
                 </div>
-                <button
-                  @click="closeCanvas"
-                  class="w-8 h-8 rounded-lg hover:bg-strata-800 flex items-center justify-center transition-all text-secondary hover:text-primary"
-                >
-                  <X :size="18" />
-                </button>
+                <div class="flex items-center gap-2">
+                  <button
+                    @click="() => {}"
+                    class="w-8 h-8 rounded-lg hover:bg-strata-800 flex items-center justify-center transition-all text-secondary hover:text-primary"
+                    aria-label="Save canvas"
+                  >
+                    <Bookmark :size="16" />
+                  </button>
+                  <button
+                    @click="() => {}"
+                    class="w-8 h-8 rounded-lg hover:bg-strata-800 flex items-center justify-center transition-all text-secondary hover:text-primary"
+                    aria-label="Share canvas"
+                  >
+                    <Share2 :size="16" />
+                  </button>
+                  <button
+                    @click="closeCanvas"
+                    class="w-8 h-8 rounded-lg hover:bg-strata-800 flex items-center justify-center transition-all text-secondary hover:text-primary"
+                    aria-label="Close canvas"
+                  >
+                    <X :size="18" />
+                  </button>
+                </div>
               </div>
 
               <!-- Canvas Content -->
@@ -1271,12 +1290,29 @@ onBeforeUnmount(() => {
                 <Layout :size="16" class="text-primary" />
                 <h2 class="text-base font-medium text-primary">Canvas</h2>
               </div>
-              <button
-                @click="closeCanvas"
-                class="w-10 h-10 rounded-lg hover:bg-strata-800 flex items-center justify-center transition-all text-secondary hover:text-primary active:scale-95"
-              >
-                <X :size="20" />
-              </button>
+              <div class="flex items-center gap-2">
+                <button
+                  @click="() => {}"
+                  class="w-10 h-10 rounded-lg hover:bg-strata-800 flex items-center justify-center transition-all text-secondary hover:text-primary active:scale-95"
+                  aria-label="Save canvas"
+                >
+                  <Bookmark :size="18" />
+                </button>
+                <button
+                  @click="() => {}"
+                  class="w-10 h-10 rounded-lg hover:bg-strata-800 flex items-center justify-center transition-all text-secondary hover:text-primary active:scale-95"
+                  aria-label="Share canvas"
+                >
+                  <Share2 :size="18" />
+                </button>
+                <button
+                  @click="closeCanvas"
+                  class="w-10 h-10 rounded-lg hover:bg-strata-800 flex items-center justify-center transition-all text-secondary hover:text-primary active:scale-95"
+                  aria-label="Close canvas"
+                >
+                  <X :size="20" />
+                </button>
+              </div>
             </div>
 
             <!-- Canvas Content -->
