@@ -142,6 +142,8 @@ logs
 # Documentation
 docs/
 backend-worker/docs/
+!frontend/docs/
+!frontend/docs/canvas-ideas.md
 
 # Reference code
 maybe/
