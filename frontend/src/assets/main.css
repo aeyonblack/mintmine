@@ -12,10 +12,10 @@
 /* Custom Theme for Tailwind v4 */
 @theme {
   /* Brand Colors */
-  --color-mint: #A3E635;
-  --color-mint-glow: #BEF264;
-  --color-mint-dim: #84CC16;
-  --color-mint-50: #F7FEE7;
+  --color-mint: #a3e635;
+  --color-mint-glow: #bef264;
+  --color-mint-dim: #84cc16;
+  --color-mint-50: #f7fee7;
   --color-mint-900: #365314;
 
   /* Dark Mode Base - Almost black matte gray */
@@ -25,10 +25,10 @@
   --color-strata-700: #2a2a2a;
 
   /* Semantic Colors */
-  --color-pain: #F43F5E;
-  --color-gold: #FBBF24;
-  --color-success: #A3E635;
-  --color-warning: #FBBF24;
+  --color-pain: #f43f5e;
+  --color-gold: #fbbf24;
+  --color-success: #a3e635;
+  --color-warning: #fbbf24;
 
   /* Font Families - EASY SWITCHING: Just change the font name below */
   /* Options: 'Fraunces', 'Lexend' */
@@ -40,21 +40,35 @@
   --animate-fade-up: fadeUp 0.5s ease-out forwards;
 
   @keyframes blob {
-    0% { transform: translate(0px, 0px) scale(1); }
-    33% { transform: translate(30px, -50px) scale(1.1); }
-    66% { transform: translate(-20px, 20px) scale(0.9); }
-    100% { transform: translate(0px, 0px) scale(1); }
+    0% {
+      transform: translate(0px, 0px) scale(1);
+    }
+    33% {
+      transform: translate(30px, -50px) scale(1.1);
+    }
+    66% {
+      transform: translate(-20px, 20px) scale(0.9);
+    }
+    100% {
+      transform: translate(0px, 0px) scale(1);
+    }
   }
 
   @keyframes fadeUp {
-    0% { opacity: 0; transform: translateY(20px); }
-    100% { opacity: 1; transform: translateY(0); }
+    0% {
+      opacity: 0;
+      transform: translateY(20px);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 }
 
 /* Gradient text with iOS Safari fix */
 .gradient-text {
-  background: linear-gradient(to right, #A3E635, #BEF264, #84CC16);
+  background: linear-gradient(to right, #a3e635, #bef264, #84cc16);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -88,12 +102,12 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--color-strata-900);
+  background: var(--color-strata-950);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--color-strata-700);
-  border-radius: 4px;
+  background: var(--color-strata-900);
+  border-radius: 0px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
@@ -108,7 +122,7 @@ body {
 /* Keep focus ring for buttons and interactive elements, but not inputs */
 button:focus-visible,
 a:focus-visible,
-[role="button"]:focus-visible {
+[role='button']:focus-visible {
   outline: 1px solid var(--color-mint);
   outline-offset: 1px;
 }
@@ -165,11 +179,11 @@ textarea:focus {
 }
 
 @utility shadow-border-xs {
-   box-shadow: 0 0 0 1px var(--color-strata-700);
+  box-shadow: 0 0 0 1px var(--color-strata-700);
 }
 
 @utility shadow-xs {
-   box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
 }
 
 /* =====================================================
@@ -182,7 +196,9 @@ textarea:focus {
   line-height: 1.9;
   color: #c8d0dc;
   letter-spacing: -0.01em;
-  font-feature-settings: 'liga' 1, 'kern' 1;
+  font-feature-settings:
+    'liga' 1,
+    'kern' 1;
 }
 
 /* Paragraph spacing */

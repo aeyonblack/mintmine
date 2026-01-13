@@ -183,7 +183,7 @@ const handleClickOutside = (event: MouseEvent) => {
   <!-- Main container - Full screen responsive layout -->
   <div class="flex flex-col lg:flex-row h-screen bg-base overflow-hidden">
     <!-- MOBILE - Sidebar overlay -->
-    <div v-show="showMobileSidebar" class="fixed inset-0 bg-surface z-50 lg:hidden overflow-y-auto">
+    <div v-show="showMobileSidebar" class="fixed inset-0 bg-surface z-50 lg:hidden overflow-y-auto scrollbar-hide">
       <!-- Mobile sidebar header -->
       <div class="flex justify-between items-center p-4 border-b border-secondary">
         <div class="flex items-center gap-3">
@@ -358,21 +358,7 @@ const handleClickOutside = (event: MouseEvent) => {
       </div>
     </div>
 
-    <!-- MOBILE - Top nav -->
-    <nav
-      class="lg:hidden flex justify-between items-center p-3 border-b border-secondary bg-surface"
-    >
-      <button
-        @click="toggleMobileSidebar"
-        class="p-2 hover:bg-surface-hover rounded-lg transition-colors"
-      >
-        <Menu :size="20" class="text-secondary" />
-      </button>
-
-      <img :src="LogoSvg" class="h-7" alt="Logo" />
-
-      <div class="w-10"></div>
-    </nav>
+    <!-- MOBILE - Top nav (REMOVED) -->
 
     <!-- DESKTOP - Integrated Sidebar (Floating with rounded corners) -->
     <div class="hidden lg:flex p-3 relative">
@@ -485,7 +471,7 @@ const handleClickOutside = (event: MouseEvent) => {
         </div>
 
         <!-- Navigation content -->
-        <nav class="flex-1 overflow-y-auto p-3 space-y-6">
+        <nav class="flex-1 overflow-y-auto p-3 space-y-6 scrollbar-hide">
           <!-- Main navigation -->
           <div class="space-y-1">
             <router-link
@@ -654,7 +640,7 @@ const handleClickOutside = (event: MouseEvent) => {
     </div>
 
     <!-- SHARED - Main content -->
-    <main class="flex-1 overflow-y-auto bg-base">
+    <main class="flex-1 overflow-y-auto bg-base scrollbar-hide">
       <div class="w-full h-full px-4 lg:px-8 py-6 max-w-3xl mx-auto">
         <!-- Top bar: Sidebar toggle + Breadcrumbs -->
         <div class="hidden lg:flex items-center gap-3 mb-6">
