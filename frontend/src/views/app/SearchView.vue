@@ -117,7 +117,7 @@ const popularSubreddits = [
 const selectedSubreddits = ref<string[]>([])
 
 // Search results state
-const searchResults = ref<any[]>([])
+const searchResults = ref<unknown[]>([])
 const hasSearched = ref(false)
 const currentSort = ref('Most Relevant')
 const sortDropdownOpen = ref(false)
@@ -277,11 +277,11 @@ const handleSearch = () => {
 
   // TODO: Replace with actual API call
   // Mock results for demonstration
-  searchResults.value = generateMockResults(query)
+  searchResults.value = generateMockResults()
 }
 
 // Mock data generator (remove when API is ready)
-const generateMockResults = (query: string) => {
+const generateMockResults = () => {
   const mockData = []
   const sources = selectedSources.value
 
@@ -342,7 +342,7 @@ const generateMockResults = (query: string) => {
           comments: 678,
           date: '2024-01-07',
         },
-      }
+      },
     )
   }
 
@@ -386,7 +386,7 @@ const generateMockResults = (query: string) => {
           comments: 289,
           date: '2024-01-06',
         },
-      }
+      },
     )
   }
 
@@ -417,7 +417,7 @@ const generateMockResults = (query: string) => {
           date: '2024-01-07',
           tagline: 'Simple collaboration for modern teams',
         },
-      }
+      },
     )
   }
 
@@ -464,7 +464,7 @@ const generateMockResults = (query: string) => {
           appName: 'ProjectHub',
           verified: false,
         },
-      }
+      },
     )
   }
 
@@ -511,7 +511,7 @@ const generateMockResults = (query: string) => {
           appName: 'QuickProject',
           verified: true,
         },
-      }
+      },
     )
   }
 
@@ -609,10 +609,17 @@ onBeforeUnmount(() => {
 
     <!-- Page Header -->
     <template #page-header>
-      <div class="mb-8">
-        <h1 class="text-3xl font-medium text-primary mb-2">Search</h1>
-        <p class="text-tertiary">Discover insights across platforms</p>
-      </div>
+      <Transition
+        enter-active-class="transition-all duration-500 ease-out"
+        leave-active-class="transition-all duration-500 ease-out"
+        enter-from-class="opacity-0 -translate-y-4"
+        leave-to-class="opacity-0 -translate-y-4"
+      >
+        <div v-if="!hasSearched" class="mb-8">
+          <h1 class="text-3xl font-medium text-primary mb-2">Search</h1>
+          <p class="text-tertiary">Discover insights across platforms</p>
+        </div>
+      </Transition>
     </template>
 
     <!-- Main Content -->
@@ -690,7 +697,7 @@ onBeforeUnmount(() => {
                 <button
                   ref="sourcesButtonRef"
                   @click.stop="toggleSourcesPopup"
-                  class="w-8 h-8 rounded-full bg-elevated hover:bg-interactive flex items-center justify-center transition-all border border-base hover:border-interactive"
+                  class="w-8 h-8 rounded-full bg-strata-700 hover:bg-strata-600 flex items-center justify-center transition-all border border-base hover:border-interactive"
                 >
                   <Plus :size="16" class="text-tertiary" />
                 </button>
@@ -699,19 +706,19 @@ onBeforeUnmount(() => {
                 <Teleport to="body">
                   <div
                     v-if="sourcesOpen"
-                    class="dropdown-sources fixed bg-elevated border border-base rounded-2xl shadow-2xl overflow-visible z-[100]"
+                    class="dropdown-sources fixed bg-elevated border border-base rounded-2xl shadow-2xl overflow-visible z-100"
                     style="min-width: 280px"
                     :style="{
                       top: `${sourcesPopupPos.top}px`,
                       left: `${sourcesPopupPos.left}px`,
                     }"
                   >
-                    <div class="p-2">
+                    <div class="p-2 shadow-2xl">
                       <!-- Mode Selection with Click -->
                       <div class="relative">
                         <button
                           @click="toggleModePopup"
-                          class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-interactive hover:text-primary text-secondary"
+                          class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary text-secondary"
                         >
                           <Feather :size="18" class="shrink-0 text-tertiary" />
                           <span class="text-sm flex-1 font-medium">Mode</span>
@@ -728,7 +735,7 @@ onBeforeUnmount(() => {
                               v-for="mode in searchModes"
                               :key="mode.id"
                               @click="selectMode(mode.id)"
-                              class="w-full flex items-start gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-interactive hover:text-primary"
+                              class="w-full flex items-start gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary"
                               :class="
                                 selectedMode === mode.id
                                   ? 'text-primary bg-interactive/50'
@@ -765,7 +772,7 @@ onBeforeUnmount(() => {
                         v-for="source in availableSources"
                         :key="source.id"
                         @click.stop="toggleSource(source.id)"
-                        class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-interactive hover:text-primary text-secondary"
+                        class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary text-secondary"
                       >
                         <!-- Source Icon -->
                         <div class="w-5 h-5 shrink-0 flex items-center justify-center">
@@ -794,7 +801,7 @@ onBeforeUnmount(() => {
                           >
                             <Check :size="14" class="text-primary" />
                           </div>
-                          <div v-else class="w-5 h-5 rounded-md border-2 border-muted" />
+                          <div v-else class="w-5 h-5 rounded-md border-2 border-strata-600" />
                         </div>
                       </button>
                     </div>
@@ -856,7 +863,7 @@ onBeforeUnmount(() => {
                 <Teleport to="body">
                   <div
                     v-if="subredditOpen"
-                    class="dropdown-subreddit fixed w-80 bg-elevated rounded-2xl shadow-2xl overflow-hidden z-[100]"
+                    class="dropdown-subreddit fixed w-80 bg-elevated rounded-2xl shadow-2xl overflow-hidden z-100"
                     :style="{
                       top: `${subredditPopupPos.top}px`,
                       left: `${subredditPopupPos.left}px`,
@@ -877,7 +884,7 @@ onBeforeUnmount(() => {
                     <div class="max-h-80 overflow-y-auto p-2">
                       <button
                         @click.stop="toggleSubreddit('')"
-                        class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all hover:bg-interactive hover:text-primary text-secondary"
+                        class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary text-secondary"
                       >
                         <Hash :size="16" class="shrink-0 text-tertiary" />
                         <span class="text-sm flex-1 font-medium">All Subreddits</span>
@@ -888,14 +895,14 @@ onBeforeUnmount(() => {
                           >
                             <Check :size="14" class="text-primary" />
                           </div>
-                          <div v-else class="w-5 h-5 rounded-md border-2 border-muted" />
+                          <div v-else class="w-5 h-5 rounded-md border-2 border-strata-600" />
                         </div>
                       </button>
                       <button
                         v-for="subreddit in filteredSubreddits"
                         :key="subreddit"
                         @click.stop="toggleSubreddit(subreddit)"
-                        class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all hover:bg-interactive hover:text-primary text-secondary"
+                        class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary text-secondary"
                       >
                         <Hash :size="16" class="shrink-0 text-tertiary" />
                         <span class="text-sm flex-1 font-medium">r/{{ subreddit }}</span>
@@ -906,7 +913,7 @@ onBeforeUnmount(() => {
                           >
                             <Check :size="14" class="text-primary" />
                           </div>
-                          <div v-else class="w-5 h-5 rounded-md border-2 border-muted" />
+                          <div v-else class="w-5 h-5 rounded-md border-2 border-strata-600" />
                         </div>
                       </button>
                     </div>
@@ -945,130 +952,161 @@ onBeforeUnmount(() => {
               <span v-if="selectedMode === 'keyword'">
                 Separate keywords with semicolons for better results
               </span>
-              <span v-else> Ask anything about user feedback, complaints, or feature requests </span>
+              <span v-else>
+                Ask anything about user feedback, complaints, or feature requests
+              </span>
             </p>
           </div>
         </Transition>
 
         <!-- Action Bar (Track, Sort, Filter) -->
-        <div
-          v-if="searchResults.length > 0"
-          class="flex items-center justify-between gap-3 pt-6 pb-4 border-b border-subtle"
+        <Transition
+          enter-active-class="transition-all duration-500 ease-out"
+          leave-active-class="transition-all duration-300 ease-out"
+          enter-from-class="opacity-0 translate-y-2"
+          leave-to-class="opacity-0 translate-y-2"
         >
-        <!-- Left: Track Keywords -->
-        <button
-          @click="handleTrackKeywords"
-          class="flex items-center gap-2 px-4 py-2 rounded-xl transition-all"
-          :class="
-            isTracking
-              ? 'bg-elevated text-brand'
-              : 'hover:bg-elevated text-secondary hover:text-primary'
-          "
-        >
-          <Bell v-if="!isTracking" :size="16" />
-          <BellRing v-else :size="16" />
-          <span class="text-sm font-medium">Track</span>
-        </button>
+          <div
+            v-if="searchResults.length > 0"
+            class="flex items-center justify-between gap-3 pt-6 pb-4 border-b border-subtle"
+          >
+            <!-- Left: Track Keywords -->
+            <button
+              @click="handleTrackKeywords"
+              class="flex items-center gap-2 px-4 py-2 rounded-xl transition-all"
+              :class="
+                isTracking
+                  ? 'bg-elevated text-brand'
+                  : 'hover:bg-elevated text-secondary hover:text-primary'
+              "
+            >
+              <Bell v-if="!isTracking" :size="16" />
+              <BellRing v-else :size="16" />
+              <span class="text-sm font-medium">Track</span>
+            </button>
 
-        <!-- Right: Sort and Filter -->
-        <div class="flex items-center gap-2">
-          <!-- Sort Dropdown -->
-          <button
-            @click="toggleSortDropdown"
-            class="flex items-center gap-2 px-4 py-2 rounded-xl hover:bg-elevated text-secondary hover:text-primary transition-all"
+            <!-- Right: Sort and Filter -->
+            <div class="flex items-center gap-2">
+              <!-- Sort Dropdown -->
+              <button
+                @click="toggleSortDropdown"
+                class="flex items-center gap-2 px-4 py-2 rounded-xl hover:bg-elevated text-secondary hover:text-primary transition-all"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="m3 16 4 4 4-4" />
+                  <path d="M7 20V4" />
+                  <path d="m21 8-4-4-4 4" />
+                  <path d="M17 4v16" />
+                </svg>
+                <span class="text-sm font-medium">{{ currentSort }}</span>
+                <ChevronDown :size="14" />
+              </button>
+
+              <!-- Canvas Button -->
+              <button
+                @click="toggleFilterPanel"
+                class="flex items-center gap-2 px-4 py-2 rounded-xl bg-strata-800 hover:bg-strata-700 text-secondary hover:text-primary transition-all"
+              >
+                <Layout :size="16" />
+                <span class="text-sm font-medium">Canvas</span>
+              </button>
+            </div>
+          </div>
+        </Transition>
+      </div>
+      <!-- End Sticky Container -->
+
+      <!-- Search Results List -->
+      <TransitionGroup
+        v-if="searchResults.length > 0"
+        enter-active-class="transition-all duration-500 ease-out"
+        enter-from-class="opacity-0 translate-y-4"
+        class="mt-6 space-y-4"
+        tag="div"
+      >
+        <SearchResultItem
+          v-for="(result, index) in searchResults"
+          :key="result.id"
+          :result="result"
+          :keywords="searchKeywords"
+          :style="{ transitionDelay: `${index * 50}ms` }"
+          @save="handleSaveResult"
+        />
+      </TransitionGroup>
+
+      <!-- Empty State -->
+      <Transition
+        enter-active-class="transition-all duration-500 ease-out"
+        leave-active-class="transition-all duration-300 ease-out"
+        enter-from-class="opacity-0 scale-95"
+        leave-to-class="opacity-0 scale-95"
+      >
+        <div v-if="hasSearched && searchResults.length === 0" class="mt-20 text-center">
+          <div
+            class="w-16 h-16 mx-auto mb-4 rounded-full bg-elevated flex items-center justify-center"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
+              width="32"
+              height="32"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
               stroke-width="2"
               stroke-linecap="round"
               stroke-linejoin="round"
+              class="text-muted"
             >
-              <path d="m3 16 4 4 4-4" />
-              <path d="M7 20V4" />
-              <path d="m21 8-4-4-4 4" />
-              <path d="M17 4v16" />
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.35-4.35" />
             </svg>
-            <span class="text-sm font-medium">{{ currentSort }}</span>
-            <ChevronDown :size="14" />
-          </button>
-
-          <!-- Canvas Button -->
-          <button
-            @click="toggleFilterPanel"
-            class="flex items-center gap-2 px-4 py-2 rounded-xl bg-strata-800 hover:bg-strata-700 text-secondary hover:text-primary transition-all"
-          >
-            <Layout :size="16" />
-            <span class="text-sm font-medium">Canvas</span>
-          </button>
+          </div>
+          <h3 class="text-xl font-medium text-primary mb-2">No results found</h3>
+          <p class="text-tertiary">Try adjusting your search terms or filters</p>
         </div>
-      </div>
-      </div>
-      <!-- End Sticky Container -->
-
-      <!-- Search Results List -->
-      <div v-if="searchResults.length > 0" class="mt-6">
-        <SearchResultItem
-          v-for="result in searchResults"
-          :key="result.id"
-          :result="result"
-          :keywords="searchKeywords"
-          @save="handleSaveResult"
-        />
-      </div>
-
-      <!-- Empty State -->
-      <div
-        v-else-if="hasSearched"
-        class="mt-20 text-center"
-      >
-        <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-elevated flex items-center justify-center">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="32"
-            height="32"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            class="text-muted"
-          >
-            <circle cx="11" cy="11" r="8" />
-            <path d="m21 21-4.35-4.35" />
-          </svg>
-        </div>
-        <h3 class="text-xl font-medium text-primary mb-2">No results found</h3>
-        <p class="text-tertiary">Try adjusting your search terms or filters</p>
-      </div>
+      </Transition>
 
       <!-- Initial State -->
-      <div v-else class="mt-20 text-center">
-        <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-elevated flex items-center justify-center">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            width="32"
-            height="32"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            class="text-brand"
+      <Transition
+        enter-active-class="transition-all duration-500 ease-out"
+        leave-active-class="transition-all duration-300 ease-out"
+        enter-from-class="opacity-0 scale-95"
+        leave-to-class="opacity-0 scale-95"
+      >
+        <div v-if="!hasSearched && searchResults.length === 0" class="mt-20 text-center">
+          <div
+            class="w-16 h-16 mx-auto mb-4 rounded-full bg-elevated flex items-center justify-center"
           >
-            <circle cx="11" cy="11" r="8" />
-            <path d="m21 21-4.35-4.35" />
-          </svg>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="32"
+              height="32"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              class="text-brand"
+            >
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.35-4.35" />
+            </svg>
+          </div>
+          <h3 class="text-xl font-medium text-primary mb-2">Start your search</h3>
+          <p class="text-tertiary">Discover insights from across multiple platforms</p>
         </div>
-        <h3 class="text-xl font-medium text-primary mb-2">Start your search</h3>
-        <p class="text-tertiary">Discover insights from across multiple platforms</p>
-      </div>
+      </Transition>
     </div>
   </AppLayout>
 </template>
