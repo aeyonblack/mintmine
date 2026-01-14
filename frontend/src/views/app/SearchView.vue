@@ -134,6 +134,13 @@ const sortOptions = ['Most Relevant', 'Newest', 'Oldest', 'Most Discussed']
 const canvasOpen = ref(false)
 const windowWidth = ref(window.innerWidth)
 const canvasWidth = 50 // Fixed 50% width
+const canvasTabs = [
+  { id: 'trends', label: 'Trends' },
+  { id: 'sources', label: 'Sources' },
+  { id: 'audience', label: 'Audience' },
+  { id: 'keywords', label: 'Keywords' },
+]
+const activeCanvasTab = ref(canvasTabs[0]?.id ?? 'trends')
 
 // Handle window resize
 const handleWindowResize = () => {
@@ -1265,7 +1272,35 @@ onBeforeUnmount(() => {
 
               <!-- Canvas Content -->
               <div class="p-6 overflow-y-auto flex-1 scrollbar-hide">
-                <!-- Content will go here -->
+                <div class="sticky top-0 bg-strata-900/90 backdrop-blur-md pb-5 z-10">
+                  <div class="border-b border-strata-800/80 pb-2">
+                    <div class="flex items-center justify-center gap-2 overflow-x-auto scrollbar-hide">
+                    <button
+                      v-for="tab in canvasTabs"
+                      :key="tab.id"
+                      @click="activeCanvasTab = tab.id"
+                      class="relative px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap"
+                      :class="
+                        activeCanvasTab === tab.id
+                          ? 'bg-strata-700 text-primary'
+                          : 'text-secondary hover:text-primary hover:bg-strata-800/70'
+                      "
+                    >
+                      {{ tab.label }}
+                      <span
+                        v-if="activeCanvasTab === tab.id"
+                        class="absolute -bottom-2 left-1/2 h-0.5 w-5 -translate-x-1/2 rounded-full bg-mint"
+                      ></span>
+                    </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="pt-8">
+                  <h1 class="text-2xl font-semibold text-primary">
+                    {{ canvasTabs.find((tab) => tab.id === activeCanvasTab)?.label }}
+                  </h1>
+                </div>
               </div>
             </div>
           </div>
@@ -1317,7 +1352,35 @@ onBeforeUnmount(() => {
 
             <!-- Canvas Content -->
             <div class="p-4 overflow-y-auto flex-1 scrollbar-hide safe-bottom">
-              <!-- Content will go here -->
+              <div class="sticky top-0 bg-strata-900/90 backdrop-blur-md pb-5 z-10">
+                <div class="border-b border-strata-800/80 pb-2">
+                  <div class="flex items-center justify-center gap-2 overflow-x-auto scrollbar-hide">
+                  <button
+                    v-for="tab in canvasTabs"
+                    :key="tab.id"
+                    @click="activeCanvasTab = tab.id"
+                    class="relative px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap"
+                    :class="
+                      activeCanvasTab === tab.id
+                        ? 'bg-strata-700 text-primary'
+                        : 'text-secondary hover:text-primary hover:bg-strata-800/70'
+                    "
+                  >
+                    {{ tab.label }}
+                    <span
+                      v-if="activeCanvasTab === tab.id"
+                      class="absolute -bottom-2 left-1/2 h-0.5 w-5 -translate-x-1/2 rounded-full bg-mint"
+                    ></span>
+                  </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="pt-6">
+                <h1 class="text-xl font-semibold text-primary">
+                  {{ canvasTabs.find((tab) => tab.id === activeCanvasTab)?.label }}
+                </h1>
+              </div>
             </div>
           </div>
         </Transition>
