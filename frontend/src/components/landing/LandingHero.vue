@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import WaitlistForm from './WaitlistForm.vue'
-import TypewriterText from '../shared/TypewriterText.vue'
+import TypewriterText from '../ui/TypewriterText.vue'
 
 const mintWords = ['Product Fit.', 'Core Feature.', 'Pricing Model.', 'SaaS Idea.', 'User Demand.']
 </script>
