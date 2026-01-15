@@ -1,0 +1,580 @@
+<script setup lang="ts">
+import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
+import {
+  Check,
+  ArrowUp,
+  Feather,
+  Hash,
+  Plus,
+  ChevronRight as ChevronRightIcon,
+} from 'lucide-vue-next'
+
+interface SearchMode {
+  id: string
+  name: string
+  description: string
+  icon: typeof Feather
+}
+
+interface SourceOption {
+  id: string
+  name: string
+  icon: string
+  iconType: 'image' | 'svg'
+}
+
+const props = defineProps<{
+  availableSources: SourceOption[]
+  searchModes: SearchMode[]
+  popularSubreddits: string[]
+  hasSearched: boolean
+  resultsCount: number
+}>()
+
+const emit = defineEmits<{
+  (e: 'search'): void
+}>()
+
+const searchQuery = defineModel<string>('searchQuery', { required: true })
+const keywords = defineModel<string[]>('keywords', { required: true })
+const currentKeyword = defineModel<string>('currentKeyword', { required: true })
+const selectedMode = defineModel<string>('selectedMode', { required: true })
+const selectedSources = defineModel<string[]>('selectedSources', { required: true })
+const selectedSubreddits = defineModel<string[]>('selectedSubreddits', { required: true })
+const subredditSearch = defineModel<string>('subredditSearch', { required: true })
+
+const sourcesOpen = ref(false)
+const modePopupOpen = ref(false)
+const subredditOpen = ref(false)
+
+const sourcesPopupPos = ref({ top: 0, left: 0 })
+const subredditPopupPos = ref({ top: 0, left: 0 })
+
+const sourcesButtonRef = ref<HTMLElement | null>(null)
+const subredditButtonRef = ref<HTMLElement | null>(null)
+
+const isRedditSelected = computed(() => selectedSources.value.includes('reddit'))
+
+const currentPlaceholder = computed(() => {
+  if (selectedMode.value === 'keyword') {
+    return 'Enter keywords separated by semicolons (e.g. project management; productivity)'
+  }
+  return 'How can I help you today?'
+})
+
+const currentModeName = computed(() => {
+  const mode = props.searchModes.find((m) => m.id === selectedMode.value)
+  return mode?.name || 'Mode'
+})
+
+const filteredSubreddits = computed(() => {
+  if (!subredditSearch.value) return props.popularSubreddits
+  return props.popularSubreddits.filter((sub) =>
+    sub.toLowerCase().includes(subredditSearch.value.toLowerCase()),
+  )
+})
+
+const selectedSourcesData = computed(() => {
+  return selectedSources.value
+    .map((id) => props.availableSources.find((source) => source.id === id))
+    .filter(Boolean)
+})
+
+const subredditButtonText = computed(() => {
+  if (selectedSubreddits.value.length === 0) {
+    return 'All Subreddits'
+  }
+  if (selectedSubreddits.value.length === 1) {
+    return `r/${selectedSubreddits.value[0]}`
+  }
+  return `${selectedSubreddits.value.length} Subreddits`
+})
+
+const subredditButtonTextCompact = computed(() => {
+  if (selectedSubreddits.value.length === 0) {
+    return 'All'
+  }
+  return `${selectedSubreddits.value.length}`
+})
+
+const canSearch = computed(() => {
+  if (selectedMode.value === 'keyword') {
+    return keywords.value.length > 0 || currentKeyword.value.trim().length > 0
+  }
+  return searchQuery.value.trim().length > 0
+})
+
+const toggleSource = (sourceId: string) => {
+  const index = selectedSources.value.indexOf(sourceId)
+  if (index > -1) {
+    selectedSources.value.splice(index, 1)
+  } else {
+    selectedSources.value.push(sourceId)
+  }
+}
+
+const isSourceSelected = (sourceId: string) => {
+  return selectedSources.value.includes(sourceId)
+}
+
+const selectMode = (modeId: string) => {
+  selectedMode.value = modeId
+  modePopupOpen.value = false
+  sourcesOpen.value = false
+
+  if (modeId === 'keyword') {
+    searchQuery.value = ''
+  } else {
+    keywords.value = []
+    currentKeyword.value = ''
+  }
+}
+
+const toggleSubreddit = (subreddit: string) => {
+  if (subreddit === '') {
+    selectedSubreddits.value = []
+    return
+  }
+
+  const index = selectedSubreddits.value.indexOf(subreddit)
+  if (index > -1) {
+    selectedSubreddits.value.splice(index, 1)
+  } else {
+    selectedSubreddits.value.push(subreddit)
+  }
+}
+
+const isSubredditSelected = (subreddit: string) => {
+  if (subreddit === '') {
+    return selectedSubreddits.value.length === 0
+  }
+  return selectedSubreddits.value.includes(subreddit)
+}
+
+const addKeyword = () => {
+  const keyword = currentKeyword.value.trim()
+  if (keyword) {
+    keywords.value.push(keyword)
+    currentKeyword.value = ''
+  }
+}
+
+const removeKeyword = (index: number) => {
+  keywords.value.splice(index, 1)
+}
+
+const handleKeywordInput = (event: KeyboardEvent) => {
+  if (event.key === ';') {
+    event.preventDefault()
+    addKeyword()
+  } else if (
+    event.key === 'Backspace' &&
+    currentKeyword.value === '' &&
+    keywords.value.length > 0
+  ) {
+    event.preventDefault()
+    keywords.value.pop()
+  }
+}
+
+const handleSearch = () => {
+  if (!canSearch.value) return
+  emit('search')
+}
+
+const toggleSourcesPopup = () => {
+  if (!sourcesButtonRef.value) return
+
+  if (!sourcesOpen.value) {
+    const rect = sourcesButtonRef.value.getBoundingClientRect()
+    sourcesPopupPos.value = {
+      top: rect.bottom + 10,
+      left: rect.left,
+    }
+  }
+
+  sourcesOpen.value = !sourcesOpen.value
+  modePopupOpen.value = false
+}
+
+const toggleModePopup = (event: Event) => {
+  event.stopPropagation()
+  modePopupOpen.value = !modePopupOpen.value
+}
+
+const toggleSubredditPopup = () => {
+  if (!subredditButtonRef.value) return
+
+  if (!subredditOpen.value) {
+    const rect = subredditButtonRef.value.getBoundingClientRect()
+    subredditPopupPos.value = {
+      top: rect.bottom + 10,
+      left: rect.left,
+    }
+  }
+
+  subredditOpen.value = !subredditOpen.value
+}
+
+const handleClickOutside = (event: MouseEvent) => {
+  const target = event.target as HTMLElement
+  if (!target.closest('.dropdown-sources')) {
+    sourcesOpen.value = false
+    modePopupOpen.value = false
+  }
+  if (!target.closest('.dropdown-subreddit')) {
+    subredditOpen.value = false
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('click', handleClickOutside)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('click', handleClickOutside)
+})
+</script>
+
+<template>
+  <div class="shrink-0 bg-base pt-2 md:pt-4">
+    <!-- Main Input Card -->
+    <div
+      class="bg-strata-800 rounded-2xl md:rounded-3xl border border-base shadow-2xl shadow-black/20 overflow-visible relative"
+    >
+      <!-- Input Area -->
+      <div class="relative">
+        <!-- Keyword Mode: Chips + Input -->
+        <div
+          v-if="selectedMode === 'keyword'"
+          class="px-3 md:px-4 pt-3 md:pt-4 pb-2 min-h-[60px] flex flex-wrap items-center gap-2"
+        >
+          <!-- Keyword Chips -->
+          <div
+            v-for="(keyword, index) in keywords"
+            :key="index"
+            class="badge-keyword animate-in fade-in slide-in-from-left-2 duration-200"
+          >
+            <span>{{ keyword }}</span>
+            <button
+              @click="removeKeyword(index)"
+              class="hover:bg-blue-500/30 rounded p-0.5 transition-colors"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+
+          <!-- Keyword Input -->
+          <input
+            v-model="currentKeyword"
+            type="text"
+            class="input-inline w-full flex-1"
+            placeholder="Type keyword and press ;"
+            @keydown="handleKeywordInput"
+            @keydown.enter.exact.prevent="handleSearch"
+          />
+        </div>
+
+        <!-- Conversation Mode: Textarea -->
+        <div v-else class="px-3 md:px-4 pt-3 md:pt-4 pb-2 min-h-[60px] flex items-center">
+          <textarea
+            v-model="searchQuery"
+            class="input-textarea resize-none w-full"
+            :placeholder="currentPlaceholder"
+            rows="1"
+            @keydown.enter.exact.prevent="handleSearch"
+          ></textarea>
+        </div>
+      </div>
+
+      <!-- Actions Row -->
+      <div class="px-3 md:px-4 pb-3 md:pb-4">
+        <div class="flex items-center justify-between gap-2 md:gap-3">
+          <!-- Left: Sources + Modes + Subreddits -->
+          <div class="flex items-center gap-2 md:gap-3 overflow-x-auto scrollbar-hide flex-1 min-w-0">
+            <!-- Sources Dropdown -->
+            <div class="relative dropdown-sources flex-shrink-0">
+              <button
+                ref="sourcesButtonRef"
+                @click.stop="toggleSourcesPopup"
+                class="w-9 h-9 rounded-full bg-strata-900/80 hover:bg-strata-950 flex items-center justify-center text-secondary hover:text-primary transition-all"
+                aria-label="Sources"
+              >
+                <Plus :size="16" />
+              </button>
+
+              <!-- Sources Popup -->
+              <Teleport to="body">
+                <div
+                  v-if="sourcesOpen"
+                  class="dropdown-sources fixed bg-elevated border border-strata-700 rounded-2xl shadow-2xl overflow-visible z-100 w-[260px]"
+                  :style="{
+                    top: `${sourcesPopupPos.top}px`,
+                    left: `${sourcesPopupPos.left}px`,
+                  }"
+                >
+                  <div class="p-2 space-y-1">
+                    <!-- Mode Selector -->
+                    <div class="relative">
+                      <button
+                        @click.stop="toggleModePopup"
+                        class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary text-secondary"
+                      >
+                        <div class="flex-1 min-w-0">
+                          <div class="text-sm font-medium">Mode</div>
+                          <div class="text-xs text-muted mt-0.5">Search mode</div>
+                        </div>
+                        <ChevronRightIcon :size="16" class="text-muted shrink-0" />
+                      </button>
+
+                      <!-- Mode Popup -->
+                      <div
+                        v-if="modePopupOpen"
+                        class="absolute left-full top-0 ml-2 min-w-[320px] bg-elevated border border-strata-700 rounded-2xl shadow-2xl overflow-hidden z-[110]"
+                      >
+                        <div class="p-2">
+                          <div class="px-3 py-2 text-xs font-semibold uppercase text-muted">Search Mode</div>
+                          <div class="space-y-1">
+                            <button
+                              v-for="mode in searchModes"
+                              :key="mode.id"
+                              @click.stop="selectMode(mode.id)"
+                              class="w-full flex items-start gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary"
+                              :class="
+                                selectedMode === mode.id ? 'bg-strata-700/80 text-primary' : 'text-secondary'
+                              "
+                            >
+                              <component :is="mode.icon" :size="18" class="text-info shrink-0 mt-0.5" />
+                              <div class="flex-1">
+                                <div class="text-sm font-medium">{{ mode.name }}</div>
+                                <div class="text-xs text-muted mt-0.5">{{ mode.description }}</div>
+                              </div>
+                              <Check
+                                v-if="selectedMode === mode.id"
+                                :size="18"
+                                class="text-info shrink-0 mt-0.5"
+                              />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Divider -->
+                    <div class="divider-horizontal"></div>
+
+                    <!-- Sources List -->
+                    <button
+                      v-for="source in availableSources"
+                      :key="source.id"
+                      @click.stop="toggleSource(source.id)"
+                      class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary text-secondary"
+                    >
+                      <!-- Source Icon -->
+                      <div class="w-5 h-5 shrink-0 flex items-center justify-center">
+                        <img
+                          v-if="source.iconType === 'image'"
+                          :src="source.icon"
+                          :alt="source.name"
+                          class="w-5 h-5 object-contain"
+                        />
+                        <svg
+                          v-else-if="source.icon === 'hn'"
+                          viewBox="0 0 24 24"
+                          class="w-5 h-5 text-[#FF6600]"
+                          fill="currentColor"
+                        >
+                          <path
+                            d="M0 24V0h24v24H0zM6.951 5.896l4.112 7.708v5.064h1.583v-4.972l4.148-7.799h-1.749l-2.457 4.875c-.372.745-.688 1.434-.688 1.434s-.297-.708-.651-1.434L8.831 5.896h-1.88z"
+                          />
+                        </svg>
+                      </div>
+                      <span class="text-sm flex-1 font-medium">{{ source.name }}</span>
+                      <div class="w-5 h-5 shrink-0 flex items-center justify-center">
+                        <div
+                          v-if="isSourceSelected(source.id)"
+                          class="w-5 h-5 rounded-md bg-info flex items-center justify-center"
+                        >
+                          <Check :size="14" class="text-primary" />
+                        </div>
+                        <div v-else class="w-5 h-5 rounded-md border-2 border-strata-600" />
+                      </div>
+                    </button>
+                  </div>
+                </div>
+              </Teleport>
+            </div>
+
+            <!-- Selected Source Icons - Stacked (Hidden on screens < 13 inch) -->
+            <div
+              v-if="selectedSourcesData.length > 0"
+              class="hidden xl:flex items-center -space-x-2"
+            >
+              <div
+                v-for="(source, index) in selectedSourcesData"
+                :key="source?.id"
+                class="w-8 h-8 rounded-full bg-elevated border-2 border-surface flex items-center justify-center shadow-lg hover:z-10 transition-all hover:scale-110"
+                :style="{ zIndex: selectedSourcesData.length - index }"
+                :title="source?.name"
+              >
+                <img
+                  v-if="source?.iconType === 'image'"
+                  :src="source.icon"
+                  :alt="source.name"
+                  class="w-4 h-4 object-contain"
+                />
+                <svg
+                  v-else-if="source?.icon === 'hn'"
+                  viewBox="0 0 24 24"
+                  class="w-4 h-4 text-[#FF6600]"
+                  fill="currentColor"
+                >
+                  <path
+                    d="M0 24V0h24v24H0zM6.951 5.896l4.112 7.708v5.064h1.583v-4.972l4.148-7.799h-1.749l-2.457 4.875c-.372.745-.688 1.434-.688 1.434s-.297-.708-.651-1.434L8.831 5.896h-1.88z"
+                  />
+                </svg>
+              </div>
+            </div>
+
+            <!-- Mode Badge (Hidden on screens < 13 inch) -->
+            <div
+              class="hidden xl:flex"
+              :class="selectedMode === 'keyword' ? 'badge-mode-keyword' : 'badge-mode-conversation'"
+            >
+              <component
+                :is="searchModes.find((m) => m.id === selectedMode)?.icon"
+                :size="14"
+              />
+              <span>{{ currentModeName }}</span>
+            </div>
+
+            <!-- Subreddit Dropdown (Minimal) (Visible on all screens except mobile) -->
+            <div
+              v-if="isRedditSelected"
+              class="hidden md:block relative dropdown-subreddit flex-shrink-0"
+            >
+              <button
+                ref="subredditButtonRef"
+                @click.stop="toggleSubredditPopup"
+                class="flex items-center gap-2 px-3 py-1.5 hover:bg-elevated rounded-lg text-sm text-secondary hover:text-primary transition-all whitespace-nowrap"
+              >
+                <Hash :size="14" class="text-muted" />
+                <span class="text-xs xl:hidden">{{ subredditButtonTextCompact }}</span>
+                <span class="text-xs hidden xl:inline">{{ subredditButtonText }}</span>
+                <ChevronDown :size="14" class="text-subtle" />
+              </button>
+
+              <!-- Subreddit Dropdown Menu - Anchored Below Button -->
+              <Teleport to="body">
+                <div
+                  v-if="subredditOpen"
+                  class="dropdown-subreddit fixed w-80 bg-elevated border border-strata-700 rounded-2xl shadow-2xl overflow-hidden z-100"
+                  :style="{
+                    top: `${subredditPopupPos.top}px`,
+                    left: `${subredditPopupPos.left}px`,
+                  }"
+                >
+                  <!-- Search Input -->
+                  <div class="p-3">
+                    <input
+                      v-model="subredditSearch"
+                      type="text"
+                      placeholder="Search subreddits..."
+                      class="input-base text-sm focus-ring-brand"
+                      @click.stop
+                    />
+                  </div>
+
+                  <!-- Subreddit List -->
+                  <div class="max-h-80 overflow-y-auto p-2 scrollbar-hide">
+                    <button
+                      @click.stop="toggleSubreddit('')"
+                      class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary text-secondary"
+                    >
+                      <Hash :size="16" class="shrink-0 text-tertiary" />
+                      <span class="text-sm flex-1 font-medium">All Subreddits</span>
+                      <div class="w-5 h-5 shrink-0 flex items-center justify-center">
+                        <div
+                          v-if="isSubredditSelected('')"
+                          class="w-5 h-5 rounded-md bg-info flex items-center justify-center"
+                        >
+                          <Check :size="14" class="text-primary" />
+                        </div>
+                        <div v-else class="w-5 h-5 rounded-md border-2 border-strata-600" />
+                      </div>
+                    </button>
+                    <button
+                      v-for="subreddit in filteredSubreddits"
+                      :key="subreddit"
+                      @click.stop="toggleSubreddit(subreddit)"
+                      class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary text-secondary"
+                    >
+                      <Hash :size="16" class="shrink-0 text-tertiary" />
+                      <span class="text-sm flex-1 font-medium">r/{{ subreddit }}</span>
+                      <div class="w-5 h-5 shrink-0 flex items-center justify-center">
+                        <div
+                          v-if="isSubredditSelected(subreddit)"
+                          class="w-5 h-5 rounded-md bg-info flex items-center justify-center"
+                        >
+                          <Check :size="14" class="text-primary" />
+                        </div>
+                        <div v-else class="w-5 h-5 rounded-md border-2 border-strata-600" />
+                      </div>
+                    </button>
+                  </div>
+                </div>
+              </Teleport>
+            </div>
+          </div>
+
+          <!-- Right: Search Button (Always visible) -->
+          <div class="pt-2 md:pt-4">
+            <button
+              @click="handleSearch"
+              :disabled="!canSearch"
+              class="flex items-center justify-center w-9 h-9 md:w-10 md:h-10 rounded-xl transition-all flex-shrink-0"
+              :class="
+                canSearch
+                  ? 'bg-brand hover:bg-brand-bright text-base text-strata-900 cursor-pointer shadow-lg shadow-brand/20'
+                  : 'bg-strata-700 text-subtle cursor-not-allowed'
+              "
+            >
+              <ArrowUp :size="18" class="md:hidden stroke-[2.5]" />
+              <ArrowUp :size="20" class="hidden md:block stroke-[2.5]" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Helper Text (hide when results appear) -->
+    <Transition
+      enter-active-class="transition-all duration-400 ease-out"
+      leave-active-class="transition-all duration-400 ease-out"
+      enter-from-class="opacity-0"
+      leave-to-class="opacity-0 scale-95"
+    >
+      <div v-if="resultsCount === 0 && !hasSearched" class="mt-4 text-center">
+        <p class="text-sm text-muted">
+          <span v-if="selectedMode === 'keyword'">
+            Separate keywords with semicolons for better results
+          </span>
+          <span v-else>Ask anything about user feedback, complaints, or feature requests</span>
+        </p>
+      </div>
+    </Transition>
+  </div>
+</template>
