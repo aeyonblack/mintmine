@@ -7,6 +7,7 @@ import {
   Hash,
   Plus,
   ChevronRight as ChevronRightIcon,
+  ChevronDown,
 } from 'lucide-vue-next'
 
 interface SearchMode {
@@ -383,18 +384,20 @@ onBeforeUnmount(() => {
                       @click.stop="toggleSource(source.id)"
                       class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary text-secondary"
                     >
-                      <!-- Source Icon -->
+                      <!-- Source Icon with grayscale effect -->
                       <div class="w-5 h-5 shrink-0 flex items-center justify-center">
                         <img
                           v-if="source.iconType === 'image'"
                           :src="source.icon"
                           :alt="source.name"
-                          class="w-5 h-5 object-contain"
+                          class="w-5 h-5 object-contain transition-all duration-200"
+                          :class="{ 'grayscale': !isSourceSelected(source.id) }"
                         />
                         <svg
                           v-else-if="source.icon === 'hn'"
                           viewBox="0 0 24 24"
-                          class="w-5 h-5 text-[#FF6600]"
+                          class="w-5 h-5 transition-all duration-200"
+                          :class="isSourceSelected(source.id) ? 'text-[#FF6600]' : 'text-gray-500 grayscale'"
                           fill="currentColor"
                         >
                           <path

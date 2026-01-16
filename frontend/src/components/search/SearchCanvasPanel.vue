@@ -1,12 +1,17 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Bookmark, Layout, Share2, X } from 'lucide-vue-next'
+import { Bookmark, Palette, Share2, X } from 'lucide-vue-next'
+import TrendsTab from '@/components/canvas/TrendsTab.vue'
+import SourcesTab from '@/components/canvas/SourcesTab.vue'
+import AudienceTab from '@/components/canvas/AudienceTab.vue'
+import KeywordsTab from '@/components/canvas/KeywordsTab.vue'
 
 const props = defineProps<{
   open: boolean
   windowWidth: number
   canvasWidth: number
   tabs: Array<{ id: string; label: string }>
+  searchSources?: string[]  // Sources selected in search dropdown
 }>()
 
 const emit = defineEmits<{
@@ -41,10 +46,7 @@ const activeLabel = computed(() => {
         >
           <!-- Canvas Header -->
           <div class="border-b border-subtle px-6 py-4 flex items-center justify-between flex-shrink-0">
-            <div class="flex items-center gap-2">
-              <Layout :size="18" class="text-primary" />
-              <h2 class="text-lg font-medium text-primary">Canvas</h2>
-            </div>
+            <h2 class="text-lg font-medium text-primary">Analysis</h2>
             <div class="flex items-center gap-2">
               <button
                 @click="emit('save')"
@@ -71,7 +73,7 @@ const activeLabel = computed(() => {
           </div>
 
           <!-- Canvas Content -->
-          <div class="p-6 overflow-y-hidden flex-1">
+          <div class="p-6 overflow-y-auto flex-1 scrollbar-thin">
             <div class="sticky top-0 bg-strata-900/90 backdrop-blur-md pb-3 z-10">
               <div class="pb-1">
                 <div class="flex items-center justify-center gap-2 overflow-x-auto scrollbar-hide">
@@ -96,8 +98,15 @@ const activeLabel = computed(() => {
               </div>
             </div>
 
-            <div class="pt-8">
-              <h1 class="text-2xl font-semibold text-primary">{{ activeLabel }}</h1>
+            <!-- Tab Content -->
+            <div class="pt-4">
+              <TrendsTab v-if="activeTab === 'trends'" />
+              
+              <SourcesTab v-else-if="activeTab === 'sources'" :search-sources="searchSources" />
+              
+              <AudienceTab v-else-if="activeTab === 'audience'" />
+              
+              <KeywordsTab v-else-if="activeTab === 'keywords'" />
             </div>
           </div>
         </div>
@@ -118,8 +127,7 @@ const activeLabel = computed(() => {
         <!-- Canvas Header -->
         <div class="border-b border-subtle px-4 py-3 flex items-center justify-between flex-shrink-0 safe-top">
           <div class="flex items-center gap-2">
-            <Layout :size="16" class="text-primary" />
-            <h2 class="text-base font-medium text-primary">Canvas</h2>
+            <h2 class="text-base font-medium text-primary">Analysis</h2>
           </div>
           <div class="flex items-center gap-2">
             <button
@@ -147,7 +155,7 @@ const activeLabel = computed(() => {
         </div>
 
         <!-- Canvas Content -->
-        <div class="p-4 overflow-y-hidden flex-1 safe-bottom">
+        <div class="p-4 overflow-y-auto flex-1 safe-bottom scrollbar-thin">
           <div class="sticky top-0 bg-strata-900/90 backdrop-blur-md pb-3 z-10">
             <div class="pb-1">
               <div class="flex items-center justify-center gap-2 overflow-x-auto scrollbar-hide">
@@ -172,8 +180,15 @@ const activeLabel = computed(() => {
             </div>
           </div>
 
-          <div class="pt-6">
-            <h1 class="text-xl font-semibold text-primary">{{ activeLabel }}</h1>
+          <!-- Tab Content -->
+          <div class="pt-4">
+            <TrendsTab v-if="activeTab === 'trends'" />
+            
+            <SourcesTab v-else-if="activeTab === 'sources'" />
+            
+            <AudienceTab v-else-if="activeTab === 'audience'" />
+            
+            <KeywordsTab v-else-if="activeTab === 'keywords'" />
           </div>
         </div>
       </div>

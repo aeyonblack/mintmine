@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
-import { Bell, BellRing, ChevronDown, Check, Layout } from 'lucide-vue-next'
+import { Bell, BellRing, ChevronDown, Check, PanelRight } from 'lucide-vue-next'
 
 const props = defineProps<{
   hasResults: boolean
   sortOptions: string[]
   isTracking: boolean
   currentSort: string
+  canvasOpen?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -148,15 +149,21 @@ onBeforeUnmount(() => {
           </Teleport>
         </div>
 
-        <!-- Canvas Button -->
+        <!-- Canvas Button (icon only) -->
         <button
           @click="emit('toggle-canvas')"
-          class="flex items-center gap-2 px-4 py-2 rounded-xl bg-strata-800 hover:bg-strata-700 text-secondary hover:text-primary transition-all"
+          class="w-9 h-9 rounded-xl flex items-center justify-center transition-all"
+          :class="[
+            canvasOpen 
+              ? 'bg-strata-800 text-mint' 
+              : 'bg-strata-800 hover:bg-strata-700 text-secondary hover:text-primary'
+          ]"
+          aria-label="Toggle canvas"
         >
-          <Layout :size="16" />
-          <span class="text-sm font-medium">Canvas</span>
+          <PanelRight :size="18" />
         </button>
       </div>
     </div>
   </Transition>
 </template>
+

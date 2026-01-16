@@ -240,6 +240,7 @@ onBeforeUnmount(() => {
             v-model:currentSort="currentSort"
             :has-results="searchResults.length > 0"
             :sort-options="sortOptions"
+            :canvas-open="canvasOpen"
             @toggle-track="handleTrackKeywords"
             @toggle-canvas="toggleCanvas"
           />
@@ -260,6 +261,7 @@ onBeforeUnmount(() => {
         :window-width="windowWidth"
         :canvas-width="canvasWidth"
         :tabs="canvasTabs"
+        :search-sources="selectedSources"
         @close="closeCanvas"
       />
     </AppLayout>
