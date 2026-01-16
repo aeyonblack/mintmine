@@ -174,12 +174,12 @@ const chartOption = computed<EChartsOption>(() => {
         end: 100,
         borderColor: 'transparent',
         backgroundColor: 'rgba(30, 41, 59, 0.3)',
-        fillerColor: 'rgba(163, 230, 53, 0.12)',
+        fillerColor: 'rgba(34, 211, 238, 0.15)',
         handleIcon: 'path://M-9.5,0L-9.5,28L-3.5,28L-3.5,0L-9.5,0ZM3.5,0L3.5,28L9.5,28L9.5,0L3.5,0Z',
         handleSize: '100%',
         handleStyle: {
-          color: chartColors.mint,
-          borderColor: chartColors.mint,
+          color: '#22d3ee',
+          borderColor: '#22d3ee',
         },
         textStyle: {
           color: chartColors.textMuted,
@@ -192,16 +192,16 @@ const chartOption = computed<EChartsOption>(() => {
             color: 'transparent',
           },
           areaStyle: {
-            color: 'rgba(163, 230, 53, 0.08)',
+            color: 'rgba(34, 211, 238, 0.1)',
           },
         },
         selectedDataBackground: {
           lineStyle: {
-            color: chartColors.mint,
+            color: '#22d3ee',
             opacity: 0.5,
           },
           areaStyle: {
-            color: 'rgba(163, 230, 53, 0.15)',
+            color: 'rgba(34, 211, 238, 0.2)',
           },
         },
       },
@@ -221,11 +221,13 @@ const chartOption = computed<EChartsOption>(() => {
             x2: 0,
             y2: 1,
             colorStops: [
-              { offset: 0, color: 'rgba(100, 116, 139, 0.6)' },
-              { offset: 1, color: 'rgba(100, 116, 139, 0.1)' },
+              { offset: 0, color: 'rgba(139, 92, 246, 0.85)' },  // Vibrant violet
+              { offset: 1, color: 'rgba(139, 92, 246, 0.15)' },
             ],
           },
-          borderRadius: [3, 3, 0, 0],
+          borderRadius: [4, 4, 0, 0],
+          shadowBlur: 8,
+          shadowColor: 'rgba(139, 92, 246, 0.3)',
         },
         emphasis: {
           itemStyle: {
@@ -236,10 +238,12 @@ const chartOption = computed<EChartsOption>(() => {
               x2: 0,
               y2: 1,
               colorStops: [
-                { offset: 0, color: 'rgba(148, 163, 184, 0.8)' },
-                { offset: 1, color: 'rgba(148, 163, 184, 0.2)' },
+                { offset: 0, color: 'rgba(139, 92, 246, 1)' },
+                { offset: 1, color: 'rgba(139, 92, 246, 0.25)' },
               ],
             },
+            shadowBlur: 15,
+            shadowColor: 'rgba(139, 92, 246, 0.5)',
           },
         },
       },
@@ -254,23 +258,35 @@ const chartOption = computed<EChartsOption>(() => {
         showSymbol: false,
         lineStyle: {
           width: 3,
-          color: chartColors.mint,
+          color: '#22d3ee',  // Vibrant cyan
+          shadowBlur: 8,
+          shadowColor: 'rgba(34, 211, 238, 0.4)',
         },
         itemStyle: {
-          color: chartColors.mint,
+          color: '#22d3ee',
           borderColor: chartColors.background,
           borderWidth: 2,
         },
         emphasis: {
           focus: 'series',
           itemStyle: {
-            shadowColor: 'rgba(163, 230, 53, 0.5)',
-            shadowBlur: 12,
+            shadowColor: 'rgba(34, 211, 238, 0.6)',
+            shadowBlur: 20,
           },
         },
         areaStyle: {
-          color: gradients.mint,
-          opacity: 0.15,
+          color: {
+            type: 'linear',
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              { offset: 0, color: 'rgba(34, 211, 238, 0.5)' },
+              { offset: 1, color: 'rgba(34, 211, 238, 0.05)' },
+            ],
+          },
+          opacity: 1,
         },
       },
     ],
@@ -343,7 +359,7 @@ function handleDataZoom(params: unknown) {
           </div>
         </div>
         <div class="text-right">
-          <div class="text-lg font-semibold text-mint">
+          <div class="text-lg font-semibold text-cyan-400">
             {{ stats.avgSignal }}
             <span class="text-xs text-tertiary font-normal">/100</span>
           </div>
@@ -384,7 +400,7 @@ function handleDataZoom(params: unknown) {
         </div>
         <button
           @click="emit('rangeSelected', null)"
-          class="text-mint hover:text-mint-glow transition-colors"
+          class="text-cyan-400 hover:text-cyan-300 transition-colors"
         >
           Reset zoom
         </button>

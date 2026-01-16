@@ -129,11 +129,23 @@ const chartOption = computed<EChartsOption>(() => {
           width: 0,
         },
         areaStyle: {
-          color: gradients.negative,
-          opacity: props.selectedSentiments.includes('negative') || props.selectedSentiments.length === 0 ? 0.9 : 0.2,
+          color: {
+            type: 'linear',
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              { offset: 0, color: 'rgba(244, 63, 94, 0.85)' },  // Rose
+              { offset: 1, color: 'rgba(244, 63, 94, 0.1)' },
+            ],
+          },
+          opacity: props.selectedSentiments.includes('negative') || props.selectedSentiments.length === 0 ? 1 : 0.25,
+          shadowBlur: props.selectedSentiments.includes('negative') || props.selectedSentiments.length === 0 ? 12 : 0,
+          shadowColor: 'rgba(244, 63, 94, 0.4)',
         },
         itemStyle: {
-          color: chartColors.negative,
+          color: '#f43f5e',
         },
       },
       {
@@ -147,11 +159,23 @@ const chartOption = computed<EChartsOption>(() => {
           width: 0,
         },
         areaStyle: {
-          color: gradients.neutral,
-          opacity: props.selectedSentiments.includes('neutral') || props.selectedSentiments.length === 0 ? 0.9 : 0.2,
+          color: {
+            type: 'linear',
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              { offset: 0, color: 'rgba(139, 92, 246, 0.85)' },  // Violet
+              { offset: 1, color: 'rgba(139, 92, 246, 0.1)' },
+            ],
+          },
+          opacity: props.selectedSentiments.includes('neutral') || props.selectedSentiments.length === 0 ? 1 : 0.25,
+          shadowBlur: props.selectedSentiments.includes('neutral') || props.selectedSentiments.length === 0 ? 12 : 0,
+          shadowColor: 'rgba(139, 92, 246, 0.4)',
         },
         itemStyle: {
-          color: chartColors.neutral,
+          color: '#8b5cf6',
         },
       },
       {
@@ -165,11 +189,23 @@ const chartOption = computed<EChartsOption>(() => {
           width: 0,
         },
         areaStyle: {
-          color: gradients.positive,
-          opacity: props.selectedSentiments.includes('positive') || props.selectedSentiments.length === 0 ? 0.9 : 0.2,
+          color: {
+            type: 'linear',
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              { offset: 0, color: 'rgba(16, 185, 129, 0.85)' },  // Emerald
+              { offset: 1, color: 'rgba(16, 185, 129, 0.1)' },
+            ],
+          },
+          opacity: props.selectedSentiments.includes('positive') || props.selectedSentiments.length === 0 ? 1 : 0.25,
+          shadowBlur: props.selectedSentiments.includes('positive') || props.selectedSentiments.length === 0 ? 12 : 0,
+          shadowColor: 'rgba(16, 185, 129, 0.4)',
         },
         itemStyle: {
-          color: chartColors.positive,
+          color: '#10b981',
         },
       },
     ],
@@ -206,42 +242,42 @@ const chartOption = computed<EChartsOption>(() => {
         @click="emit('sentimentToggled', 'positive')"
         class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium transition-all"
         :class="[
-          selectedSentiments.includes('positive') 
-            ? 'bg-green-500/20 text-green-400 ring-1 ring-green-500/40' 
+          selectedSentiments.includes('positive')
+            ? 'bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-500/50 shadow-lg shadow-emerald-500/20'
             : 'text-secondary hover:text-primary hover:bg-strata-800'
         ]"
       >
-        <span class="w-2 h-2 rounded-full bg-green-500"></span>
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500" :style="{ boxShadow: selectedSentiments.includes('positive') ? '0 0 8px rgba(16, 185, 129, 0.6)' : 'none' }"></span>
         Positive
-        <span class="text-tertiary">{{ sentimentTotals.positivePercent }}%</span>
+        <span class="text-tertiary font-semibold">{{ sentimentTotals.positivePercent }}%</span>
       </button>
-      
+
       <button
         @click="emit('sentimentToggled', 'neutral')"
         class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium transition-all"
         :class="[
-          selectedSentiments.includes('neutral') 
-            ? 'bg-gray-500/20 text-gray-400 ring-1 ring-gray-500/40' 
+          selectedSentiments.includes('neutral')
+            ? 'bg-violet-500/20 text-violet-400 ring-1 ring-violet-500/50 shadow-lg shadow-violet-500/20'
             : 'text-secondary hover:text-primary hover:bg-strata-800'
         ]"
       >
-        <span class="w-2 h-2 rounded-full bg-gray-500"></span>
+        <span class="w-2.5 h-2.5 rounded-full bg-violet-500" :style="{ boxShadow: selectedSentiments.includes('neutral') ? '0 0 8px rgba(139, 92, 246, 0.6)' : 'none' }"></span>
         Neutral
-        <span class="text-tertiary">{{ sentimentTotals.neutralPercent }}%</span>
+        <span class="text-tertiary font-semibold">{{ sentimentTotals.neutralPercent }}%</span>
       </button>
-      
+
       <button
         @click="emit('sentimentToggled', 'negative')"
         class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium transition-all"
         :class="[
-          selectedSentiments.includes('negative') 
-            ? 'bg-red-500/20 text-red-400 ring-1 ring-red-500/40' 
+          selectedSentiments.includes('negative')
+            ? 'bg-rose-500/20 text-rose-400 ring-1 ring-rose-500/50 shadow-lg shadow-rose-500/20'
             : 'text-secondary hover:text-primary hover:bg-strata-800'
         ]"
       >
-        <span class="w-2 h-2 rounded-full bg-red-500"></span>
+        <span class="w-2.5 h-2.5 rounded-full bg-rose-500" :style="{ boxShadow: selectedSentiments.includes('negative') ? '0 0 8px rgba(244, 63, 94, 0.6)' : 'none' }"></span>
         Negative
-        <span class="text-tertiary">{{ sentimentTotals.negativePercent }}%</span>
+        <span class="text-tertiary font-semibold">{{ sentimentTotals.negativePercent }}%</span>
       </button>
     </div>
     
