@@ -140,9 +140,10 @@ class AppleAppStoreMiner:
                     details = self.scraper.get_app_details(app_id, country=self.country)
                     if details:
                         # Extract basic info for search results
+                        # iTunes API returns 'trackName', not 'name'
                         results.append({
                             'appId': str(app_id),
-                            'title': details.get('name', ''),
+                            'title': details.get('trackName', details.get('name', '')),
                             'developer': details.get('artistName', ''),
                             'icon': details.get('artworkUrl512', ''),
                             'score': details.get('averageUserRating', 0.0),
