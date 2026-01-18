@@ -73,39 +73,37 @@ const activeLabel = computed(() => {
           </div>
 
           <!-- Canvas Content -->
-          <div class="p-6 overflow-y-auto flex-1 scrollbar-thin">
-            <div class="sticky top-0 bg-strata-900/90 backdrop-blur-md pb-3 z-10">
-              <div class="pb-1">
-                <div class="flex items-center justify-center gap-2 overflow-x-auto scrollbar-hide">
-                  <button
-                    v-for="tab in props.tabs"
-                    :key="tab.id"
-                    @click="activeTab = tab.id"
-                    class="relative px-3 pt-1 pb-2 text-[9px] font-semibold transition-all whitespace-nowrap"
-                    :class="
-                      activeTab === tab.id
-                        ? 'text-primary'
-                        : 'text-secondary hover:text-primary'
-                    "
-                  >
-                    {{ tab.label }}
-                    <span
-                      v-if="activeTab === tab.id"
-                      class="absolute bottom-0 left-1/2 h-0.5 w-5 -translate-x-1/2 rounded-full bg-mint"
-                    ></span>
-                  </button>
-                </div>
+          <div class="overflow-y-auto flex-1 scrollbar-thin">
+            <div class="sticky top-0 bg-strata-900 border-b border-subtle pb-4 pt-6 px-6 z-10 -mb-1">
+              <div class="flex items-center justify-center gap-2 overflow-x-auto scrollbar-hide">
+                <button
+                  v-for="tab in props.tabs"
+                  :key="tab.id"
+                  @click="activeTab = tab.id"
+                  class="relative px-3 pt-1 pb-2 text-[9px] font-semibold transition-all whitespace-nowrap"
+                  :class="
+                    activeTab === tab.id
+                      ? 'text-primary'
+                      : 'text-secondary hover:text-primary'
+                  "
+                >
+                  {{ tab.label }}
+                  <span
+                    v-if="activeTab === tab.id"
+                    class="absolute bottom-0 left-1/2 h-0.5 w-5 -translate-x-1/2 rounded-full bg-mint"
+                  ></span>
+                </button>
               </div>
             </div>
 
             <!-- Tab Content -->
-            <div class="pt-4">
+            <div class="px-6 pt-6 pb-6">
               <TrendsTab v-if="activeTab === 'trends'" />
-              
+
               <SourcesTab v-else-if="activeTab === 'sources'" :search-sources="searchSources" />
-              
+
               <AudienceTab v-else-if="activeTab === 'audience'" />
-              
+
               <KeywordsTab v-else-if="activeTab === 'keywords'" />
             </div>
           </div>
@@ -155,39 +153,37 @@ const activeLabel = computed(() => {
         </div>
 
         <!-- Canvas Content -->
-        <div class="p-4 overflow-y-auto flex-1 safe-bottom scrollbar-thin">
-          <div class="sticky top-0 bg-strata-900/90 backdrop-blur-md pb-3 z-10">
-            <div class="pb-1">
-              <div class="flex items-center justify-center gap-2 overflow-x-auto scrollbar-hide">
-                <button
-                  v-for="tab in props.tabs"
-                  :key="tab.id"
-                  @click="activeTab = tab.id"
-                  class="relative px-3 pt-1 pb-2 text-[9px] font-semibold transition-all whitespace-nowrap"
-                  :class="
-                    activeTab === tab.id
-                      ? 'text-primary'
-                      : 'text-secondary hover:text-primary'
-                  "
-                >
-                  {{ tab.label }}
-                  <span
-                    v-if="activeTab === tab.id"
-                    class="absolute bottom-0 left-1/2 h-0.5 w-5 -translate-x-1/2 rounded-full bg-mint"
-                  ></span>
-                </button>
-              </div>
+        <div class="overflow-y-auto flex-1 safe-bottom scrollbar-thin">
+          <div class="sticky top-0 bg-strata-900 border-b border-subtle pb-4 pt-4 px-4 z-10 -mb-1">
+            <div class="flex items-center justify-center gap-2 overflow-x-auto scrollbar-hide">
+              <button
+                v-for="tab in props.tabs"
+                :key="tab.id"
+                @click="activeTab = tab.id"
+                class="relative px-3 pt-1 pb-2 text-[9px] font-semibold transition-all whitespace-nowrap"
+                :class="
+                  activeTab === tab.id
+                    ? 'text-primary'
+                    : 'text-secondary hover:text-primary'
+                "
+              >
+                {{ tab.label }}
+                <span
+                  v-if="activeTab === tab.id"
+                  class="absolute bottom-0 left-1/2 h-0.5 w-5 -translate-x-1/2 rounded-full bg-mint"
+                ></span>
+              </button>
             </div>
           </div>
 
           <!-- Tab Content -->
-          <div class="pt-4">
+          <div class="px-4 pt-6 pb-6">
             <TrendsTab v-if="activeTab === 'trends'" />
-            
+
             <SourcesTab v-else-if="activeTab === 'sources'" />
-            
+
             <AudienceTab v-else-if="activeTab === 'audience'" />
-            
+
             <KeywordsTab v-else-if="activeTab === 'keywords'" />
           </div>
         </div>
