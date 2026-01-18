@@ -14,10 +14,36 @@ import GooglePlayIcon from '@/assets/google-play-svgrepo-com.svg'
 import ProductHuntIcon from '@/assets/product-hunt-vertical-logo-red.png'
 
 /**
- * MintMine Search - Claude Inspired Design
- * Premium search interface with nested menus and stacked source icons
- * Uses MintMine Design System for consistent styling
+ * MintMine Search - Two-State Layout
+ * Empty State: Centered search box with personalized greeting
+ * Feed State: Sticky search bar with results below
  */
+
+// User greeting
+const userName = ref('there') // TODO: Replace with actual user name from auth
+const greeting = ref('')
+
+const greetings = [
+  () => `Hey ${userName.value}!`,
+  () => `Good ${getTimeOfDay()}, ${userName.value}!`,
+  () => `Ready to mine, ${userName.value}?`,
+  () => `What's on your mind, ${userName.value}?`,
+  () => `Let's discover insights, ${userName.value}!`,
+  () => `Welcome back, ${userName.value}!`,
+]
+
+function getTimeOfDay(): string {
+  const hour = new Date().getHours()
+  if (hour < 12) return 'morning'
+  if (hour < 17) return 'afternoon'
+  return 'evening'
+}
+
+function pickRandomGreeting(): string {
+  const randomIndex = Math.floor(Math.random() * greetings.length)
+  const greetingFn = greetings[randomIndex]
+  return greetingFn ? greetingFn() : `Hey ${userName.value}!`
+}
 
 // Search state
 const searchQuery = ref('')
@@ -213,6 +239,8 @@ const handleSaveResult = (resultId: string) => {
 
 onMounted(() => {
   window.addEventListener('resize', handleWindowResize)
+  // Set random greeting on mount
+  greeting.value = pickRandomGreeting()
 })
 
 onBeforeUnmount(() => {
@@ -226,7 +254,7 @@ onBeforeUnmount(() => {
     :style="canvasOpen && windowWidth >= 1280 ? { marginRight: `${canvasWidth}vw` } : {}"
   >
     <AppLayout>
-      <!-- Breadcrumbs -->
+      <!-- Breadcrumbs (always visible) -->
       <template #breadcrumbs>
         <div class="flex items-center gap-1.5 text-sm">
           <span class="text-tertiary">Home</span>
@@ -235,59 +263,97 @@ onBeforeUnmount(() => {
         </div>
       </template>
 
-      <!-- Page Header -->
+      <!-- Page Header (hidden - we handle our own) -->
       <template #page-header>
-        <Transition
-          enter-active-class="transition-all duration-500 ease-out"
-          leave-active-class="transition-all duration-500 ease-out"
-          enter-from-class="opacity-0 -translate-y-4"
-          leave-to-class="opacity-0 -translate-y-4"
-        >
-          <div v-if="!hasSearched" class="mb">
-            <h1 class="text-3xl font-medium text-primary mb-2">Search</h1>
-            <p class="text-tertiary">Discover insights across platforms</p>
-          </div>
-        </Transition>
+        <div></div>
       </template>
 
-      <!-- Main Content - Fixed height with scroll only for results -->
-      <div class="flex flex-col min-h-full max-w-5xl mx-auto px-2 md:px-0">
-        <div class="sticky top-0 z-30 bg-base">
-          <SearchInputPanel
-            v-model:searchQuery="searchQuery"
-            v-model:keywords="keywords"
-            v-model:currentKeyword="currentKeyword"
-            v-model:selectedMode="selectedMode"
-            v-model:selectedSources="selectedSources"
-            v-model:selectedSubreddits="selectedSubreddits"
-            v-model:subredditSearch="subredditSearch"
-            :available-sources="availableSources"
-            :search-modes="searchModes"
-            :popular-subreddits="popularSubreddits"
-            :has-searched="hasSearched"
-            :results-count="searchResults.length"
-            @search="handleSearch"
-          />
+      <!-- Empty State: Centered Layout -->
+      <Transition
+        enter-active-class="transition-all duration-500 ease-out"
+        leave-active-class="transition-all duration-300 ease-in"
+        enter-from-class="opacity-0 scale-95"
+        leave-to-class="opacity-0 scale-95 -translate-y-8"
+      >
+        <div
+          v-if="!hasSearched"
+          class="relative flex items-start justify-center min-h-[calc(100vh-120px)] px-4 pt-[35vh]"
+        >
+          <!-- Search box at exact vertical center -->
+          <div class="w-full max-w-3xl relative">
+            <!-- Greeting floats above search box using absolute positioning -->
+            <div class="absolute bottom-full left-0 right-0 mb-6 text-center">
+              <h1 class="text-4xl md:text-5xl font-semibold text-primary tracking-tight">
+                {{ greeting }}
+              </h1>
+            </div>
 
-          <SearchActionBar
-            v-model:isTracking="isTracking"
-            v-model:currentSort="currentSort"
-            :has-results="searchResults.length > 0"
-            :sort-options="sortOptions"
-            :canvas-open="canvasOpen"
-            @toggle-track="handleTrackKeywords"
-            @toggle-canvas="toggleCanvas"
+            <!-- Search Box - this is the anchor at exact vertical center -->
+            <SearchInputPanel
+              v-model:searchQuery="searchQuery"
+              v-model:keywords="keywords"
+              v-model:currentKeyword="currentKeyword"
+              v-model:selectedMode="selectedMode"
+              v-model:selectedSources="selectedSources"
+              v-model:selectedSubreddits="selectedSubreddits"
+              v-model:subredditSearch="subredditSearch"
+              :available-sources="availableSources"
+              :search-modes="searchModes"
+              :popular-subreddits="popularSubreddits"
+              :has-searched="hasSearched"
+              :results-count="searchResults.length"
+              @search="handleSearch"
+            />
+          </div>
+        </div>
+      </Transition>
+
+      <!-- Feed State: Sticky Search + Results -->
+      <Transition
+        enter-active-class="transition-all duration-500 ease-out delay-100"
+        leave-active-class="transition-all duration-300 ease-in"
+        enter-from-class="opacity-0 translate-y-4"
+        leave-to-class="opacity-0"
+      >
+        <div v-if="hasSearched" class="flex flex-col min-h-full max-w-5xl mx-auto px-2 md:px-0">
+          <!-- Sticky Search Bar (compact spacing) -->
+          <div class="sticky top-0 z-30 bg-base pt-2">
+            <SearchInputPanel
+              v-model:searchQuery="searchQuery"
+              v-model:keywords="keywords"
+              v-model:currentKeyword="currentKeyword"
+              v-model:selectedMode="selectedMode"
+              v-model:selectedSources="selectedSources"
+              v-model:selectedSubreddits="selectedSubreddits"
+              v-model:subredditSearch="subredditSearch"
+              :available-sources="availableSources"
+              :search-modes="searchModes"
+              :popular-subreddits="popularSubreddits"
+              :has-searched="hasSearched"
+              :results-count="searchResults.length"
+              @search="handleSearch"
+            />
+
+            <SearchActionBar
+              v-model:isTracking="isTracking"
+              v-model:currentSort="currentSort"
+              :has-results="searchResults.length > 0"
+              :sort-options="sortOptions"
+              :canvas-open="canvasOpen"
+              @toggle-track="handleTrackKeywords"
+              @toggle-canvas="toggleCanvas"
+            />
+          </div>
+
+          <!-- Results -->
+          <SearchResultsSection
+            :results="searchResults"
+            :has-searched="hasSearched"
+            :keywords="searchKeywords"
+            @save="handleSaveResult"
           />
         </div>
-
-        <SearchResultsSection
-          :results="searchResults"
-          :has-searched="hasSearched"
-          :keywords="searchKeywords"
-          @save="handleSaveResult"
-        />
-      </div>
-      <!-- End Main Content -->
+      </Transition>
 
       <SearchCanvasPanel
         v-model:activeTab="activeCanvasTab"
