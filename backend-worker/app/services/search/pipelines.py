@@ -148,7 +148,7 @@ class HybridPipeline(SearchPipeline):
     # Weight configurations
     PROFILES = {
         "competitor_spy": {"keyword": 0.8, "semantic": 0.2},
-        "problem_hunter": {"keyword": 0.3, "semantic": 0.7},
+        "problem_hunter": {"keyword": 0.2, "semantic": 0.8},
         "balanced":       {"keyword": 0.5, "semantic": 0.5},
     }
     
@@ -157,9 +157,9 @@ class HybridPipeline(SearchPipeline):
         start_time = time.time()
         filters = request.get_filters()
         
-        # Determine weights based on mode/intent (default to balanced for now)
-        # TODO: Add explicit profile to UnifiedSearchRequest
-        weights = self.PROFILES["balanced"]
+        # Select weights based on request profile
+        profile_name = request.profile if request.profile in self.PROFILES else "balanced"
+        weights = self.PROFILES[profile_name]
         
         # 1. Fetch (uses keyword query for now)
         source_results = await self.fetcher.fetch_all(

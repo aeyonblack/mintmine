@@ -34,8 +34,9 @@ class AppleAppStoreAdapter(SourceAdapter):
         
         # Step 2: Collect reviews from each app
         for app_info in apps[:self.MAX_APPS]:
-            app_id = app_info.get("trackId") or app_info.get("app_id")
-            app_name = app_info.get("trackName") or app_info.get("title", "Unknown App")
+            # Miner returns 'appId', not 'trackId' or 'app_id'
+            app_id = app_info.get("appId") or app_info.get("trackId") or app_info.get("app_id")
+            app_name = app_info.get("title") or app_info.get("trackName", "Unknown App")
             
             if not app_id:
                 continue
@@ -73,9 +74,9 @@ class AppleAppStoreAdapter(SourceAdapter):
             source_id=review_dict["review_id"],
             result_type="review",
             title=review_dict.get("title", f"{app_name} Review"),
-            content=review_dict["content"],
+            content=review_dict.get("text", ""),  # to_dict() returns 'text', not 'content'
             url=None,
-            author=review_dict["author"],
+            author=review_dict.get("username", "Anonymous"),  # to_dict() returns 'username', not 'author'
             date=date,
             engagement=Engagement(
                 upvotes=review_dict.get("vote_count", 0),
@@ -83,8 +84,9 @@ class AppleAppStoreAdapter(SourceAdapter):
             ),
             metadata={
                 "app_name": app_name,
-                "rating": review_dict["rating"],
+                "rating": review_dict.get("rating", 0),
                 "is_high_intent": review_dict.get("is_high_intent", False),
                 "sentiment": review_dict.get("sentiment")
             }
         )
+

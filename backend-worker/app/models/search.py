@@ -60,6 +60,10 @@ class UnifiedSearchRequest(BaseModel):
         description="Platforms to search: reddit, hackernews, googleplay, appstore, producthunt"
     )
     mode: Literal["keyword", "conversation"] = "keyword"
+    profile: Literal["balanced", "competitor_spy", "problem_hunter"] = Field(
+        default="balanced",
+        description="Search profile for Hybrid mode: balanced (50/50), competitor_spy (80% keyword), problem_hunter (70% semantic)"
+    )
     filters: Optional[SearchFilters] = None
     
     def get_filters(self) -> SearchFilters:
