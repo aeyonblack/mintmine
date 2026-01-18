@@ -1,0 +1,106 @@
+"""
+Unified Search Models
+
+Normalized data structures for cross-platform search results.
+These models provide a consistent interface regardless of the source.
+"""
+
+from datetime import datetime
+from typing import Optional, Literal
+from pydantic import BaseModel, Field
+
+
+class Engagement(BaseModel):
+    """Engagement metrics normalized across platforms."""
+    upvotes: int = 0
+    comments: int = 0
+    score: Optional[float] = None  # Calculated relevance score
+
+
+class NormalizedResult(BaseModel):
+    """
+    A search result normalized across all platforms.
+    
+    This is the canonical format for results from Reddit, HN, 
+    Google Play, App Store, and Product Hunt.
+    """
+    id: str = Field(description="Unique ID in format: {source}-{source_id}")
+    source: str = Field(description="Platform identifier: reddit, hackernews, etc.")
+    source_id: str = Field(description="Original ID from the source platform")
+    
+    result_type: Literal["post", "comment", "review", "story", "product"] = Field(
+        description="Type of content"
+    )
+    
+    title: str
+    content: str
+    url: Optional[str] = None
+    author: str
+    date: datetime
+    
+    engagement: Engagement
+    
+    # Source-specific metadata (subreddit, app_name, rating, etc.)
+    metadata: dict = Field(default_factory=dict)
+
+
+class SearchFilters(BaseModel):
+    """Optional filters for search refinement."""
+    subreddits: list[str] = Field(default_factory=list)
+    time_range: Literal["hour", "day", "week", "month", "year", "all"] = "week"
+    sort: Literal["relevance", "date", "engagement"] = "relevance"
+    limit_per_source: int = Field(default=50, ge=1, le=200)
+
+
+class UnifiedSearchRequest(BaseModel):
+    """Request to search across multiple platforms."""
+    query: str = Field(min_length=1, max_length=500)
+    sources: list[str] = Field(
+        min_length=1,
+        description="Platforms to search: reddit, hackernews, googleplay, appstore, producthunt"
+    )
+    mode: Literal["keyword", "conversation"] = "keyword"
+    filters: Optional[SearchFilters] = None
+    
+    def get_filters(self) -> SearchFilters:
+        """Return filters with defaults applied."""
+        return self.filters or SearchFilters()
+
+
+
+class SourceResult(BaseModel):
+    """
+    Internal: Results from a single source with metadata.
+    Used during aggregation, not sent in final response.
+    """
+    source: str
+    success: bool
+    results: list[NormalizedResult] = Field(default_factory=list)
+    count: int = 0
+    error: Optional[str] = None
+    timing_ms: int = 0
+
+
+class SourceMetadata(BaseModel):
+    """
+    Public: Summary of source execution for observability.
+    Does NOT contain the full results list to avoid redundancy.
+    """
+    source: str
+    success: bool
+    fetched_count: int = Field(description="Raw results fetched from source (before filtering)")
+    final_count: int = Field(default=0, description="Results that made it to final list (after filtering)")
+    error: Optional[str] = None
+    timing_ms: int
+
+
+class UnifiedSearchResponse(BaseModel):
+    """Response containing aggregated results from all sources."""
+    success: bool
+    query: str
+    total_results: int
+    results: list[NormalizedResult]
+    sources_queried: list[str]
+    source_breakdown: list[SourceMetadata]
+    timing_ms: int
+    message: str = ""
