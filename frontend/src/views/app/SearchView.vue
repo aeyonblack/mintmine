@@ -6,6 +6,7 @@ import SearchInputPanel from '@/components/search/SearchInputPanel.vue'
 import SearchActionBar from '@/components/search/SearchActionBar.vue'
 import SearchResultsSection from '@/components/search/SearchResultsSection.vue'
 import SearchCanvasPanel from '@/components/search/SearchCanvasPanel.vue'
+import AppSelectorModal from '@/components/search/AppSelectorModal.vue'
 import { ChevronRight, Feather, Hash } from 'lucide-vue-next'
 import RedditIcon from '@/assets/reddit-color-svgrepo-com.svg'
 import AppStoreIcon from '@/assets/apple-app-store-svgrepo-com.svg'
@@ -116,6 +117,20 @@ const canvasTabs = [
 ]
 const activeCanvasTab = ref(canvasTabs[0]?.id ?? 'trends')
 
+// App Selector Modal state
+const appSelectorOpen = ref(false)
+const selectedAppTargets = ref<Record<string, string>>({})
+
+// Check if app stores are selected
+const hasAppStoreSources = computed(() => {
+  return selectedSources.value.includes('googleplay') || selectedSources.value.includes('appstore')
+})
+
+// Filter to only app store sources for the modal
+const appStoreSources = computed(() => {
+  return selectedSources.value.filter((s) => s === 'googleplay' || s === 'appstore')
+})
+
 // Handle window resize
 const handleWindowResize = () => {
   windowWidth.value = window.innerWidth
@@ -140,11 +155,18 @@ const handleSearch = () => {
     query = allKeywords.join('; ')
   }
 
+  // If app stores are selected, show the app selector modal first
+  if (hasAppStoreSources.value && Object.keys(selectedAppTargets.value).length === 0) {
+    appSelectorOpen.value = true
+    return
+  }
+
   console.log('Search:', {
     query,
     sources: selectedSources.value,
     mode: selectedMode.value,
     subreddits: selectedSubreddits.value,
+    targets: selectedAppTargets.value,
   })
 
   hasSearched.value = true
@@ -152,6 +174,18 @@ const handleSearch = () => {
   // TODO: Replace with actual API call
   // Mock results for demonstration
   searchResults.value = generateMockResults(selectedSources.value)
+}
+
+const handleAppSelection = (selections: Record<string, string>) => {
+  selectedAppTargets.value = selections
+  appSelectorOpen.value = false
+  
+  // Now proceed with search
+  handleSearch()
+}
+
+const handleAppSelectorClose = () => {
+  appSelectorOpen.value = false
 }
 
 
@@ -263,6 +297,15 @@ onBeforeUnmount(() => {
         :tabs="canvasTabs"
         :search-sources="selectedSources"
         @close="closeCanvas"
+      />
+
+      <!-- App Selector Modal -->
+      <AppSelectorModal
+        :open="appSelectorOpen"
+        :query="searchQuery"
+        :sources="appStoreSources"
+        @close="handleAppSelectorClose"
+        @confirm="handleAppSelection"
       />
     </AppLayout>
   </div>

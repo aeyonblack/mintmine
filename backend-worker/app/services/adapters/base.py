@@ -6,7 +6,7 @@ This enables the orchestrator to treat all sources uniformly.
 """
 
 from abc import ABC, abstractmethod
-from typing import List
+from typing import List, Optional
 from app.models.search import NormalizedResult, SearchFilters
 
 
@@ -29,7 +29,8 @@ class SourceAdapter(ABC):
     async def search(
         self, 
         query: str, 
-        filters: SearchFilters
+        filters: SearchFilters,
+        target_id: Optional[str] = None,
     ) -> List[NormalizedResult]:
         """
         Execute search and return normalized results.
@@ -37,8 +38,10 @@ class SourceAdapter(ABC):
         Args:
             query: Search query string
             filters: Search filters (time range, limit, etc.)
+            target_id: Optional specific ID to scrape (for app stores)
             
         Returns:
             List of NormalizedResult objects
         """
         pass
+

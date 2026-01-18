@@ -82,7 +82,8 @@ class KeywordPipeline(SearchPipeline):
         source_results = await self.fetcher.fetch_all(
             request.query, 
             request.sources, 
-            filters
+            filters,
+            targets=request.targets,
         )
         
         # Aggregate
@@ -165,7 +166,8 @@ class HybridPipeline(SearchPipeline):
         source_results = await self.fetcher.fetch_all(
             request.query,
             request.sources, 
-            filters
+            filters,
+            targets=request.targets,
         )
         all_results = []
         for sr in source_results:

@@ -6,7 +6,7 @@ These models provide a consistent interface regardless of the source.
 """
 
 from datetime import datetime
-from typing import Optional, Literal
+from typing import Optional, Literal, Dict
 from pydantic import BaseModel, Field
 
 
@@ -52,6 +52,17 @@ class SearchFilters(BaseModel):
     limit_per_source: int = Field(default=50, ge=1, le=200)
 
 
+class AppMetadata(BaseModel):
+    """Metadata for app lookup results (used in Search -> Select -> Scrape flow)."""
+    id: str = Field(description="Store-specific app ID (e.g., 'com.obsidian', '155799')")
+    title: str
+    developer: str
+    icon: str
+    source: Literal["googleplay", "appstore"]
+    score: float = 0.0
+    ratings_count: int = 0
+
+
 class UnifiedSearchRequest(BaseModel):
     """Request to search across multiple platforms."""
     query: str = Field(min_length=1, max_length=500)
@@ -63,6 +74,10 @@ class UnifiedSearchRequest(BaseModel):
     profile: Literal["balanced", "competitor_spy", "problem_hunter"] = Field(
         default="balanced",
         description="Search profile for Hybrid mode: balanced (50/50), competitor_spy (80% keyword), problem_hunter (70% semantic)"
+    )
+    targets: Optional[Dict[str, str]] = Field(
+        default=None,
+        description="Explicit app IDs to scrape, keyed by source. Example: {'googleplay': 'com.obsidian', 'appstore': '155799'}"
     )
     filters: Optional[SearchFilters] = None
     

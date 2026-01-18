@@ -27,15 +27,24 @@ class GooglePlayAdapter(SourceAdapter):
     async def search(
         self, 
         query: str, 
-        filters: SearchFilters
+        filters: SearchFilters,
+        target_id: str = None,
     ) -> List[NormalizedResult]:
         miner = GooglePlayMiner()
         results: List[NormalizedResult] = []
         
-        # Step 1: Find relevant apps
+        # Targeted scraping: If target_id is provided, skip search
+        if target_id:
+            app_details = miner.get_app_details(target_id)
+            app_name = app_details.name if app_details else target_id
+            reviews = miner.get_reviews(app_id=target_id, count=filters.limit_per_source)
+            for review in reviews:
+                results.append(self._to_normalized(review, app_name))
+            return results
+        
+        # Default behavior: Search for apps, then scrape reviews
         apps = miner.search(query=query, limit=self.MAX_APPS)
         
-        # Step 2: Collect reviews from each app
         for app_info in apps[:self.MAX_APPS]:
             app_id = app_info.get("appId")
             app_name = app_info.get("title", "Unknown App")
