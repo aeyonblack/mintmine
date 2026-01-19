@@ -48,8 +48,8 @@ const sourcesOpen = ref(false)
 const modePopupOpen = ref(false)
 const subredditOpen = ref(false)
 
-const sourcesPopupPos = ref({ top: 0, left: 0 })
-const subredditPopupPos = ref({ top: 0, left: 0 })
+const sourcesPopupPos = ref({ top: 0, left: 0, maxHeight: 500 })
+const subredditPopupPos = ref({ top: 0, left: 0, maxHeight: 400 })
 
 const sourcesButtonRef = ref<HTMLElement | null>(null)
 const subredditButtonRef = ref<HTMLElement | null>(null)
@@ -188,9 +188,12 @@ const toggleSourcesPopup = () => {
 
   if (!sourcesOpen.value) {
     const rect = sourcesButtonRef.value.getBoundingClientRect()
+    const top = rect.bottom + 10
+    const availableHeight = window.innerHeight - top - 20 // 20px safety margin
     sourcesPopupPos.value = {
-      top: rect.bottom + 10,
+      top,
       left: rect.left,
+      maxHeight: Math.min(availableHeight, 500), // cap at 500px max
     }
   }
 
@@ -208,9 +211,12 @@ const toggleSubredditPopup = () => {
 
   if (!subredditOpen.value) {
     const rect = subredditButtonRef.value.getBoundingClientRect()
+    const top = rect.bottom + 10
+    const availableHeight = window.innerHeight - top - 20 // 20px safety margin
     subredditPopupPos.value = {
-      top: rect.bottom + 10,
+      top,
       left: rect.left,
+      maxHeight: Math.min(availableHeight, 400), // cap at 400px max
     }
   }
 
@@ -321,13 +327,14 @@ onBeforeUnmount(() => {
               <Teleport to="body">
                 <div
                   v-if="sourcesOpen"
-                  class="dropdown-sources fixed bg-elevated border border-strata-700 rounded-2xl shadow-2xl overflow-visible z-100 w-[260px]"
+                  class="dropdown-sources fixed bg-elevated border border-strata-700 rounded-2xl shadow-2xl overflow-hidden z-100 w-[260px] flex flex-col"
                   :style="{
                     top: `${sourcesPopupPos.top}px`,
                     left: `${sourcesPopupPos.left}px`,
+                    maxHeight: `${sourcesPopupPos.maxHeight}px`,
                   }"
                 >
-                  <div class="p-2 space-y-1">
+                  <div class="p-2 space-y-1 flex-1 min-h-0 overflow-y-auto scrollbar-hide">
                     <!-- Mode Selector -->
                     <div class="relative">
                       <button
@@ -484,10 +491,11 @@ onBeforeUnmount(() => {
               <Teleport to="body">
                 <div
                   v-if="subredditOpen"
-                  class="dropdown-subreddit fixed w-80 bg-elevated border border-strata-700 rounded-2xl shadow-2xl overflow-hidden z-100"
+                  class="dropdown-subreddit fixed w-80 bg-elevated border border-strata-700 rounded-2xl shadow-2xl overflow-hidden z-100 flex flex-col"
                   :style="{
                     top: `${subredditPopupPos.top}px`,
                     left: `${subredditPopupPos.left}px`,
+                    maxHeight: `${subredditPopupPos.maxHeight}px`,
                   }"
                 >
                   <!-- Search Input -->
@@ -502,7 +510,7 @@ onBeforeUnmount(() => {
                   </div>
 
                   <!-- Subreddit List -->
-                  <div class="max-h-80 overflow-y-auto p-2 scrollbar-hide">
+                  <div class="flex-1 min-h-0 overflow-y-auto p-2 scrollbar-hide">
                     <button
                       @click.stop="toggleSubreddit('')"
                       class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary text-secondary"

@@ -6,6 +6,7 @@
 import { ref, computed, onMounted } from 'vue'
 import VolumeSignalChart from '@/components/charts/VolumeSignalChart.vue'
 import SentimentTrend from '@/components/charts/SentimentTrend.vue'
+import CanvasFilterPill from '@/components/canvas/CanvasFilterPill.vue'
 import { useCanvasFilters, type Sentiment } from '@/stores/canvasFilters'
 import {
   generateTrendTimelineData,
@@ -13,7 +14,6 @@ import {
   type TrendDataPoint,
 } from '@/mocks/canvasMocks'
 import { formatNumber } from '@/composables/useChartConfig'
-import { RotateCcw } from 'lucide-vue-next'
 
 const filterStore = useCanvasFilters()
 
@@ -53,9 +53,12 @@ function handleSentimentToggled(sentiment: Sentiment) {
   filterStore.toggleSentiment(sentiment)
 }
 
-// Check if trends filters are active
-const hasTrendsFilters = computed(() => {
-  return filterStore.dateRange !== null || filterStore.sentiments.length > 0
+// Filter count for trends
+const trendsFilterCount = computed(() => {
+  let count = 0
+  if (filterStore.dateRange) count++
+  count += filterStore.sentiments.length
+  return count
 })
 
 // Reset trends filters
@@ -88,33 +91,10 @@ function resetTrendsFilters() {
     </section>
 
     <!-- Active filters summary -->
-    <Transition
-      enter-active-class="transition-all duration-300 ease-out"
-      leave-active-class="transition-all duration-200 ease-in"
-      enter-from-class="opacity-0 translate-y-2"
-      leave-to-class="opacity-0 translate-y-2"
-    >
-      <div
-        v-if="hasTrendsFilters"
-        class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50"
-      >
-        <div class="flex items-center gap-3 px-4 py-2.5 rounded-full bg-strata-800/95 backdrop-blur-lg border border-strata-700 shadow-xl shadow-black/20">
-          <div class="text-xs text-secondary">
-            <span class="text-primary font-medium">{{ formatNumber(summary.total) }}</span>
-            results
-            <span v-if="filterStore.sentiments.length > 0" class="text-tertiary">
-              · {{ filterStore.sentiments.join(', ') }}
-            </span>
-          </div>
-          <button
-            @click="resetTrendsFilters"
-            class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-strata-700 hover:bg-strata-600 text-xs text-secondary hover:text-primary transition-all"
-          >
-            <RotateCcw :size="12" />
-            Reset
-          </button>
-        </div>
-      </div>
-    </Transition>
+    <CanvasFilterPill
+      :filter-count="trendsFilterCount"
+      color-theme="neutral"
+      @reset="resetTrendsFilters"
+    />
   </div>
 </template>

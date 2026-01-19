@@ -12,6 +12,7 @@ import { ref, computed, onMounted } from 'vue'
 import SourceDistributionChart from '@/components/charts/SourceDistributionChart.vue'
 import EngagementHistogram from '@/components/charts/EngagementHistogram.vue'
 import StoreRatingChart from '@/components/charts/StoreRatingChart.vue'
+import CanvasFilterPill from '@/components/canvas/CanvasFilterPill.vue'
 import { useCanvasFilters } from '@/stores/canvasFilters'
 import {
   generateSourceDistribution,
@@ -23,7 +24,8 @@ import {
   type EngagementBucket,
   type RatingDistribution,
 } from '@/mocks/sourcesMocks'
-import { RotateCcw, Layers } from 'lucide-vue-next'
+import { Layers } from 'lucide-vue-next'
+
 
 const props = defineProps<{
   searchSources?: string[]  // Sources enabled in the search dropdown
@@ -145,14 +147,6 @@ function handleGooglePlayRatingToggled(rating: number) {
   }
 }
 
-// Check if sources filters are active
-const hasSourcesFilters = computed(() => {
-  return filterStore.sources.length > 0 || 
-         filterStore.appStoreRatings.length > 0 ||
-         filterStore.googlePlayRatings.length > 0 ||
-         selectedEngagementRange.value !== null
-})
-
 // Reset sources filters
 function resetSourcesFilters() {
   filterStore.sources = []
@@ -219,31 +213,10 @@ const filterCount = computed(() => {
     </section>
 
     <!-- Active filters summary -->
-    <Transition
-      enter-active-class="transition-all duration-300 ease-out"
-      leave-active-class="transition-all duration-200 ease-in"
-      enter-from-class="opacity-0 translate-y-2"
-      leave-to-class="opacity-0 translate-y-2"
-    >
-      <div
-        v-if="hasSourcesFilters"
-        class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50"
-      >
-        <div class="flex items-center gap-3 px-4 py-2.5 rounded-full bg-strata-800/95 backdrop-blur-lg border border-purple-500/30 shadow-xl shadow-purple-500/10">
-          <Layers :size="14" class="text-purple-400" />
-          <div class="text-xs text-secondary">
-            <span class="text-purple-400 font-semibold">{{ filterCount }}</span>
-            {{ filterCount === 1 ? 'filter' : 'filters' }} active
-          </div>
-          <button
-            @click="resetSourcesFilters"
-            class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-purple-500/20 hover:bg-purple-500/30 text-xs text-purple-300 hover:text-purple-200 transition-all"
-          >
-            <RotateCcw :size="12" />
-            Reset
-          </button>
-        </div>
-      </div>
-    </Transition>
+    <CanvasFilterPill
+      :filter-count="filterCount"
+      color-theme="purple"
+      @reset="resetSourcesFilters"
+    />
   </div>
 </template>

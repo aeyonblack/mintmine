@@ -151,8 +151,8 @@ const chartOption = computed<EChartsOption>(() => {
             borderRadius: 0, // No rounded corners - flat
             borderColor: !isDisabled(d.id) && isSelected(d.id) ? '#C084FC' : 'transparent',
             borderWidth: !isDisabled(d.id) && isSelected(d.id) ? 2 : 0,
-            shadowBlur: !isDisabled(d.id) && isSelected(d.id) ? 20 : !isDisabled(d.id) && props.selectedSources.length === 0 ? 12 : 0,
-            shadowColor: !isDisabled(d.id) && isSelected(d.id) ? 'rgba(192, 132, 252, 0.6)' : 'rgba(192, 132, 252, 0.3)',
+            shadowBlur: !isDisabled(d.id) && isSelected(d.id) ? 12 : !isDisabled(d.id) && props.selectedSources.length === 0 ? 6 : 0,
+            shadowColor: !isDisabled(d.id) && isSelected(d.id) ? 'rgba(192, 132, 252, 0.4)' : 'rgba(192, 132, 252, 0.2)',
           },
         })),
         barWidth: 24,
@@ -173,8 +173,8 @@ const chartOption = computed<EChartsOption>(() => {
         emphasis: {
           itemStyle: {
             color: '#C084FC',
-            shadowBlur: 25,
-            shadowColor: 'rgba(192, 132, 252, 0.7)',
+            shadowBlur: 15,
+            shadowColor: 'rgba(192, 132, 252, 0.5)',
           },
         },
       },

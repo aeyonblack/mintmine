@@ -122,15 +122,15 @@ const chartOption = computed<EChartsOption>(() => {
         borderRadius: 0,
         borderColor: isSelected(level.id) ? '#22d3ee' : 'transparent',
         borderWidth: isSelected(level.id) ? 3 : 0,
-        shadowBlur: isSelected(level.id) ? 15 : props.selectedLevels.length === 0 ? 8 : 0,
-        shadowColor: isSelected(level.id) ? 'rgba(34, 211, 238, 0.6)' : 'rgba(34, 211, 238, 0.3)',
+        shadowBlur: isSelected(level.id) ? 10 : props.selectedLevels.length === 0 ? 4 : 0,
+        shadowColor: isSelected(level.id) ? 'rgba(34, 211, 238, 0.4)' : 'rgba(34, 211, 238, 0.2)',
       },
       barWidth: 64,
       emphasis: {
         itemStyle: {
           color: levelColors[level.id]?.active || '#06b6d4',
-          shadowBlur: 20,
-          shadowColor: 'rgba(34, 211, 238, 0.7)',
+          shadowBlur: 12,
+          shadowColor: 'rgba(34, 211, 238, 0.5)',
         },
       },
     })),
@@ -198,7 +198,7 @@ function handleChartClick(params: unknown) {
           class="w-3.5 h-3.5 rounded"
           :style="{
             backgroundColor: getLevelColor(level.id),
-            boxShadow: isSelected(level.id) ? '0 0 12px rgba(34, 211, 238, 0.5)' : 'none'
+            boxShadow: isSelected(level.id) ? '0 0 8px rgba(34, 211, 238, 0.3)' : 'none'
           }"
         />
         <span

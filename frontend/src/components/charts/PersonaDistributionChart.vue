@@ -127,8 +127,8 @@ const chartOption = computed<EChartsOption>(() => {
             borderRadius: 0,
             borderColor: isSelected(d.id) ? '#22d3ee' : 'transparent',
             borderWidth: isSelected(d.id) ? 2 : 0,
-            shadowBlur: isSelected(d.id) ? 20 : props.selectedPersonas.length === 0 ? 12 : 0,
-            shadowColor: isSelected(d.id) ? 'rgba(34, 211, 238, 0.6)' : 'rgba(34, 211, 238, 0.3)',
+            shadowBlur: isSelected(d.id) ? 12 : props.selectedPersonas.length === 0 ? 6 : 0,
+            shadowColor: isSelected(d.id) ? 'rgba(34, 211, 238, 0.4)' : 'rgba(34, 211, 238, 0.2)',
           },
         })),
         barWidth: 24,
@@ -146,8 +146,8 @@ const chartOption = computed<EChartsOption>(() => {
         emphasis: {
           itemStyle: {
             color: '#22d3ee',
-            shadowBlur: 25,
-            shadowColor: 'rgba(34, 211, 238, 0.7)',
+            shadowBlur: 15,
+            shadowColor: 'rgba(34, 211, 238, 0.5)',
           },
         },
       },
