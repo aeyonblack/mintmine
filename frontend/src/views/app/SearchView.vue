@@ -7,7 +7,7 @@ import SearchActionBar from '@/components/search/SearchActionBar.vue'
 import SearchResultsSection from '@/components/search/SearchResultsSection.vue'
 import SearchCanvasPanel from '@/components/search/SearchCanvasPanel.vue'
 import AppSelectorModal from '@/components/search/AppSelectorModal.vue'
-import { ChevronRight, Feather, Hash } from 'lucide-vue-next'
+import { ChevronRight, Feather, Hash, ArrowUp } from 'lucide-vue-next'
 import RedditIcon from '@/assets/reddit-color-svgrepo-com.svg'
 import AppStoreIcon from '@/assets/apple-app-store-svgrepo-com.svg'
 import GooglePlayIcon from '@/assets/google-play-svgrepo-com.svg'
@@ -236,15 +236,42 @@ const handleSaveResult = (resultId: string) => {
   // TODO: Implement save to library
 }
 
+// Scroll-to-top functionality
+const showScrollTop = ref(false)
+const scrollThreshold = 300 // Show button after scrolling 300px
+
+const handleScroll = () => {
+  const mainElement = document.querySelector('main')
+  if (mainElement) {
+    showScrollTop.value = mainElement.scrollTop > scrollThreshold
+  }
+}
+
+const scrollToTop = () => {
+  const mainElement = document.querySelector('main')
+  if (mainElement) {
+    mainElement.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+}
+
 
 onMounted(() => {
   window.addEventListener('resize', handleWindowResize)
   // Set random greeting on mount
   greeting.value = pickRandomGreeting()
+  // Add scroll listener to main element
+  const mainElement = document.querySelector('main')
+  if (mainElement) {
+    mainElement.addEventListener('scroll', handleScroll)
+  }
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', handleWindowResize)
+  const mainElement = document.querySelector('main')
+  if (mainElement) {
+    mainElement.removeEventListener('scroll', handleScroll)
+  }
 })
 </script>
 
@@ -277,7 +304,7 @@ onBeforeUnmount(() => {
       >
         <div
           v-if="!hasSearched"
-          class="relative flex items-start justify-center min-h-[calc(100vh-120px)] px-4 pt-[35vh]"
+          class="relative flex items-start justify-center min-h-[calc(100vh-120px)] px-4 pt-[25vh]"
         >
           <!-- Search box at exact vertical center -->
           <div class="w-full max-w-3xl relative">
@@ -373,6 +400,23 @@ onBeforeUnmount(() => {
         @close="handleAppSelectorClose"
         @confirm="handleAppSelection"
       />
+
+      <!-- Back to Top Pill Button -->
+      <Transition
+        enter-active-class="transition-all duration-300 ease-out"
+        leave-active-class="transition-all duration-200 ease-in"
+        enter-from-class="opacity-0 translate-y-4 scale-95"
+        leave-to-class="opacity-0 translate-y-4 scale-95"
+      >
+        <button
+          v-if="showScrollTop && hasSearched"
+          @click="scrollToTop"
+          class="fixed bottom-8 right-8 z-40 flex items-center gap-2 px-4 py-2.5 bg-elevated border border-strata-700 rounded-full shadow-2xl hover:bg-strata-700 hover:border-strata-600 transition-all group"
+        >
+          <ArrowUp :size="16" class="text-secondary group-hover:text-primary transition-colors" />
+          <span class="text-sm font-medium text-secondary group-hover:text-primary transition-colors">Back to top</span>
+        </button>
+      </Transition>
     </AppLayout>
   </div>
 </template>
