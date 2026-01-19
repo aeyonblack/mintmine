@@ -6,6 +6,7 @@ import SearchInputPanel from '@/components/search/SearchInputPanel.vue'
 import SearchActionBar from '@/components/search/SearchActionBar.vue'
 import SearchResultsSection from '@/components/search/SearchResultsSection.vue'
 import SearchCanvasPanel from '@/components/search/SearchCanvasPanel.vue'
+import SearchLoader from '@/components/search/SearchLoader.vue'
 import AppSelectorModal from '@/components/search/AppSelectorModal.vue'
 import { ChevronRight, Feather, Hash, ArrowUp } from 'lucide-vue-next'
 import RedditIcon from '@/assets/reddit-color-svgrepo-com.svg'
@@ -130,6 +131,8 @@ const hasSearched = ref(false)
 const currentSort = ref('Most Relevant')
 const isTracking = ref(false)
 const sortOptions = ['Most Relevant', 'Newest', 'Oldest', 'Most Discussed']
+const isSearching = ref(false)
+const showResults = ref(false)
 
 // Canvas panel state
 const canvasOpen = ref(false)
@@ -196,6 +199,8 @@ const handleSearch = () => {
   })
 
   hasSearched.value = true
+  isSearching.value = true
+  showResults.value = false
 
   // TODO: Replace with actual API call
   // Mock results for demonstration
@@ -212,6 +217,11 @@ const handleAppSelection = (selections: Record<string, string>) => {
 
 const handleAppSelectorClose = () => {
   appSelectorOpen.value = false
+}
+
+const handleLoadComplete = () => {
+  isSearching.value = false
+  showResults.value = true
 }
 
 
@@ -372,13 +382,26 @@ onBeforeUnmount(() => {
             />
           </div>
 
-          <!-- Results -->
-          <SearchResultsSection
-            :results="searchResults"
-            :has-searched="hasSearched"
-            :keywords="searchKeywords"
-            @save="handleSaveResult"
+          <!-- Search Loader -->
+          <SearchLoader
+            :is-loading="isSearching"
+            :selected-sources="selectedSources"
+            @complete="handleLoadComplete"
           />
+
+          <!-- Results -->
+          <Transition
+            enter-active-class="transition-all duration-500 ease-out"
+            enter-from-class="opacity-0 translate-y-4"
+          >
+            <SearchResultsSection
+              v-if="showResults"
+              :results="searchResults"
+              :has-searched="hasSearched"
+              :keywords="searchKeywords"
+              @save="handleSaveResult"
+            />
+          </Transition>
         </div>
       </Transition>
 
