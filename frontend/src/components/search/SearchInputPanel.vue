@@ -50,9 +50,11 @@ const subredditOpen = ref(false)
 
 const sourcesPopupPos = ref({ top: 0, left: 0, maxHeight: 500 })
 const subredditPopupPos = ref({ top: 0, left: 0, maxHeight: 400 })
+const modePopupPos = ref({ top: 0, left: 0, maxHeight: 400 })
 
 const sourcesButtonRef = ref<HTMLElement | null>(null)
 const subredditButtonRef = ref<HTMLElement | null>(null)
+const modeButtonRef = ref<HTMLElement | null>(null)
 
 const isRedditSelected = computed(() => selectedSources.value.includes('reddit'))
 
@@ -203,6 +205,26 @@ const toggleSourcesPopup = () => {
 
 const toggleModePopup = (event: Event) => {
   event.stopPropagation()
+  
+  if (!modePopupOpen.value && modeButtonRef.value) {
+    const rect = modeButtonRef.value.getBoundingClientRect()
+    const viewportWidth = window.innerWidth
+    const popupWidth = 320
+    
+    // Position to the right of the button, or left if not enough space
+    let left = rect.right + 8
+    if (left + popupWidth > viewportWidth - 20) {
+      left = rect.left - popupWidth - 8
+    }
+    
+    const availableHeight = window.innerHeight - rect.top - 20
+    modePopupPos.value = {
+      top: rect.top,
+      left: Math.max(20, left),
+      maxHeight: Math.min(availableHeight, 400),
+    }
+  }
+  
   modePopupOpen.value = !modePopupOpen.value
 }
 
@@ -225,7 +247,7 @@ const toggleSubredditPopup = () => {
 
 const handleClickOutside = (event: MouseEvent) => {
   const target = event.target as HTMLElement
-  if (!target.closest('.dropdown-sources')) {
+  if (!target.closest('.dropdown-sources') && !target.closest('.dropdown-mode')) {
     sourcesOpen.value = false
     modePopupOpen.value = false
   }
@@ -338,6 +360,7 @@ onBeforeUnmount(() => {
                     <!-- Mode Selector -->
                     <div class="relative">
                       <button
+                        ref="modeButtonRef"
                         @click.stop="toggleModePopup"
                         class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary text-secondary"
                       >
@@ -347,38 +370,6 @@ onBeforeUnmount(() => {
                         </div>
                         <ChevronRightIcon :size="16" class="text-muted shrink-0" />
                       </button>
-
-                      <!-- Mode Popup -->
-                      <div
-                        v-if="modePopupOpen"
-                        class="absolute left-full top-0 ml-2 min-w-[320px] bg-elevated border border-strata-700 rounded-2xl shadow-2xl overflow-hidden z-[110]"
-                      >
-                        <div class="p-2">
-                          <div class="px-3 py-2 text-xs font-semibold uppercase text-muted">Search Mode</div>
-                          <div class="space-y-1">
-                            <button
-                              v-for="mode in searchModes"
-                              :key="mode.id"
-                              @click.stop="selectMode(mode.id)"
-                              class="w-full flex items-start gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary"
-                              :class="
-                                selectedMode === mode.id ? 'bg-strata-700/80 text-primary' : 'text-secondary'
-                              "
-                            >
-                              <component :is="mode.icon" :size="18" class="text-info shrink-0 mt-0.5" />
-                              <div class="flex-1">
-                                <div class="text-sm font-medium">{{ mode.name }}</div>
-                                <div class="text-xs text-muted mt-0.5">{{ mode.description }}</div>
-                              </div>
-                              <Check
-                                v-if="selectedMode === mode.id"
-                                :size="18"
-                                class="text-info shrink-0 mt-0.5"
-                              />
-                            </button>
-                          </div>
-                        </div>
-                      </div>
                     </div>
 
                     <!-- Divider -->
@@ -423,6 +414,44 @@ onBeforeUnmount(() => {
                         <div v-else class="w-5 h-5 rounded-md border-2 border-strata-600" />
                       </div>
                     </button>
+                </div>
+              </Teleport>
+
+              <!-- Mode Popup (Teleported) -->
+              <Teleport to="body">
+                <div
+                  v-if="modePopupOpen"
+                  class="dropdown-mode fixed min-w-[320px] bg-elevated border border-strata-700 rounded-2xl shadow-2xl overflow-hidden z-[110]"
+                  :style="{
+                    top: `${modePopupPos.top}px`,
+                    left: `${modePopupPos.left}px`,
+                    maxHeight: `${modePopupPos.maxHeight}px`,
+                  }"
+                >
+                  <div class="p-2">
+                    <div class="px-3 py-2 text-xs font-semibold uppercase text-muted">Search Mode</div>
+                    <div class="space-y-1">
+                      <button
+                        v-for="mode in searchModes"
+                        :key="mode.id"
+                        @click.stop="selectMode(mode.id)"
+                        class="w-full flex items-start gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary"
+                        :class="
+                          selectedMode === mode.id ? 'bg-strata-700/80 text-primary' : 'text-secondary'
+                        "
+                      >
+                        <component :is="mode.icon" :size="18" class="text-info shrink-0 mt-0.5" />
+                        <div class="flex-1">
+                          <div class="text-sm font-medium">{{ mode.name }}</div>
+                          <div class="text-xs text-muted mt-0.5">{{ mode.description }}</div>
+                        </div>
+                        <Check
+                          v-if="selectedMode === mode.id"
+                          :size="18"
+                          class="text-info shrink-0 mt-0.5"
+                        />
+                      </button>
+                    </div>
                   </div>
                 </div>
               </Teleport>
