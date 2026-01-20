@@ -53,7 +53,8 @@ class RedditAdapter(SourceAdapter):
     async def search(
         self, 
         query: str, 
-        filters: SearchFilters
+        filters: SearchFilters,
+        target_id: str = None,
     ) -> List[NormalizedResult]:
         subreddits = filters.subreddits if filters.subreddits else DEFAULT_SUBREDDITS
         

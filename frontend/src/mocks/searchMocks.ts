@@ -1,7 +1,13 @@
 /**
  * Mock data generators for SearchView
- * TODO: Remove this file when real API integration is complete
+ * Used for offline development and testing when USE_MOCK_DATA is true
  */
+import type {
+    UnifiedSearchRequest,
+    UnifiedSearchResponse,
+    NormalizedResult,
+    SourceMetadata,
+} from '@/types/search'
 
 export interface SearchResult {
     id: string
@@ -250,4 +256,52 @@ export function generateMockResults(selectedSources: string[]): SearchResult[] {
     }
 
     return mockData
+}
+
+/**
+ * Generate a mock UnifiedSearchResponse matching the API contract
+ */
+export function generateMockResponse(request: UnifiedSearchRequest): UnifiedSearchResponse {
+    const mockResults = generateMockResults(request.sources)
+
+    // Convert SearchResult to NormalizedResult format
+    const normalizedResults: NormalizedResult[] = mockResults.map((r) => ({
+        id: r.id,
+        source: r.source,
+        source_id: r.id.split('-')[1] || r.id,
+        result_type: r.source === 'googleplay' || r.source === 'appstore' ? 'review' : 'post',
+        title: r.title,
+        content: r.content,
+        url: `https://example.com/${r.source}/${r.id}`,
+        author: (r.metadata.author as string) || 'unknown',
+        date: new Date().toISOString(),
+        engagement: {
+            upvotes: (r.metadata.upvotes as number) || (r.metadata.points as number) || 0,
+            comments: (r.metadata.comments as number) || 0,
+        },
+        metadata: r.metadata,
+    }))
+
+    // Generate source breakdown
+    const sourceBreakdown: SourceMetadata[] = request.sources.map((source) => {
+        const count = normalizedResults.filter((r) => r.source === source).length
+        return {
+            source,
+            success: true,
+            fetched_count: count,
+            final_count: count,
+            timing_ms: Math.floor(200 + Math.random() * 500),
+        }
+    })
+
+    return {
+        success: true,
+        query: request.query,
+        total_results: normalizedResults.length,
+        results: normalizedResults,
+        sources_queried: request.sources,
+        source_breakdown: sourceBreakdown,
+        timing_ms: Math.floor(500 + Math.random() * 1000),
+        message: 'Mock search results',
+    }
 }

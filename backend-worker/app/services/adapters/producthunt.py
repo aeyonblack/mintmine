@@ -21,7 +21,8 @@ class ProductHuntAdapter(SourceAdapter):
     async def search(
         self, 
         query: str, 
-        filters: SearchFilters
+        filters: SearchFilters,
+        target_id: str = None,
     ) -> List[NormalizedResult]:
         try:
             miner = ProductHuntMiner()

@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { generateMockResults } from '@/mocks/searchMocks'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import AppLayout from '@/layouts/AppLayout.vue'
 import SearchInputPanel from '@/components/search/SearchInputPanel.vue'
 import SearchActionBar from '@/components/search/SearchActionBar.vue'
@@ -8,6 +7,8 @@ import SearchResultsSection from '@/components/search/SearchResultsSection.vue'
 import SearchCanvasPanel from '@/components/search/SearchCanvasPanel.vue'
 import SearchLoader from '@/components/search/SearchLoader.vue'
 import AppSelectorModal from '@/components/search/AppSelectorModal.vue'
+import { useSearch } from '@/composables/useSearch'
+import type { SourceId, SearchMode } from '@/types/search'
 import { ChevronRight, Feather, Hash, ArrowUp } from 'lucide-vue-next'
 import RedditIcon from '@/assets/reddit-color-svgrepo-com.svg'
 import AppStoreIcon from '@/assets/apple-app-store-svgrepo-com.svg'
@@ -125,14 +126,30 @@ const popularSubreddits = [
 
 const selectedSubreddits = ref<string[]>([])
 
-// Search results state
-const searchResults = ref<any[]>([])
+// Search composable
+const {
+  results: searchResults,
+  isSearching,
+  sourceProgress,
+  statusMessage,
+  error: searchError,
+  executeSearch,
+  reset: resetSearch,
+} = useSearch()
+
+// UI state
 const hasSearched = ref(false)
+const showResults = ref(false)
 const currentSort = ref('Most Relevant')
 const isTracking = ref(false)
 const sortOptions = ['Most Relevant', 'Newest', 'Oldest', 'Most Discussed']
-const isSearching = ref(false)
-const showResults = ref(false)
+
+// Watch for search completion
+watch(isSearching, (searching, wasSearching) => {
+  if (wasSearching && !searching && searchResults.value.length > 0) {
+    showResults.value = true
+  }
+})
 
 // Canvas panel state
 const canvasOpen = ref(false)
@@ -173,7 +190,7 @@ const searchKeywords = computed(() => {
   return searchQuery.value.split(' ').filter((w) => w.length > 3)
 })
 
-const handleSearch = () => {
+const handleSearch = async () => {
   let query = searchQuery.value
   if (selectedMode.value === 'keyword') {
     // Add current keyword if any
@@ -190,21 +207,19 @@ const handleSearch = () => {
     return
   }
 
-  console.log('Search:', {
-    query,
-    sources: selectedSources.value,
-    mode: selectedMode.value,
-    subreddits: selectedSubreddits.value,
-    targets: selectedAppTargets.value,
-  })
-
   hasSearched.value = true
-  isSearching.value = true
   showResults.value = false
 
-  // TODO: Replace with actual API call
-  // Mock results for demonstration
-  searchResults.value = generateMockResults(selectedSources.value)
+  // Execute search using the composable
+  await executeSearch({
+    query,
+    sources: selectedSources.value as SourceId[],
+    mode: selectedMode.value as SearchMode,
+    targets: Object.keys(selectedAppTargets.value).length > 0 ? selectedAppTargets.value : undefined,
+    filters: {
+      subreddits: selectedSubreddits.value,
+    },
+  })
 }
 
 const handleAppSelection = (selections: Record<string, string>) => {
@@ -219,10 +234,7 @@ const handleAppSelectorClose = () => {
   appSelectorOpen.value = false
 }
 
-const handleLoadComplete = () => {
-  isSearching.value = false
-  showResults.value = true
-}
+// handleLoadComplete is now handled by watching isSearching
 
 
 
@@ -385,8 +397,8 @@ onBeforeUnmount(() => {
           <!-- Search Loader -->
           <SearchLoader
             :is-loading="isSearching"
-            :selected-sources="selectedSources"
-            @complete="handleLoadComplete"
+            :source-progress="sourceProgress"
+            :status-message="statusMessage"
           />
 
           <!-- Results -->

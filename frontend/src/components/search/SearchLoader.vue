@@ -1,9 +1,11 @@
 <script setup lang="ts">
 /**
- * SearchLoader - Minimal, stacked loading indicator for search progress
- * Sources appear progressively in a vertical stack with subtle fade effects
+ * SearchLoader - Props-driven loading indicator for search progress
+ * 
+ * This is a pure presentation component. All state is managed externally
+ * via the useSearch() composable and passed in as props.
  */
-import { ref, computed, watch, onUnmounted } from 'vue'
+import type { SourceProgress } from '@/composables/useSearch'
 
 // Import source icons
 import RedditIcon from '@/assets/reddit-color-svgrepo-com.svg'
@@ -11,25 +13,13 @@ import AppStoreIcon from '@/assets/apple-app-store-svgrepo-com.svg'
 import GooglePlayIcon from '@/assets/google-play-svgrepo-com.svg'
 import ProductHuntIcon from '@/assets/product-hunt-vertical-logo-red.png'
 
-interface SourceState {
-  id: string
-  name: string
-  icon: string
-  iconType: 'image' | 'svg'
-  status: 'searching' | 'complete'
-  order: number
-}
-
 const props = defineProps<{
   isLoading: boolean
-  selectedSources: string[]
+  sourceProgress: Map<string, SourceProgress>
+  statusMessage?: string
 }>()
 
-const emit = defineEmits<{
-  (e: 'complete'): void
-}>()
-
-// Source definitions
+// Source display metadata
 const sourceDefinitions: Record<string, { name: string; icon: string; iconType: 'image' | 'svg' }> = {
   reddit: { name: 'Reddit', icon: RedditIcon, iconType: 'image' },
   hackernews: { name: 'Hacker News', icon: 'hn', iconType: 'svg' },
@@ -38,83 +28,33 @@ const sourceDefinitions: Record<string, { name: string; icon: string; iconType: 
   googleplay: { name: 'Google Play', icon: GooglePlayIcon, iconType: 'image' },
 }
 
-// Visible sources (appear progressively)
-const visibleSources = ref<SourceState[]>([])
-const allComplete = ref(false)
-
-// Timeouts for cleanup
-let timeouts: ReturnType<typeof setTimeout>[] = []
-
-function startLoading() {
-  visibleSources.value = []
-  allComplete.value = false
-  
-  const sources = [...props.selectedSources]
-  const totalDuration = 10000 // ~10 seconds total
-  const perSourceDelay = totalDuration / (sources.length + 1)
-  
-  // Stagger source appearance and completion
-  sources.forEach((sourceId, index) => {
-    const def = sourceDefinitions[sourceId]
-    if (!def) return
-    
-    // Source appears (starts searching)
-    const appearDelay = 300 + (index * perSourceDelay * 0.4)
-    timeouts.push(setTimeout(() => {
-      visibleSources.value = [
-        ...visibleSources.value,
-        {
-          id: sourceId,
-          name: def.name,
-          icon: def.icon,
-          iconType: def.iconType,
-          status: 'searching',
-          order: index,
-        }
-      ]
-    }, appearDelay))
-    
-    // Source completes
-    const completeDelay = appearDelay + perSourceDelay * 0.8 + (Math.random() * 800)
-    timeouts.push(setTimeout(() => {
-      visibleSources.value = visibleSources.value.map(s => 
-        s.id === sourceId ? { ...s, status: 'complete' } : s
-      )
-      
-      // Check if all complete
-      const allDone = visibleSources.value.length === sources.length &&
-                      visibleSources.value.every(s => s.status === 'complete')
-      if (allDone) {
-        allComplete.value = true
-        timeouts.push(setTimeout(() => emit('complete'), 800))
-      }
-    }, completeDelay))
-  })
+// Helpers
+function getSourceDef(id: string) {
+  return sourceDefinitions[id] || { name: id, icon: '', iconType: 'svg' as const }
 }
 
-function cleanup() {
-  timeouts.forEach(t => clearTimeout(t))
-  timeouts = []
-}
-
-// Stack opacity - older items (higher in stack) fade slightly
-function getOpacity(index: number): number {
-  const total = visibleSources.value.length
+function getOpacity(index: number, total: number): number {
   if (total <= 1) return 1
-  // Most recent at bottom has full opacity, older items fade to 0.4
   const position = total - 1 - index
-  return Math.max(0.4, 1 - (position * 0.15))
+  return Math.max(0.5, 1 - (position * 0.12))
 }
 
-watch(() => props.isLoading, (newVal) => {
-  if (newVal) {
-    startLoading()
-  } else {
-    cleanup()
+function getStatusText(progress: SourceProgress): string {
+  switch (progress.status) {
+    case 'pending': return `Waiting for ${getSourceDef(progress.id).name}`
+    case 'searching': return `Searching ${getSourceDef(progress.id).name}`
+    case 'complete': return getSourceDef(progress.id).name
+    case 'error': return `${getSourceDef(progress.id).name} (error)`
+    default: return getSourceDef(progress.id).name
   }
-}, { immediate: true })
+}
 
-onUnmounted(cleanup)
+// Convert Map to array for rendering - show ALL sources including pending
+function getProgressArray(): Array<SourceProgress & { def: ReturnType<typeof getSourceDef> }> {
+  const arr = Array.from(props.sourceProgress.values())
+    .map(p => ({ ...p, def: getSourceDef(p.id) }))
+  return arr
+}
 </script>
 
 <template>
@@ -140,17 +80,17 @@ onUnmounted(cleanup)
           move-class="transition-transform duration-300 ease-out"
         >
           <div
-            v-for="(source, index) in visibleSources"
+            v-for="(source, index) in getProgressArray()"
             :key="source.id"
             class="flex items-center gap-2 transition-opacity duration-500"
-            :style="{ opacity: getOpacity(index) }"
+            :style="{ opacity: getOpacity(index, getProgressArray().length) }"
           >
             <!-- Icon (small) -->
             <div class="w-3.5 h-3.5 flex-shrink-0">
-              <template v-if="source.iconType === 'image'">
+              <template v-if="source.def.iconType === 'image'">
                 <img
-                  :src="source.icon"
-                  :alt="source.name"
+                  :src="source.def.icon"
+                  :alt="source.def.name"
                   class="w-full h-full transition-all duration-400"
                   :class="source.status === 'complete' ? '' : 'grayscale opacity-50'"
                 />
@@ -167,29 +107,35 @@ onUnmounted(cleanup)
 
             <!-- Status Text -->
             <span class="text-xs text-tertiary">
-              <template v-if="source.status === 'searching'">
+              <template v-if="source.status === 'pending'">
+                <span class="text-tertiary/60">{{ getStatusText(source) }}</span>
+              </template>
+              <template v-else-if="source.status === 'searching'">
                 <span class="inline-flex items-center gap-1">
                   <span class="inline-flex gap-0.5">
                     <span class="w-1 h-1 bg-tertiary rounded-full animate-pulse" />
                     <span class="w-1 h-1 bg-tertiary rounded-full animate-pulse [animation-delay:150ms]" />
                   </span>
-                  <span>Searching {{ source.name }}</span>
+                  <span>{{ getStatusText(source) }}</span>
                 </span>
               </template>
               <template v-else>
-                <span class="text-secondary">{{ source.name }}</span>
+                <span class="text-secondary">{{ getStatusText(source) }}</span>
               </template>
             </span>
           </div>
         </TransitionGroup>
 
-        <!-- Completion indicator -->
+        <!-- Status Message -->
         <Transition
           enter-active-class="transition-all duration-300 ease-out"
           enter-from-class="opacity-0"
         >
-          <div v-if="allComplete" class="text-xs text-secondary mt-1">
-            Preparing results...
+          <div 
+            v-if="statusMessage && statusMessage !== 'Complete'" 
+            class="text-xs text-secondary mt-1"
+          >
+            {{ statusMessage }}
           </div>
         </Transition>
       </div>

@@ -1,0 +1,237 @@
+/**
+ * useSearch Composable
+ *
+ * Orchestrates search operations with streaming support.
+ * Manages search state, progress tracking, and cancellation.
+ */
+import { ref, computed, type Ref, type ComputedRef } from 'vue'
+import type {
+    UnifiedSearchRequest,
+    UnifiedSearchResponse,
+    NormalizedResult,
+    SourceId,
+} from '@/types/search'
+import type { ApiError } from '@/types/api'
+import { streamSearch, search } from '@/services/search'
+
+// =============================================================================
+// Types
+// =============================================================================
+
+export interface SourceProgress {
+    id: string
+    status: 'pending' | 'searching' | 'complete' | 'error'
+    count?: number
+}
+
+export interface UseSearchReturn {
+    // State
+    results: Ref<NormalizedResult[]>
+    response: Ref<UnifiedSearchResponse | null>
+    isSearching: Ref<boolean>
+    error: Ref<ApiError | null>
+    statusMessage: Ref<string>
+
+    // Progress tracking
+    sourceProgress: Ref<Map<string, SourceProgress>>
+    activeSources: ComputedRef<string[]>
+    completedSources: ComputedRef<string[]>
+
+    // Methods
+    executeSearch: (request: UnifiedSearchRequest, useStreaming?: boolean) => Promise<void>
+    cancel: () => void
+    reset: () => void
+}
+
+// =============================================================================
+// Composable
+// =============================================================================
+
+export function useSearch(): UseSearchReturn {
+    // Core state
+    const results = ref<NormalizedResult[]>([])
+    const response = ref<UnifiedSearchResponse | null>(null)
+    const isSearching = ref(false)
+    const error = ref<ApiError | null>(null)
+    const statusMessage = ref('')
+
+    // Progress tracking
+    const sourceProgress = ref<Map<string, SourceProgress>>(new Map())
+
+    // Cancellation
+    let abortController: AbortController | null = null
+
+    // Computed
+    const activeSources = computed(() => {
+        return Array.from(sourceProgress.value.values())
+            .filter((s) => s.status === 'searching')
+            .map((s) => s.id)
+    })
+
+    const completedSources = computed(() => {
+        return Array.from(sourceProgress.value.values())
+            .filter((s) => s.status === 'complete')
+            .map((s) => s.id)
+    })
+
+    // =============================================================================
+    // Methods
+    // =============================================================================
+
+    async function executeSearch(
+        request: UnifiedSearchRequest,
+        useStreaming = true
+    ): Promise<void> {
+        // Cancel any in-flight request
+        cancel()
+
+        // Reset state
+        reset()
+        isSearching.value = true
+        abortController = new AbortController()
+
+        // Initialize source progress
+        for (const source of request.sources) {
+            sourceProgress.value.set(source, {
+                id: source,
+                status: 'pending',
+            })
+        }
+
+        try {
+            if (useStreaming) {
+                await executeStreamingSearch(request, abortController.signal)
+            } else {
+                await executeStandardSearch(request, abortController.signal)
+            }
+        } catch (e) {
+            if ((e as ApiError).code !== 'ABORTED') {
+                error.value = e as ApiError
+            }
+        } finally {
+            isSearching.value = false
+            abortController = null
+        }
+    }
+
+    async function executeStreamingSearch(
+        request: UnifiedSearchRequest,
+        signal: AbortSignal
+    ): Promise<void> {
+        statusMessage.value = 'Initializing search...'
+        console.log('[useSearch] Starting streaming search for:', request.sources)
+
+        const result = await streamSearch(
+            request,
+            {
+                onSourceStart: (source) => {
+                    console.log('[useSearch] Source started:', source)
+                    const progress = sourceProgress.value.get(source)
+                    if (progress) {
+                        progress.status = 'searching'
+                        sourceProgress.value = new Map(sourceProgress.value)
+                    }
+                },
+                onSourceComplete: (source, count) => {
+                    console.log('[useSearch] Source complete:', source, 'count:', count)
+                    const progress = sourceProgress.value.get(source)
+                    if (progress) {
+                        progress.status = 'complete'
+                        progress.count = count
+                        sourceProgress.value = new Map(sourceProgress.value)
+                    }
+                },
+                onStatus: (message) => {
+                    console.log('[useSearch] Status:', message)
+                    statusMessage.value = message
+                },
+                onResult: (resp) => {
+                    console.log('[useSearch] Results received:', resp.results.length, 'results')
+                    response.value = resp
+                    results.value = resp.results
+                    statusMessage.value = 'Complete'
+                },
+                onError: (err) => {
+                    console.error('[useSearch] Error:', err)
+                    error.value = err
+                },
+            },
+            signal
+        )
+
+        // Fallback: if result was returned but not set via callback
+        if (result && !response.value) {
+            console.log('[useSearch] Fallback result assignment:', result.results.length, 'results')
+            response.value = result
+            results.value = result.results
+        }
+    }
+
+    async function executeStandardSearch(
+        request: UnifiedSearchRequest,
+        signal: AbortSignal
+    ): Promise<void> {
+        statusMessage.value = 'Searching...'
+
+        // Mark all sources as searching
+        for (const source of request.sources) {
+            const progress = sourceProgress.value.get(source)
+            if (progress) {
+                progress.status = 'searching'
+            }
+        }
+        sourceProgress.value = new Map(sourceProgress.value)
+
+        const result = await search(request, signal)
+
+        // Mark all sources as complete
+        for (const source of request.sources) {
+            const progress = sourceProgress.value.get(source)
+            if (progress) {
+                progress.status = 'complete'
+                const count = result.results.filter((r) => r.source === source).length
+                progress.count = count
+            }
+        }
+        sourceProgress.value = new Map(sourceProgress.value)
+
+        response.value = result
+        results.value = result.results
+        statusMessage.value = 'Complete'
+    }
+
+    function cancel(): void {
+        if (abortController) {
+            abortController.abort()
+            abortController = null
+        }
+        isSearching.value = false
+    }
+
+    function reset(): void {
+        results.value = []
+        response.value = null
+        error.value = null
+        statusMessage.value = ''
+        sourceProgress.value = new Map()
+    }
+
+    return {
+        // State
+        results,
+        response,
+        isSearching,
+        error,
+        statusMessage,
+
+        // Progress
+        sourceProgress,
+        activeSources,
+        completedSources,
+
+        // Methods
+        executeSearch,
+        cancel,
+        reset,
+    }
+}
