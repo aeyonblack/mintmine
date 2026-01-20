@@ -422,7 +422,7 @@ onBeforeUnmount(() => {
               <Teleport to="body">
                 <div
                   v-if="modePopupOpen"
-                  class="dropdown-mode fixed min-w-[320px] bg-elevated border border-strata-700 rounded-2xl shadow-2xl overflow-hidden z-[110]"
+                  class="dropdown-mode fixed w-[260px] bg-elevated border border-strata-700 rounded-2xl shadow-2xl overflow-hidden z-[110]"
                   :style="{
                     top: `${modePopupPos.top}px`,
                     left: `${modePopupPos.left}px`,
