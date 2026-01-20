@@ -5,10 +5,12 @@ Single endpoint for cross-platform search.
 Thin layer - delegates to SearchOrchestrator.
 """
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
+from fastapi.responses import StreamingResponse
 
 from app.models.search import UnifiedSearchRequest, UnifiedSearchResponse
-from app.services.search_orchestrator import SearchOrchestrator, AdapterRegistry
+from app.services.search_orchestrator import SearchOrchestrator
+from app.services.adapters import AdapterRegistry
 
 
 router = APIRouter(prefix="/api", tags=["search"])
@@ -42,6 +44,53 @@ async def unified_search(request: UnifiedSearchRequest):
     """
     orchestrator = SearchOrchestrator()
     return await orchestrator.search(request)
+
+
+@router.post("/search/stream")
+async def stream_search(request: UnifiedSearchRequest):
+    """
+    Stream search progress in real-time.
+    
+    Returns Server-Sent Events (SSE) with progress updates:
+    - `source_start`: A source adapter started searching
+    - `source_complete`: A source adapter finished
+    - `processing`: Post-fetch processing phase
+    - `result`: Final search results
+    
+    **Usage with JavaScript:**
+    ```javascript
+    const response = await fetch('/api/search/stream', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: '...', sources: ['reddit'] })
+    });
+    
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const events = decoder.decode(value).split('\\n\\n');
+      // Parse and handle each event
+    }
+    ```
+    """
+    orchestrator = SearchOrchestrator()
+    
+    async def event_generator():
+        async for event in orchestrator.stream_search(request):
+            yield event.to_sse()
+    
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",  # Disable buffering in nginx
+        }
+    )
 
 
 @router.get("/search/sources")

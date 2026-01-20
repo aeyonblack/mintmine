@@ -2,6 +2,7 @@
 Search Pipelines
 
 Defines distinct strategies for executing search requests based on user intent.
+Supports optional progress callbacks for real-time streaming.
 """
 from abc import ABC, abstractmethod
 from typing import List, Dict, Optional
@@ -15,8 +16,14 @@ from app.models.search import (
 from app.services.search.fetcher import SourceFetcher
 from app.services.search.deduplication import ResultDeduplicator
 from app.services.search.fusion import FusionEngine
+from app.services.search.streaming import (
+    ProgressCallback,
+    SearchEventType,
+    create_event,
+)
 from app.lib.result_filter import ResultFilter
 from app.services.semantic_layer import get_semantic_layer
+
 
 class SearchPipeline(ABC):
     """Abstract base class for search execution strategies."""
@@ -29,7 +36,11 @@ class SearchPipeline(ABC):
         self.fusion = FusionEngine()
 
     @abstractmethod
-    async def execute(self, request: UnifiedSearchRequest) -> UnifiedSearchResponse:
+    async def execute(
+        self, 
+        request: UnifiedSearchRequest,
+        on_progress: Optional[ProgressCallback] = None,
+    ) -> UnifiedSearchResponse:
         """Execute the search workflow."""
         pass
 
@@ -42,7 +53,6 @@ class SearchPipeline(ABC):
         metadata: str = ""
     ) -> UnifiedSearchResponse:
         """Helper to construct standard response."""
-        # Compute final counts
         final_counts: Dict[str, int] = {}
         for result in final_results:
             final_counts[result.source] = final_counts.get(result.source, 0) + 1
@@ -67,29 +77,42 @@ class SearchPipeline(ABC):
             message=metadata
         )
 
+
 class KeywordPipeline(SearchPipeline):
     """
     Classic keyword-dominant pipeline.
     Focuses on text matching and engagement metrics.
     """
     
-    async def execute(self, request: UnifiedSearchRequest) -> UnifiedSearchResponse:
+    async def execute(
+        self, 
+        request: UnifiedSearchRequest,
+        on_progress: Optional[ProgressCallback] = None,
+    ) -> UnifiedSearchResponse:
         import time
         start_time = time.time()
         filters = request.get_filters()
         
-        # 1. Fetch
+        # 1. Fetch (with progress callback)
         source_results = await self.fetcher.fetch_all(
             request.query, 
             request.sources, 
             filters,
             targets=request.targets,
+            on_progress=on_progress,
         )
         
         # Aggregate
         all_results = []
         for sr in source_results:
             all_results.extend(sr.results)
+        
+        # Emit processing phase
+        if on_progress:
+            await on_progress(create_event(
+                SearchEventType.PROCESSING,
+                message="Deduplicating results..."
+            ))
             
         # 2. Deduplicate (Strict)
         all_results = self.deduplicator.deduplicate(all_results)
@@ -102,6 +125,12 @@ class KeywordPipeline(SearchPipeline):
             target_count=target_count
         )
         all_results = filtered_result.results
+        
+        if on_progress:
+            await on_progress(create_event(
+                SearchEventType.PROCESSING,
+                message="Analyzing for duplicates..."
+            ))
         
         # 4. Semantic Deduplication (Remove near-duplicates)
         semantic_result = self.semantic.deduplicate(all_results, threshold=0.90)
@@ -137,8 +166,9 @@ class KeywordPipeline(SearchPipeline):
                 key=lambda r: r.engagement.upvotes + r.engagement.comments, 
                 reverse=True
             )
-        else: # relevance (already sorted by result_filter or adapter)
+        else:  # relevance (already sorted by result_filter or adapter)
             return results
+
 
 class HybridPipeline(SearchPipeline):
     """
@@ -153,7 +183,11 @@ class HybridPipeline(SearchPipeline):
         "balanced":       {"keyword": 0.5, "semantic": 0.5},
     }
     
-    async def execute(self, request: UnifiedSearchRequest) -> UnifiedSearchResponse:
+    async def execute(
+        self, 
+        request: UnifiedSearchRequest,
+        on_progress: Optional[ProgressCallback] = None,
+    ) -> UnifiedSearchResponse:
         import time
         start_time = time.time()
         filters = request.get_filters()
@@ -162,33 +196,42 @@ class HybridPipeline(SearchPipeline):
         profile_name = request.profile if request.profile in self.PROFILES else "balanced"
         weights = self.PROFILES[profile_name]
         
-        # 1. Fetch (uses keyword query for now)
+        # 1. Fetch (with progress callback)
         source_results = await self.fetcher.fetch_all(
             request.query,
             request.sources, 
             filters,
             targets=request.targets,
+            on_progress=on_progress,
         )
         all_results = []
         for sr in source_results:
             all_results.extend(sr.results)
+        
+        # Emit processing phase
+        if on_progress:
+            await on_progress(create_event(
+                SearchEventType.PROCESSING,
+                message="Processing results..."
+            ))
             
         # 2. Results Pre-Processing
         all_results = self.deduplicator.deduplicate(all_results)
         
-        # Note: We skip aggressive filtering here to let semantic ranker find things 
-        # that basic filters might drop, or we use a relaxed filter.
-        # For safety, let's run basic spam filtering but relaxed keyword matching.
         filtered_result = self.result_filter.filter_with_progressive_relaxation(
             results=all_results,
             query=request.query,
-            target_count=len(all_results) # mild filtering
+            target_count=len(all_results)  # mild filtering
         )
         candidates = filtered_result.results
         
+        if on_progress:
+            await on_progress(create_event(
+                SearchEventType.PROCESSING,
+                message="Ranking by relevance..."
+            ))
+        
         # 3. Rank 1: Keyword/Engagement (Traditional)
-        # We assume the filtered list retains some keyword relevance ordering.
-        # Let's enforce engagement sort as the "Keyword/Quality" proxy.
         keyword_ranked = sorted(
             candidates, 
             key=lambda r: r.engagement.upvotes + r.engagement.comments,
@@ -206,6 +249,12 @@ class HybridPipeline(SearchPipeline):
             rankings=[keyword_ranked, semantic_ranked],
             weights=[weights["keyword"], weights["semantic"]]
         )
+        
+        if on_progress:
+            await on_progress(create_event(
+                SearchEventType.PROCESSING,
+                message="Finalizing results..."
+            ))
         
         # 6. Semantic Deduplication (Post-fusion cleanup)
         semantic_dedupe = self.semantic.deduplicate(fused_results, threshold=0.90)
