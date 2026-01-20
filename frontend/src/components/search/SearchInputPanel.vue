@@ -414,6 +414,7 @@ onBeforeUnmount(() => {
                         <div v-else class="w-5 h-5 rounded-md border-2 border-strata-600" />
                       </div>
                     </button>
+                  </div>
                 </div>
               </Teleport>
 
