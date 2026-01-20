@@ -114,6 +114,10 @@ export function useSearch(): UseSearchReturn {
         }
     }
 
+    // Helper for minimum delay between UI updates
+    const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+    const MIN_EVENT_DELAY = 400 // ms between progress updates for natural feel
+
     async function executeStreamingSearch(
         request: UnifiedSearchRequest,
         signal: AbortSignal
@@ -121,29 +125,47 @@ export function useSearch(): UseSearchReturn {
         statusMessage.value = 'Initializing search...'
         console.log('[useSearch] Starting streaming search for:', request.sources)
 
+        let lastEventTime = Date.now()
+
+        // Helper to ensure minimum delay between events
+        const withMinDelay = async (fn: () => void) => {
+            const elapsed = Date.now() - lastEventTime
+            if (elapsed < MIN_EVENT_DELAY) {
+                await delay(MIN_EVENT_DELAY - elapsed)
+            }
+            fn()
+            lastEventTime = Date.now()
+        }
+
         const result = await streamSearch(
             request,
             {
-                onSourceStart: (source) => {
-                    console.log('[useSearch] Source started:', source)
-                    const progress = sourceProgress.value.get(source)
-                    if (progress) {
-                        progress.status = 'searching'
-                        sourceProgress.value = new Map(sourceProgress.value)
-                    }
+                onSourceStart: async (source) => {
+                    await withMinDelay(() => {
+                        console.log('[useSearch] Source started:', source)
+                        const progress = sourceProgress.value.get(source)
+                        if (progress) {
+                            progress.status = 'searching'
+                            sourceProgress.value = new Map(sourceProgress.value)
+                        }
+                    })
                 },
-                onSourceComplete: (source, count) => {
-                    console.log('[useSearch] Source complete:', source, 'count:', count)
-                    const progress = sourceProgress.value.get(source)
-                    if (progress) {
-                        progress.status = 'complete'
-                        progress.count = count
-                        sourceProgress.value = new Map(sourceProgress.value)
-                    }
+                onSourceComplete: async (source, count) => {
+                    await withMinDelay(() => {
+                        console.log('[useSearch] Source complete:', source, 'count:', count)
+                        const progress = sourceProgress.value.get(source)
+                        if (progress) {
+                            progress.status = 'complete'
+                            progress.count = count
+                            sourceProgress.value = new Map(sourceProgress.value)
+                        }
+                    })
                 },
-                onStatus: (message) => {
-                    console.log('[useSearch] Status:', message)
-                    statusMessage.value = message
+                onStatus: async (message) => {
+                    await withMinDelay(() => {
+                        console.log('[useSearch] Status:', message)
+                        statusMessage.value = message
+                    })
                 },
                 onResult: (resp) => {
                     console.log('[useSearch] Results received:', resp.results.length, 'results')

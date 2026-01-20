@@ -5,6 +5,7 @@
  * This is a pure presentation component. All state is managed externally
  * via the useSearch() composable and passed in as props.
  */
+import { computed } from 'vue'
 import type { SourceProgress } from '@/composables/useSearch'
 
 // Import source icons
@@ -49,12 +50,11 @@ function getStatusText(progress: SourceProgress): string {
   }
 }
 
-// Convert Map to array for rendering - show ALL sources including pending
-function getProgressArray(): Array<SourceProgress & { def: ReturnType<typeof getSourceDef> }> {
-  const arr = Array.from(props.sourceProgress.values())
+// Computed property for reactive source list - Vue tracks Map changes when used in computed
+const progressArray = computed(() => {
+  return Array.from(props.sourceProgress.values())
     .map(p => ({ ...p, def: getSourceDef(p.id) }))
-  return arr
-}
+})
 </script>
 
 <template>
@@ -80,10 +80,10 @@ function getProgressArray(): Array<SourceProgress & { def: ReturnType<typeof get
           move-class="transition-transform duration-300 ease-out"
         >
           <div
-            v-for="(source, index) in getProgressArray()"
+            v-for="(source, index) in progressArray"
             :key="source.id"
             class="flex items-center gap-2 transition-opacity duration-500"
-            :style="{ opacity: getOpacity(index, getProgressArray().length) }"
+            :style="{ opacity: getOpacity(index, progressArray.length) }"
           >
             <!-- Icon (small) -->
             <div class="w-3.5 h-3.5 flex-shrink-0">
