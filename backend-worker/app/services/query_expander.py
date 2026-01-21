@@ -1,7 +1,7 @@
 """
 Query Expander
 
-Uses GPT-4.1-mini to expand user queries into multiple search strings
+Uses GPT-4.1 to expand user queries into multiple search strings
 that are more likely to surface relevant results from external platforms.
 
 For conversational queries like "why programmers like agentic coding tools",
@@ -41,7 +41,10 @@ class RephrasedQuery(BaseModel):
     rephrased: str
 
 
-EXPANSION_PROMPT = """You are a search query optimizer. Given a user's natural language question, generate 3-4 short search phrases that would find relevant discussions on Reddit, Hacker News, or app review sites.
+EXPANSION_PROMPT = """You are a search query optimizer. 
+Given a user's natural language question, generate 3-4 short search phrases 
+that would find relevant discussions on Reddit, Hacker News, 
+or app review sites.
 
 Rules:
 - Each phrase should be 3-6 words
@@ -70,7 +73,7 @@ async def expand_query(
         client = get_openai_client()
         
         response = await client.responses.parse(
-            model="gpt-4.1-mini",
+            model="gpt-4.1",
             input=[
                 {"role": "system", "content": EXPANSION_PROMPT},
                 {"role": "user", "content": query},
@@ -105,7 +108,7 @@ async def expand_query_simple(query: str) -> str:
         client = get_openai_client()
         
         response = await client.responses.parse(
-            model="gpt-4.1-mini",
+            model="gpt-4.1",
             input=[
                 {"role": "system", "content": "Rephrase this query to optimize for finding relevant Reddit/HN posts."},
                 {"role": "user", "content": query},

@@ -188,20 +188,31 @@ class HybridPipeline(SearchPipeline):
     # Number of results to rerank with cross-encoder
     CROSS_ENCODER_TOP_K = 50
     
+    # Sources that use target_id (app stores) - skip expansion for these
+    TARGETED_SOURCES = {"googleplay", "appstore"}
+    
     async def execute(
         self, 
         request: UnifiedSearchRequest,
         on_progress: Optional[ProgressCallback] = None,
     ) -> UnifiedSearchResponse:
         import time
+        import logging
+        logger = logging.getLogger(__name__)
         start_time = time.time()
         filters = request.get_filters()
         
+        # Separate sources into targeted (app stores with target_id) and query-based
+        targets = request.targets or {}
+        targeted_sources = [s for s in request.sources if s in self.TARGETED_SOURCES and s in targets]
+        query_sources = [s for s in request.sources if s not in targeted_sources]
+        
         # Determine if we should use query expansion (for conversational queries)
-        use_expansion = self._should_expand_query(request.query)
+        # Only expand for query-based sources (not app stores with target_id)
+        use_expansion = query_sources and self._should_expand_query(request.query)
         search_queries = [request.query]
         
-        # 1. Query Expansion (for conversational mode)
+        # 1. Query Expansion (for conversational mode, non-targeted sources only)
         if use_expansion:
             if on_progress:
                 await on_progress(create_event(
@@ -212,22 +223,62 @@ class HybridPipeline(SearchPipeline):
             try:
                 from app.services.query_expander import expand_query
                 search_queries = await expand_query(request.query, num_expansions=3)
+                logger.info(f"Expanded queries: {search_queries}")
             except Exception as e:
-                import logging
-                logging.getLogger(__name__).warning(f"Query expansion failed: {e}")
+                logger.warning(f"Query expansion failed: {e}")
         
-        # 2. Fetch (with progress callback) - use first query for now
-        # TODO: Could fetch with multiple expanded queries for better coverage
-        source_results = await self.fetcher.fetch_all(
-            search_queries[0],
-            request.sources, 
-            filters,
-            targets=request.targets,
-            on_progress=on_progress,
-        )
         all_results = []
-        for sr in source_results:
-            all_results.extend(sr.results)
+        source_results_combined = []
+        
+        # 2a. Fetch from TARGETED sources (app stores with target_id) using original query
+        if targeted_sources:
+            if on_progress:
+                await on_progress(create_event(
+                    SearchEventType.PROCESSING,
+                    message=f"Fetching from {', '.join(targeted_sources)}..."
+                ))
+            
+            targeted_results = await self.fetcher.fetch_all(
+                request.query,
+                targeted_sources,
+                filters,
+                targets=targets,
+                on_progress=on_progress,
+            )
+            source_results_combined.extend(targeted_results)
+            for sr in targeted_results:
+                all_results.extend(sr.results)
+        
+        # 2b. Fetch from QUERY-BASED sources using all expanded queries in parallel
+        if query_sources:
+            import asyncio
+            
+            async def fetch_with_query(query: str):
+                return await self.fetcher.fetch_all(
+                    query,
+                    query_sources,
+                    filters,
+                    targets=None,  # No targets for query-based sources
+                    on_progress=on_progress if query == search_queries[0] else None,  # Only first query shows progress
+                )
+            
+            # Run all expanded queries in parallel
+            multi_results = await asyncio.gather(*[
+                fetch_with_query(q) for q in search_queries
+            ])
+            
+            # Flatten results from all queries
+            seen_ids = set()
+            for query_results in multi_results:
+                source_results_combined.extend(query_results)
+                for sr in query_results:
+                    for result in sr.results:
+                        # Dedupe by ID across query runs
+                        if result.id not in seen_ids:
+                            seen_ids.add(result.id)
+                            all_results.append(result)
+            
+            logger.info(f"Multi-query fetch: {len(search_queries)} queries -> {len(all_results)} unique results")
         
         if on_progress:
             await on_progress(create_event(
@@ -301,7 +352,7 @@ class HybridPipeline(SearchPipeline):
         return self._build_response(
             request, 
             final_results, 
-            source_results, 
+            source_results_combined, 
             elapsed_ms, 
             f"Semantic Search (threshold={self.RELEVANCE_THRESHOLD}{expansion_note})"
         )
