@@ -14,6 +14,7 @@ generates concrete search terms like:
 import logging
 from typing import List, Optional
 from openai import AsyncOpenAI
+from pydantic import BaseModel
 
 logger = logging.getLogger(__name__)
 
@@ -29,33 +30,23 @@ def get_openai_client() -> AsyncOpenAI:
     return _client
 
 
-# JSON Schema for structured output
-EXPANSION_SCHEMA = {
-    "type": "json_schema",
-    "json_schema": {
-        "name": "query_expansions",
-        "schema": {
-            "type": "object",
-            "properties": {
-                "expansions": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                    "description": "3-4 short search phrases (3-6 words each) optimized for Reddit/HN"
-                }
-            },
-            "required": ["expansions"]
-        }
-    }
-}
+# Pydantic models for structured outputs
+class QueryExpansions(BaseModel):
+    """Expanded search queries for better retrieval."""
+    expansions: List[str]
+
+
+class RephrasedQuery(BaseModel):
+    """A rephrased query optimized for search."""
+    rephrased: str
+
 
 EXPANSION_PROMPT = """You are a search query optimizer. Given a user's natural language question, generate 3-4 short search phrases that would find relevant discussions on Reddit, Hacker News, or app review sites.
 
 Rules:
 - Each phrase should be 3-6 words
 - Use concrete terms, not questions
-- Include synonyms and related concepts
-
-User Query: {query}"""
+- Include synonyms and related concepts"""
 
 
 async def expand_query(
@@ -78,19 +69,22 @@ async def expand_query(
     try:
         client = get_openai_client()
         
-        response = await client.responses.create(
+        response = await client.responses.parse(
             model="gpt-4.1-mini",
-            input=EXPANSION_PROMPT.format(query=query),
-            response_format=EXPANSION_SCHEMA
+            input=[
+                {"role": "system", "content": EXPANSION_PROMPT},
+                {"role": "user", "content": query},
+            ],
+            text_format=QueryExpansions,
         )
         
         # Parse the structured output
         if response.output_parsed:
-            expansions = response.output_parsed.get("expansions", [])
+            expansions = response.output_parsed.expansions
             
             # Add expansions, avoiding duplicates
             for exp in expansions[:num_expansions]:
-                if isinstance(exp, str) and exp.lower() != query.lower():
+                if exp.lower() != query.lower():
                     results.append(exp)
                         
         logger.info(f"Query expansion: '{query}' -> {results}")
@@ -107,34 +101,20 @@ async def expand_query_simple(query: str) -> str:
     
     Simpler alternative when you just want one improved query.
     """
-    SIMPLE_SCHEMA = {
-        "type": "json_schema",
-        "json_schema": {
-            "name": "rephrased_query",
-            "schema": {
-                "type": "object",
-                "properties": {
-                    "rephrased": {
-                        "type": "string",
-                        "description": "A rephrased version of the query optimized for Reddit/HN search"
-                    }
-                },
-                "required": ["rephrased"]
-            }
-        }
-    }
-    
     try:
         client = get_openai_client()
         
-        response = await client.responses.create(
+        response = await client.responses.parse(
             model="gpt-4.1-mini",
-            input=f"Rephrase this query to optimize for finding relevant Reddit/HN posts: {query}",
-            response_format=SIMPLE_SCHEMA
+            input=[
+                {"role": "system", "content": "Rephrase this query to optimize for finding relevant Reddit/HN posts."},
+                {"role": "user", "content": query},
+            ],
+            text_format=RephrasedQuery,
         )
         
         if response.output_parsed:
-            rephrased = response.output_parsed.get("rephrased", query)
+            rephrased = response.output_parsed.rephrased
             logger.info(f"Query simple expansion: '{query}' -> '{rephrased}'")
             return rephrased
             
@@ -142,4 +122,5 @@ async def expand_query_simple(query: str) -> str:
         logger.warning(f"Query simple expansion failed: {e}")
     
     return query
+
 
