@@ -18,15 +18,22 @@ from pydantic import BaseModel
 
 logger = logging.getLogger(__name__)
 
-# Default client (uses OPENAI_API_KEY env var)
+# Default client (singleton)
 _client: Optional[AsyncOpenAI] = None
+
+# Configure your API key here (or use OPENAI_API_KEY env var)
+OPENAI_API_KEY: Optional[str] = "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"
 
 
 def get_openai_client() -> AsyncOpenAI:
     """Get or create the OpenAI client."""
     global _client
     if _client is None:
-        _client = AsyncOpenAI()
+        if OPENAI_API_KEY:
+            _client = AsyncOpenAI(api_key=OPENAI_API_KEY)
+        else:
+            # Falls back to OPENAI_API_KEY env var
+            _client = AsyncOpenAI()
     return _client
 
 

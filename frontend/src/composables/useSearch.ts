@@ -116,7 +116,7 @@ export function useSearch(): UseSearchReturn {
 
     // Helper for minimum delay between UI updates
     const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-    const MIN_EVENT_DELAY = 400 // ms between progress updates for natural feel
+    const MIN_EVENT_DELAY = 100 // ms between progress updates for snappy feel
 
     async function executeStreamingSearch(
         request: UnifiedSearchRequest,

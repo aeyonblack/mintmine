@@ -59,10 +59,10 @@ const progressArray = computed(() => {
 
 <template>
   <Transition
-    enter-active-class="transition-all duration-400 ease-out"
-    leave-active-class="transition-all duration-500 ease-in"
+    enter-active-class="transition-all duration-200 ease-out"
+    leave-active-class="transition-all duration-300 ease-in"
     enter-from-class="opacity-0"
-    leave-to-class="opacity-0 -translate-y-2"
+    leave-to-class="opacity-0 -translate-y-1"
   >
     <div 
       v-if="isLoading"
@@ -73,16 +73,16 @@ const progressArray = computed(() => {
         <TransitionGroup
           tag="div"
           class="flex flex-col gap-1.5"
-          enter-active-class="transition-all duration-400 ease-out"
-          leave-active-class="transition-all duration-300 ease-in"
-          enter-from-class="opacity-0 translate-y-2"
+          enter-active-class="transition-all duration-150 ease-out will-change-transform"
+          leave-active-class="transition-all duration-100 ease-in will-change-transform"
+          enter-from-class="opacity-0 translate-y-1"
           leave-to-class="opacity-0"
-          move-class="transition-transform duration-300 ease-out"
+          move-class="transition-transform duration-150 ease-out"
         >
           <div
             v-for="(source, index) in progressArray"
             :key="source.id"
-            class="flex items-center gap-2 transition-opacity duration-500"
+            class="flex items-center gap-2 transition-all duration-150 will-change-opacity"
             :style="{ opacity: getOpacity(index, progressArray.length) }"
           >
             <!-- Icon (small) -->

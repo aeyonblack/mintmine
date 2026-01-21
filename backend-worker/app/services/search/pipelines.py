@@ -224,6 +224,13 @@ class HybridPipeline(SearchPipeline):
                 from app.services.query_expander import expand_query
                 search_queries = await expand_query(request.query, num_expansions=3)
                 logger.info(f"Expanded queries: {search_queries}")
+                
+                # Notify about expansion success
+                if on_progress and len(search_queries) > 1:
+                    await on_progress(create_event(
+                        SearchEventType.PROCESSING,
+                        message=f"Searching with {len(search_queries)} query variations..."
+                    ))
             except Exception as e:
                 logger.warning(f"Query expansion failed: {e}")
         
@@ -235,7 +242,7 @@ class HybridPipeline(SearchPipeline):
             if on_progress:
                 await on_progress(create_event(
                     SearchEventType.PROCESSING,
-                    message=f"Fetching from {', '.join(targeted_sources)}..."
+                    message=f"Fetching reviews from {', '.join(targeted_sources)}..."
                 ))
             
             targeted_results = await self.fetcher.fetch_all(
@@ -252,6 +259,15 @@ class HybridPipeline(SearchPipeline):
         # 2b. Fetch from QUERY-BASED sources using all expanded queries in parallel
         if query_sources:
             import asyncio
+            
+            # Emit progress for multi-source fetch
+            if on_progress:
+                source_names = ', '.join(query_sources)
+                if len(search_queries) > 1:
+                    await on_progress(create_event(
+                        SearchEventType.PROCESSING,
+                        message=f"Searching {source_names}..."
+                    ))
             
             async def fetch_with_query(query: str):
                 return await self.fetcher.fetch_all(
