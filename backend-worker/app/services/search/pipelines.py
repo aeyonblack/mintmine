@@ -172,16 +172,21 @@ class KeywordPipeline(SearchPipeline):
 
 class HybridPipeline(SearchPipeline):
     """
-    Intention-aware pipeline using Reciprocal Rank Fusion (RRF).
-    Merges Keyword and Semantic rankings based on weights.
+    Intention-aware pipeline using semantic search enhancements.
+    
+    Flow:
+    1. Query Expansion (ChatGPT) - optional, for conversational queries
+    2. Parallel Fetch from sources
+    3. Bi-Encoder Relevance Filter (threshold 0.35)
+    4. Cross-Encoder Rerank (top 50)
+    5. Final Sort
     """
     
-    # Weight configurations
-    PROFILES = {
-        "competitor_spy": {"keyword": 0.8, "semantic": 0.2},
-        "problem_hunter": {"keyword": 0.2, "semantic": 0.8},
-        "balanced":       {"keyword": 0.5, "semantic": 0.5},
-    }
+    # Relevance threshold for bi-encoder filtering
+    RELEVANCE_THRESHOLD = 0.35
+    
+    # Number of results to rerank with cross-encoder
+    CROSS_ENCODER_TOP_K = 50
     
     async def execute(
         self, 
@@ -192,13 +197,29 @@ class HybridPipeline(SearchPipeline):
         start_time = time.time()
         filters = request.get_filters()
         
-        # Select weights based on request profile
-        profile_name = request.profile if request.profile in self.PROFILES else "balanced"
-        weights = self.PROFILES[profile_name]
+        # Determine if we should use query expansion (for conversational queries)
+        use_expansion = self._should_expand_query(request.query)
+        search_queries = [request.query]
         
-        # 1. Fetch (with progress callback)
+        # 1. Query Expansion (for conversational mode)
+        if use_expansion:
+            if on_progress:
+                await on_progress(create_event(
+                    SearchEventType.PROCESSING,
+                    message="Understanding your query..."
+                ))
+            
+            try:
+                from app.services.query_expander import expand_query
+                search_queries = await expand_query(request.query, num_expansions=3)
+            except Exception as e:
+                import logging
+                logging.getLogger(__name__).warning(f"Query expansion failed: {e}")
+        
+        # 2. Fetch (with progress callback) - use first query for now
+        # TODO: Could fetch with multiple expanded queries for better coverage
         source_results = await self.fetcher.fetch_all(
-            request.query,
+            search_queries[0],
             request.sources, 
             filters,
             targets=request.targets,
@@ -208,20 +229,20 @@ class HybridPipeline(SearchPipeline):
         for sr in source_results:
             all_results.extend(sr.results)
         
-        # Emit processing phase
         if on_progress:
             await on_progress(create_event(
                 SearchEventType.PROCESSING,
                 message="Processing results..."
             ))
             
-        # 2. Results Pre-Processing
+        # 3. Initial Deduplication
         all_results = self.deduplicator.deduplicate(all_results)
         
+        # 4. Spam/Quality Filter
         filtered_result = self.result_filter.filter_with_progressive_relaxation(
             results=all_results,
             query=request.query,
-            target_count=len(all_results)  # mild filtering
+            target_count=len(all_results)
         )
         candidates = filtered_result.results
         
@@ -231,48 +252,78 @@ class HybridPipeline(SearchPipeline):
                 message="Ranking by relevance..."
             ))
         
-        # 3. Rank 1: Keyword/Engagement (Traditional)
-        keyword_ranked = sorted(
-            candidates, 
-            key=lambda r: r.engagement.upvotes + r.engagement.comments,
-            reverse=True
+        # 5. Bi-Encoder Relevance Filter (threshold 0.35)
+        relevant_results = self.semantic.filter_by_relevance(
+            request.query,
+            candidates,
+            threshold=self.RELEVANCE_THRESHOLD
         )
         
-        # 4. Rank 2: Semantic Similarity
-        semantic_ranked = self.semantic.rank_by_similarity(
-            request.query, 
-            candidates
+        # If too few results, use lower threshold
+        if len(relevant_results) < 10 and len(candidates) >= 10:
+            relevant_results = self.semantic.filter_by_relevance(
+                request.query,
+                candidates,
+                threshold=0.25  # Relaxed fallback
+            )
+        
+        if on_progress:
+            await on_progress(create_event(
+                SearchEventType.PROCESSING,
+                message="Deep ranking with AI..."
+            ))
+        
+        # 6. Cross-Encoder Rerank (top 50)
+        reranked = self.semantic.rerank_cross_encoder(
+            request.query,
+            relevant_results,
+            top_k=self.CROSS_ENCODER_TOP_K
         )
         
-        # 5. Fuse (RRF)
-        fused_results = self.fusion.reciprocal_rank_fusion(
-            rankings=[keyword_ranked, semantic_ranked],
-            weights=[weights["keyword"], weights["semantic"]]
-        )
+        # 7. Semantic Deduplication (Post-rerank cleanup)
+        semantic_dedupe = self.semantic.deduplicate(reranked, threshold=0.90)
+        final_results = semantic_dedupe.results
+        
+        # 8. Final Sort (User Override)
+        if filters.sort != "relevance":
+            final_results = self._sort_override(final_results, filters.sort)
         
         if on_progress:
             await on_progress(create_event(
                 SearchEventType.PROCESSING,
                 message="Finalizing results..."
             ))
-        
-        # 6. Semantic Deduplication (Post-fusion cleanup)
-        semantic_dedupe = self.semantic.deduplicate(fused_results, threshold=0.90)
-        final_results = semantic_dedupe.results
-        
-        # 7. Final Sort (User Override)
-        if filters.sort != "relevance":
-             final_results = self._sort_override(final_results, filters.sort)
              
         elapsed_ms = int((time.time() - start_time) * 1000)
+        
+        expansion_note = f", expanded={len(search_queries)}" if use_expansion else ""
         
         return self._build_response(
             request, 
             final_results, 
             source_results, 
             elapsed_ms, 
-            f"Hybrid Search (k={weights['keyword']}, s={weights['semantic']})"
+            f"Semantic Search (threshold={self.RELEVANCE_THRESHOLD}{expansion_note})"
         )
+    
+    def _should_expand_query(self, query: str) -> bool:
+        """
+        Determine if query should be expanded.
+        
+        Expand if query looks conversational (contains question words,
+        is longer than a few words, etc.)
+        """
+        query_lower = query.lower()
+        
+        # Question indicators
+        if any(q in query_lower for q in ['why', 'how', 'what', 'which', 'should', 'would', 'could']):
+            return True
+        
+        # Longer queries are more likely to be conversational
+        if len(query.split()) >= 5:
+            return True
+        
+        return False
 
     def _sort_override(self, results: List[NormalizedResult], sort: str) -> List[NormalizedResult]:
         if sort == "date":

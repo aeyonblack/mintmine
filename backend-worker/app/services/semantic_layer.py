@@ -43,7 +43,7 @@ class SemanticLayer:
         deduped = semantic.deduplicate(results, threshold=0.90)
     """
     
-    MODEL_NAME = "all-MiniLM-L6-v2"
+    MODEL_NAME = "all-mpnet-base-v2"
     
     def __init__(self):
         self._model = None
@@ -209,6 +209,19 @@ class SemanticLayer:
         
         Returns a new list of results sorted by semantic relevance.
         """
+        ranked_with_scores = self.rank_with_scores(query, results)
+        return [r for r, _ in ranked_with_scores]
+    
+    def rank_with_scores(
+        self,
+        query: str,
+        results: List[NormalizedResult],
+    ) -> List[Tuple[NormalizedResult, float]]:
+        """
+        Rank results by cosine similarity and return with scores.
+        
+        Returns list of (result, similarity_score) tuples sorted by relevance.
+        """
         if not results:
             return []
             
@@ -216,28 +229,110 @@ class SemanticLayer:
         query_embedding = self._encode_batch([query])
         if query_embedding is None:
             logger.warning("Query embedding failed, returning original order")
-            return results
+            return [(r, 0.0) for r in results]
             
         # 2. Embed Results
         texts = [self._get_text_for_embedding(r) for r in results]
         result_embeddings = self._encode_batch(texts)
         if result_embeddings is None:
             logger.warning("Result embedding failed, returning original order")
-            return results
+            return [(r, 0.0) for r in results]
             
         # 3. Compute Similarity (Query vs Results)
-        # query_embedding shape: (1, 384)
-        # result_embeddings shape: (N, 384)
-        # similarity shape: (1, N)
         similarities = np.dot(query_embedding, result_embeddings.T)[0]
         
-        # 4. Sort
-        ranked_indices = np.argsort(similarities)[::-1]
+        # 4. Pair results with scores and sort
+        scored = list(zip(results, similarities.tolist()))
+        scored.sort(key=lambda x: x[1], reverse=True)
         
-        # Assign similarity score to result for debugging/fusion if needed
-        # (For now just returning sorted list)
+        return scored
+    
+    def filter_by_relevance(
+        self,
+        query: str,
+        results: List[NormalizedResult],
+        threshold: float = 0.35,
+    ) -> List[NormalizedResult]:
+        """
+        Filter results by semantic similarity threshold.
         
-        return [results[i] for i in ranked_indices]
+        Returns only results with similarity >= threshold.
+        """
+        scored = self.rank_with_scores(query, results)
+        
+        filtered = [(r, s) for r, s in scored if s >= threshold]
+        
+        if len(filtered) < len(scored):
+            logger.info(
+                f"Relevance filter: {len(scored)} -> {len(filtered)} "
+                f"(threshold={threshold}, removed {len(scored) - len(filtered)})"
+            )
+        
+        return [r for r, _ in filtered]
+    
+    def rerank_cross_encoder(
+        self,
+        query: str,
+        results: List[NormalizedResult],
+        top_k: int = 50,
+    ) -> List[NormalizedResult]:
+        """
+        Rerank results using a cross-encoder for higher accuracy.
+        
+        Cross-encoders process query-document pairs together,
+        providing more accurate relevance scoring than bi-encoders.
+        
+        Args:
+            query: Search query
+            results: Candidate results to rerank
+            top_k: Number of results to return after reranking
+            
+        Returns:
+            Top-k results reranked by cross-encoder
+        """
+        if not results:
+            return []
+        
+        try:
+            cross_encoder = self._get_cross_encoder()
+            
+            # Create query-document pairs
+            pairs = [
+                (query, self._get_text_for_embedding(r))
+                for r in results
+            ]
+            
+            # Get cross-encoder scores
+            scores = cross_encoder.predict(pairs)
+            
+            # Sort by score
+            scored = list(zip(results, scores))
+            scored.sort(key=lambda x: x[1], reverse=True)
+            
+            logger.info(
+                f"Cross-encoder rerank: {len(results)} -> top {min(top_k, len(results))}"
+            )
+            
+            return [r for r, _ in scored[:top_k]]
+            
+        except Exception as e:
+            logger.error(f"Cross-encoder reranking failed: {e}")
+            return results[:top_k]
+    
+    def _get_cross_encoder(self):
+        """Lazy-load the cross-encoder model."""
+        if not hasattr(self, '_cross_encoder') or self._cross_encoder is None:
+            try:
+                from sentence_transformers import CrossEncoder
+                logger.info("Loading cross-encoder model...")
+                self._cross_encoder = CrossEncoder('cross-encoder/ms-marco-MiniLM-L-6-v2')
+                logger.info("Cross-encoder loaded successfully")
+            except ImportError:
+                raise ImportError(
+                    "sentence-transformers is required for cross-encoder. "
+                    "Install with: pip install sentence-transformers"
+                )
+        return self._cross_encoder
 
     def _get_engagement_score(self, result: NormalizedResult) -> float:
         """Calculate engagement score for a result."""
@@ -254,3 +349,4 @@ def get_semantic_layer() -> SemanticLayer:
     if _semantic_layer is None:
         _semantic_layer = SemanticLayer()
     return _semantic_layer
+
