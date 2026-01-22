@@ -8,7 +8,12 @@ import {
   Plus,
   ChevronRight as ChevronRightIcon,
   ChevronDown,
+  SlidersHorizontal,
+  Rocket,
+  Layers,
+  Search,
 } from 'lucide-vue-next'
+import type { TimeRange, SearchReach } from '@/types/search'
 
 interface SearchMode {
   id: string
@@ -43,18 +48,52 @@ const selectedMode = defineModel<string>('selectedMode', { required: true })
 const selectedSources = defineModel<string[]>('selectedSources', { required: true })
 const selectedSubreddits = defineModel<string[]>('selectedSubreddits', { required: true })
 const subredditSearch = defineModel<string>('subredditSearch', { required: true })
+const selectedTimeRange = defineModel<TimeRange>('selectedTimeRange', { required: true })
+const selectedReach = defineModel<SearchReach>('selectedReach', { required: true })
 
 const sourcesOpen = ref(false)
 const modePopupOpen = ref(false)
 const subredditOpen = ref(false)
+const filtersOpen = ref(false)
 
 const sourcesPopupPos = ref({ top: 0, left: 0, maxHeight: 500 })
 const subredditPopupPos = ref({ top: 0, left: 0, maxHeight: 400 })
 const modePopupPos = ref({ top: 0, left: 0, maxHeight: 400 })
+const filtersPopupPos = ref({ top: 0, left: 0, maxHeight: 450 })
 
 const sourcesButtonRef = ref<HTMLElement | null>(null)
 const subredditButtonRef = ref<HTMLElement | null>(null)
 const modeButtonRef = ref<HTMLElement | null>(null)
+const filtersButtonRef = ref<HTMLElement | null>(null)
+
+// Time range options
+const timeRangeOptions: { id: TimeRange; label: string; short: string }[] = [
+  { id: 'day', label: 'Past Day', short: '24h' },
+  { id: 'week', label: 'Past Week', short: '1w' },
+  { id: 'month', label: 'Past Month', short: '1m' },
+  { id: '3months', label: 'Past 3 Months', short: '3m' },
+  { id: '6months', label: 'Past 6 Months', short: '6m' },
+  { id: 'year', label: 'Past Year', short: '1y' },
+  { id: 'all', label: 'All Time', short: 'All' },
+]
+
+// Reach (result depth) options with descriptions
+const reachOptions: { id: SearchReach; name: string; description: string; count: string; icon: typeof Rocket }[] = [
+  { id: 'quick', name: 'Quick', description: 'Top results from each source', count: '~50', icon: Rocket },
+  { id: 'standard', name: 'Standard', description: 'Balanced exploration', count: '~100', icon: Layers },
+  { id: 'deep', name: 'Deep', description: 'Exhaustive semantic search', count: '~500', icon: Search },
+]
+
+// Combined compact label for button display
+const filtersLabelCompact = computed(() => {
+  const timeLabels: Record<TimeRange, string> = {
+    day: '24h', week: '1w', month: '1m', '3months': '3m', '6months': '6m', year: '1y', all: 'All',
+  }
+  const reachLabels: Record<SearchReach, string> = {
+    quick: 'Quick', standard: 'Std', deep: 'Deep',
+  }
+  return `${timeLabels[selectedTimeRange.value]} · ${reachLabels[selectedReach.value]}`
+})
 
 const isRedditSelected = computed(() => selectedSources.value.includes('reddit'))
 
@@ -245,6 +284,42 @@ const toggleSubredditPopup = () => {
   subredditOpen.value = !subredditOpen.value
 }
 
+const toggleFiltersPopup = () => {
+  if (!filtersButtonRef.value) return
+
+  if (!filtersOpen.value) {
+    const rect = filtersButtonRef.value.getBoundingClientRect()
+    const top = rect.bottom + 8
+    const availableHeight = window.innerHeight - top - 20
+    // Wider popup - position from right edge
+    const popupWidth = 540
+    const viewportWidth = window.innerWidth
+    // Position aligned to right edge of button, but don't overflow left
+    let left = rect.right - popupWidth
+    if (left < 16) left = 16
+    // Also don't overflow right edge
+    if (left + popupWidth > viewportWidth - 16) {
+      left = viewportWidth - popupWidth - 16
+    }
+    
+    filtersPopupPos.value = {
+      top,
+      left,
+      maxHeight: Math.min(availableHeight, 400),
+    }
+  }
+
+  filtersOpen.value = !filtersOpen.value
+}
+
+const selectTimeRange = (range: TimeRange) => {
+  selectedTimeRange.value = range
+}
+
+const selectReach = (reach: SearchReach) => {
+  selectedReach.value = reach
+}
+
 const handleClickOutside = (event: MouseEvent) => {
   const target = event.target as HTMLElement
   if (!target.closest('.dropdown-sources') && !target.closest('.dropdown-mode')) {
@@ -253,6 +328,9 @@ const handleClickOutside = (event: MouseEvent) => {
   }
   if (!target.closest('.dropdown-subreddit')) {
     subredditOpen.value = false
+  }
+  if (!target.closest('.dropdown-filters')) {
+    filtersOpen.value = false
   }
 }
 
@@ -581,15 +659,110 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <!-- Right: Search Button (Always visible) -->
-          <div class="pt-2 md:pt-4">
+          <!-- Right: Filters + Search Button -->
+          <div class="flex items-center gap-2 flex-shrink-0">
+            <!-- Filters Dropdown (Time + Reach) -->
+            <div class="relative dropdown-filters">
+              <button
+                ref="filtersButtonRef"
+                @click.stop="toggleFiltersPopup"
+                class="flex items-center gap-1.5 px-2.5 py-1.5 hover:bg-elevated rounded-lg text-sm text-secondary hover:text-primary transition-all"
+              >
+                <SlidersHorizontal :size="14" class="text-muted" />
+                <span class="text-xs hidden sm:inline">{{ filtersLabelCompact }}</span>
+                <ChevronDown :size="12" class="text-subtle" />
+              </button>
+
+              <!-- Filters Popup -->
+              <Teleport to="body">
+                <div
+                  v-if="filtersOpen"
+                  class="dropdown-filters fixed w-[calc(100vw-2rem)] max-w-[600px] bg-elevated border border-strata-700 rounded-2xl shadow-2xl shadow-black/30 overflow-hidden z-100"
+                  :style="{
+                    top: `${filtersPopupPos.top}px`,
+                    left: `${filtersPopupPos.left}px`,
+                    maxHeight: `${filtersPopupPos.maxHeight}px`,
+                  }"
+                >
+                  <!-- Stacked layout: Time on top, Results below -->
+                  <div class="p-4 space-y-4 max-h-[70vh] overflow-y-auto">
+                    
+                    <!-- Time Period Section -->
+                    <div>
+                      <div class="text-[11px] font-medium text-muted mb-2">Time Period</div>
+                      <div class="grid grid-cols-4 md:grid-cols-7 gap-1.5">
+                        <button
+                          v-for="option in timeRangeOptions"
+                          :key="option.id"
+                          @click.stop="selectTimeRange(option.id)"
+                          class="px-2.5 py-1.5 rounded-xl text-[11px] font-medium transition-all text-center"
+                          :class="selectedTimeRange === option.id 
+                            ? 'bg-info text-primary' 
+                            : 'bg-strata-800 text-secondary hover:bg-strata-700 hover:text-primary'"
+                        >
+                          {{ option.label }}
+                        </button>
+                      </div>
+                    </div>
+
+                    <!-- Divider -->
+                    <div class="h-px bg-strata-700"></div>
+
+                    <!-- Results Section -->
+                    <div>
+                      <div class="text-[11px] font-medium text-muted mb-2">Search Depth</div>
+                      <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+                        <button
+                          v-for="option in reachOptions"
+                          :key="option.id"
+                          @click.stop="selectReach(option.id)"
+                          class="flex flex-col items-start p-2.5 rounded-xl text-left transition-all"
+                          :class="selectedReach === option.id 
+                            ? 'bg-info' 
+                            : 'bg-strata-800 hover:bg-strata-700'"
+                        >
+                          <div class="flex items-center gap-2 w-full mb-0.5">
+                            <component 
+                              :is="option.icon" 
+                              :size="14" 
+                              :class="selectedReach === option.id ? 'text-primary' : 'text-secondary'"
+                            />
+                            <span 
+                              class="text-[13px] font-semibold"
+                              :class="selectedReach === option.id ? 'text-primary' : 'text-primary'"
+                            >
+                              {{ option.name }}
+                            </span>
+                            <span 
+                              class="ml-auto text-[10px] font-medium px-1.5 py-0.5 rounded"
+                              :class="selectedReach === option.id ? 'bg-strata-900/20 text-primary' : 'bg-strata-700 text-muted'"
+                            >
+                              {{ option.count }}
+                            </span>
+                          </div>
+                          <p 
+                            class="text-[11px] leading-relaxed"
+                            :class="selectedReach === option.id ? 'text-secondary' : 'text-muted'"
+                          >
+                            {{ option.description }}
+                          </p>
+                        </button>
+                      </div>
+                    </div>
+
+                  </div>
+                </div>
+              </Teleport>
+            </div>
+
+            <!-- Search Button -->
             <button
               @click="handleSearch"
               :disabled="!canSearch"
               class="flex items-center justify-center w-9 h-9 md:w-10 md:h-10 rounded-xl transition-all flex-shrink-0"
               :class="
                 canSearch
-                  ? 'bg-brand hover:bg-brand-bright text-base text-strata-900 cursor-pointer shadow-lg shadow-brand/20'
+                  ? 'bg-brand hover:scale-108 text-base text-strata-900 cursor-pointer shadow-lg shadow-brand/20'
                   : 'bg-strata-700 text-subtle cursor-not-allowed'
               "
             >

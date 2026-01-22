@@ -13,7 +13,9 @@ export type SourceId = 'reddit' | 'hackernews' | 'producthunt' | 'googleplay' | 
 
 export type ResultType = 'post' | 'comment' | 'review' | 'story' | 'product'
 
-export type TimeRange = 'hour' | 'day' | 'week' | 'month' | 'year' | 'all'
+export type TimeRange = 'day' | 'week' | 'month' | '3months' | '6months' | 'year' | 'all'
+
+export type SearchReach = 'quick' | 'standard' | 'deep'
 
 export type SortOption = 'relevance' | 'date' | 'engagement'
 
