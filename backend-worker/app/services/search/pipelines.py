@@ -37,12 +37,60 @@ class SearchPipeline(ABC):
 
     @abstractmethod
     async def execute(
-        self, 
+        self,
         request: UnifiedSearchRequest,
         on_progress: Optional[ProgressCallback] = None,
     ) -> UnifiedSearchResponse:
         """Execute the search workflow."""
         pass
+
+    def _aggregate_source_results(
+        self,
+        source_results: List
+    ) -> List:
+        """
+        Aggregate multiple SourceResult objects for the same source.
+        Used when query expansion creates duplicate source entries.
+
+        For each unique source:
+        - Sum all fetched_counts
+        - Keep the highest timing_ms
+        - Combine all results (deduplication happens at result level)
+        - Use first success/error status
+        """
+        from collections import defaultdict
+        from app.services.search.fetcher import SourceResult
+
+        aggregated: Dict[str, Dict] = defaultdict(lambda: {
+            'source': '',
+            'success': True,
+            'results': [],
+            'count': 0,
+            'timing_ms': 0,
+            'error': None
+        })
+
+        for sr in source_results:
+            agg = aggregated[sr.source]
+            agg['source'] = sr.source
+            agg['success'] = agg['success'] and sr.success
+            agg['results'].extend(sr.results)
+            agg['count'] += sr.count
+            agg['timing_ms'] = max(agg['timing_ms'], sr.timing_ms)
+            if sr.error and not agg['error']:
+                agg['error'] = sr.error
+
+        return [
+            SourceResult(
+                source=agg['source'],
+                success=agg['success'],
+                results=agg['results'],
+                count=agg['count'],
+                timing_ms=agg['timing_ms'],
+                error=agg['error']
+            )
+            for agg in aggregated.values()
+        ]
 
     def _build_response(
         self,
@@ -362,14 +410,17 @@ class HybridPipeline(SearchPipeline):
             ))
              
         elapsed_ms = int((time.time() - start_time) * 1000)
-        
+
         expansion_note = f", expanded={len(search_queries)}" if use_expansion else ""
-        
+
+        # Aggregate source results to remove duplicates from query expansion
+        source_results_aggregated = self._aggregate_source_results(source_results_combined)
+
         return self._build_response(
-            request, 
-            final_results, 
-            source_results_combined, 
-            elapsed_ms, 
+            request,
+            final_results,
+            source_results_aggregated,  # Use aggregated instead of combined
+            elapsed_ms,
             f"Semantic Search (threshold={self.RELEVANCE_THRESHOLD}{expansion_note})"
         )
     
