@@ -1,12 +1,16 @@
 <script setup lang="ts">
 /**
- * SearchLoader - Props-driven loading indicator for search progress
- * 
- * This is a pure presentation component. All state is managed externally
- * via the useSearch() composable and passed in as props.
+ * SearchLoader v4 - Enhanced with typewriter animation and mint color progress
+ *
+ * Features:
+ * - Typewriter animation for quirky action words
+ * - Sequential left-to-right icon completion animations
+ * - Mint color shades for progress animation
+ * - Larger, more readable text
  */
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { SourceProgress } from '@/composables/useSearch'
+import TypewriterText from '@/components/ui/TypewriterText.vue'
 
 // Import source icons
 import RedditIcon from '@/assets/reddit-color-svgrepo-com.svg'
@@ -29,116 +33,304 @@ const sourceDefinitions: Record<string, { name: string; icon: string; iconType: 
   googleplay: { name: 'Google Play', icon: GooglePlayIcon, iconType: 'image' },
 }
 
-// Helpers
 function getSourceDef(id: string) {
   return sourceDefinitions[id] || { name: id, icon: '', iconType: 'svg' as const }
 }
 
-function getOpacity(index: number, total: number): number {
-  if (total <= 1) return 1
-  const position = total - 1 - index
-  return Math.max(0.5, 1 - (position * 0.12))
-}
+// Quirky action words for typewriter effect
+const allQuirkWords = [
+  'Doodling',
+  'Cooking',
+  'Organizing',
+  'Scouting',
+  'Fanoogling',
+  'Mining',
+  'Tracking',
+  'Baking',
+  'Hunting',
+  'Gathering',
+  'Curating',
+  'Discovering',
+  'Foraging',
+  'Spelunking',
+  'Scavenging',
+  'Excavating',
+  'Prospecting',
+  'Sniffing',
+  'Brewing',
+  'Conjuring',
+  'Whispering',
+  'Noodling',
+  'Rummaging',
+  'Sleuthing',
+  'Snooping',
+  'Trawling',
+  'Unearthing',
+  'Wrangling',
+  'Fetching',
+  'Combing'
+]
 
-function getStatusText(progress: SourceProgress): string {
-  switch (progress.status) {
-    case 'pending': return `Waiting for ${getSourceDef(progress.id).name}`
-    case 'searching': return `Searching ${getSourceDef(progress.id).name}`
-    case 'complete': return getSourceDef(progress.id).name
-    case 'error': return `${getSourceDef(progress.id).name} (error)`
-    default: return getSourceDef(progress.id).name
+// Fisher-Yates shuffle for random word order
+function shuffle(array: string[]): string[] {
+  const result = [...array]
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    const temp = result[i]!
+    result[i] = result[j]!
+    result[j] = temp
   }
+  return result
 }
 
-// Computed property for reactive source list - Vue tracks Map changes when used in computed
-const progressArray = computed(() => {
-  return Array.from(props.sourceProgress.values())
-    .map(p => ({ ...p, def: getSourceDef(p.id) }))
+// Shuffle words on component mount for variety
+const quirkWords = shuffle(allQuirkWords)
+
+// Track completion order for sequential animations
+const completionOrder = ref<Map<string, number>>(new Map())
+let completionCounter = 0
+
+watch(() => props.sourceProgress, (newProgress) => {
+  newProgress.forEach((source, id) => {
+    if (source.status === 'complete' && !completionOrder.value.has(id)) {
+      completionOrder.value.set(id, completionCounter++)
+    }
+  })
+}, { deep: true })
+
+// Reset completion order when search starts
+watch(() => props.isLoading, (isLoading) => {
+  if (isLoading) {
+    completionOrder.value.clear()
+    completionCounter = 0
+  }
 })
+
+// Computed array of sources for reactive rendering with sequential delays
+const sources = computed(() => {
+  return Array.from(props.sourceProgress.values()).map((s, index) => ({
+    ...s,
+    def: getSourceDef(s.id),
+    completionDelay: completionOrder.value.get(s.id) ?? 0
+  }))
+})
+
 </script>
 
 <template>
   <Transition
-    enter-active-class="transition-all duration-200 ease-out"
-    leave-active-class="transition-all duration-300 ease-in"
+    enter-active-class="transition-opacity duration-200 ease-out"
+    leave-active-class="transition-opacity duration-300 ease-in"
     enter-from-class="opacity-0"
-    leave-to-class="opacity-0 -translate-y-1"
+    leave-to-class="opacity-0"
   >
-    <div 
-      v-if="isLoading"
-      class="py-8 flex justify-center"
-    >
-      <div class="flex flex-col gap-2 min-w-[180px]">
-        <!-- Source Stack -->
-        <TransitionGroup
-          tag="div"
-          class="flex flex-col gap-1.5"
-          enter-active-class="transition-all duration-150 ease-out will-change-transform"
-          leave-active-class="transition-all duration-100 ease-in will-change-transform"
-          enter-from-class="opacity-0 translate-y-1"
-          leave-to-class="opacity-0"
-          move-class="transition-transform duration-150 ease-out"
-        >
-          <div
-            v-for="(source, index) in progressArray"
-            :key="source.id"
-            class="flex items-center gap-2 transition-all duration-150 will-change-opacity"
-            :style="{ opacity: getOpacity(index, progressArray.length) }"
-          >
-            <!-- Icon (small) -->
-            <div class="w-3.5 h-3.5 flex-shrink-0">
-              <template v-if="source.def.iconType === 'image'">
-                <img
-                  :src="source.def.icon"
-                  :alt="source.def.name"
-                  class="w-full h-full transition-all duration-400"
-                  :class="source.status === 'complete' ? '' : 'grayscale opacity-50'"
-                />
-              </template>
-              <template v-else>
-                <div
-                  class="w-full h-full flex items-center justify-center text-[8px] font-bold transition-all duration-400"
-                  :class="source.status === 'complete' ? 'text-orange-500' : 'text-gray-500 opacity-50'"
-                >
-                  Y
-                </div>
-              </template>
+    <div v-if="isLoading" class="py-12">
+      <!-- Main Container -->
+      <div class="max-w-md mx-auto">
+        <!-- Quirky Status Message with Heartbeat -->
+        <div class="text-center mb-8">
+          <div class="flex items-center justify-center gap-1.5">
+            <!-- Heartbeat Icon with mint color pulse - fixed position -->
+            <div class="flex-shrink-0">
+              <svg
+                class="w-5 h-5 animate-heartbeat-pulse"
+                fill="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+              </svg>
             </div>
 
-            <!-- Status Text -->
-            <span class="text-xs text-tertiary">
-              <template v-if="source.status === 'pending'">
-                <span class="text-tertiary/60">{{ getStatusText(source) }}</span>
-              </template>
-              <template v-else-if="source.status === 'searching'">
-                <span class="inline-flex items-center gap-1">
-                  <span class="inline-flex gap-0.5">
-                    <span class="w-1 h-1 bg-tertiary rounded-full animate-pulse" />
-                    <span class="w-1 h-1 bg-tertiary rounded-full animate-pulse [animation-delay:150ms]" />
-                  </span>
-                  <span>{{ getStatusText(source) }}</span>
-                </span>
-              </template>
-              <template v-else>
-                <span class="text-secondary">{{ getStatusText(source) }}</span>
-              </template>
-            </span>
+            <!-- Typewriter Message - fixed width with glow effect -->
+            <div class="text-base font-semibold w-28 text-center typewriter-glow">
+              <TypewriterText :words="quirkWords" :duration="5500" />
+            </div>
           </div>
-        </TransitionGroup>
+        </div>
 
-        <!-- Status Message -->
-        <Transition
-          enter-active-class="transition-all duration-300 ease-out"
-          enter-from-class="opacity-0"
-        >
-          <div 
-            v-if="statusMessage && statusMessage !== 'Complete'" 
-            class="text-xs text-secondary mt-1"
+        <!-- Sources Grid - Adaptive centering -->
+        <div class="flex flex-wrap justify-center gap-4">
+          <TransitionGroup
+            enter-active-class="transition-all duration-300 ease-out"
+            leave-active-class="transition-all duration-200 ease-in"
+            enter-from-class="opacity-0 scale-95"
+            leave-to-class="opacity-0 scale-95"
           >
-            {{ statusMessage }}
-          </div>
-        </Transition>
+            <div
+              v-for="source in sources"
+              :key="source.id"
+              class="relative flex flex-col items-center gap-3 p-4 rounded-xl transition-all ease-out w-28 sm:w-32"
+              :class="{
+                'bg-strata-800/30': source.status === 'searching',
+                'bg-strata-800/50': source.status === 'complete',
+                'bg-rose-500/10': source.status === 'error',
+                'duration-700': source.status !== 'complete',
+                'duration-300': source.status === 'complete'
+              }"
+              :style="source.status === 'complete' ? { transitionDelay: `${source.completionDelay * 80}ms` } : {}"
+            >
+              <!-- Icon Container -->
+              <div class="relative">
+                <!-- Icon -->
+                <div
+                  class="w-12 h-12 flex items-center justify-center transition-all duration-500"
+                  :class="{
+                    'opacity-40 grayscale': source.status === 'pending',
+                    'opacity-100': source.status !== 'pending'
+                  }"
+                >
+                  <template v-if="source.def.iconType === 'image'">
+                    <img
+                      :src="source.def.icon"
+                      :alt="source.def.name"
+                      class="w-full h-full object-contain transition-all ease-out"
+                      :class="{
+                        'grayscale brightness-50': source.status !== 'complete',
+                        'grayscale-0 brightness-100': source.status === 'complete',
+                        'duration-700': source.status !== 'complete',
+                        'duration-300': source.status === 'complete'
+                      }"
+                      :style="source.status === 'complete' ? { transitionDelay: `${source.completionDelay * 80}ms` } : {}"
+                    />
+                  </template>
+                  <template v-else>
+                    <div
+                      class="w-full h-full flex items-center justify-center text-lg font-bold rounded-lg transition-all ease-out"
+                      :class="{
+                        'bg-orange-500/20 text-orange-500/50': source.status !== 'complete',
+                        'bg-orange-500/30 text-orange-500': source.status === 'complete',
+                        'duration-700': source.status !== 'complete',
+                        'duration-300': source.status === 'complete'
+                      }"
+                      :style="source.status === 'complete' ? { transitionDelay: `${source.completionDelay * 80}ms` } : {}"
+                    >
+                      Y
+                    </div>
+                  </template>
+                </div>
+
+                <!-- Searching Spinner (only when actively searching) -->
+                <Transition
+                  enter-active-class="transition-opacity duration-200"
+                  leave-active-class="transition-opacity duration-300"
+                  enter-from-class="opacity-0"
+                  leave-to-class="opacity-0"
+                >
+                  <div
+                    v-if="source.status === 'searching'"
+                    class="absolute inset-0 flex items-center justify-center"
+                  >
+                    <div class="w-14 h-14 border-2 border-mint/30 border-t-mint rounded-full animate-spin" />
+                  </div>
+                </Transition>
+              </div>
+
+              <!-- Source Name -->
+              <div class="text-xs font-medium text-secondary text-center w-full">
+                {{ source.def.name }}
+              </div>
+            </div>
+          </TransitionGroup>
+        </div>
       </div>
     </div>
   </Transition>
 </template>
+
+<style scoped>
+@keyframes heartbeat-pulse {
+  0% {
+    transform: scale(1);
+    color: #A3E635; /* mint */
+  }
+  5% {
+    transform: scale(1.25);
+    color: #BEF264; /* mint-glow */
+  }
+  10% {
+    transform: scale(1);
+    color: #A3E635;
+  }
+  15% {
+    transform: scale(1.25);
+    color: #BEF264;
+  }
+  20% {
+    transform: scale(1);
+    color: #84CC16; /* mint-dim */
+  }
+  30% {
+    transform: scale(1);
+    color: #A3E635;
+  }
+  35% {
+    transform: scale(1.25);
+    color: #BEF264;
+  }
+  40% {
+    transform: scale(1);
+    color: #A3E635;
+  }
+  45% {
+    transform: scale(1.25);
+    color: #BEF264;
+  }
+  50% {
+    transform: scale(1);
+    color: #84CC16;
+  }
+  60% {
+    transform: scale(1);
+    color: #A3E635;
+  }
+  65% {
+    transform: scale(1.25);
+    color: #BEF264;
+  }
+  70% {
+    transform: scale(1);
+    color: #A3E635;
+  }
+  75% {
+    transform: scale(1.25);
+    color: #BEF264;
+  }
+  80% {
+    transform: scale(1);
+    color: #84CC16;
+  }
+  90% {
+    transform: scale(1);
+    color: #A3E635;
+  }
+  95% {
+    transform: scale(1.25);
+    color: #BEF264;
+  }
+  100% {
+    transform: scale(1);
+    color: #A3E635;
+  }
+}
+
+.animate-heartbeat-pulse {
+  animation: heartbeat-pulse 5.5s ease-in-out infinite;
+}
+
+/* Glow and dim effect for typewriter text - scoped to search loader only */
+@keyframes text-glow-dim {
+  0%, 100% {
+    opacity: 0.7;
+    text-shadow: none;
+  }
+  50% {
+    opacity: 1;
+    text-shadow: 0 0 8px rgba(163, 230, 53, 0.6), 0 0 16px rgba(163, 230, 53, 0.3);
+  }
+}
+
+.typewriter-glow {
+  animation: text-glow-dim 2s ease-in-out infinite;
+  color: #A3E635; /* mint */
+}
+</style>
