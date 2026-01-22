@@ -95,7 +95,7 @@ const searchModes = [
   {
     id: 'keyword',
     name: 'Keyword',
-    description: 'Search using keywords separated by semicolons',
+    description: 'Search using multiple keywords',
     icon: Hash,
   },
   {

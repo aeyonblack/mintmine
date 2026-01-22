@@ -689,7 +689,7 @@ onBeforeUnmount(() => {
                     
                     <!-- Time Period Section -->
                     <div>
-                      <div class="text-[11px] font-medium text-muted mb-2">Time Period</div>
+                      <div class="text-[11px] uppercase font-medium text-muted mb-2">Time Period</div>
                       <div class="grid grid-cols-4 md:grid-cols-7 gap-1.5">
                         <button
                           v-for="option in timeRangeOptions"
@@ -710,7 +710,7 @@ onBeforeUnmount(() => {
 
                     <!-- Results Section -->
                     <div>
-                      <div class="text-[11px] font-medium text-muted mb-2">Search Depth</div>
+                      <div class="text-[11px] uppercase font-medium text-muted mb-2">Search Depth</div>
                       <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
                         <button
                           v-for="option in reachOptions"
