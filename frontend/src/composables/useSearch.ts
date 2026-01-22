@@ -156,7 +156,7 @@ export function useSearch(): UseSearchReturn {
                         const progress = sourceProgress.value.get(source)
                         if (progress) {
                             progress.status = 'complete'
-                            progress.count = count
+                            progress.count = count // Use streaming count temporarily
                             sourceProgress.value = new Map(sourceProgress.value)
                         }
                     })
@@ -169,9 +169,28 @@ export function useSearch(): UseSearchReturn {
                 },
                 onResult: (resp) => {
                     console.log('[useSearch] Results received:', resp.results.length, 'results')
+
                     response.value = resp
                     results.value = resp.results
                     statusMessage.value = 'Complete'
+
+                    // Update counts from source_breakdown (now guaranteed one entry per source)
+                    if (resp.source_breakdown) {
+                        const newProgress = new Map<string, SourceProgress>()
+                        sourceProgress.value.forEach((progress, source) => {
+                            const sourceMeta = resp.source_breakdown.find(s => s.source === source)
+                            const finalCount = sourceMeta?.final_count ?? 0
+
+                            console.log(`[useSearch] ${source}: final_count=${finalCount}`)
+
+                            newProgress.set(source, {
+                                ...progress,
+                                count: finalCount,
+                                status: 'complete'
+                            })
+                        })
+                        sourceProgress.value = newProgress
+                    }
                 },
                 onError: (err) => {
                     console.error('[useSearch] Error:', err)
@@ -206,13 +225,24 @@ export function useSearch(): UseSearchReturn {
 
         const result = await search(request, signal)
 
-        // Mark all sources as complete
-        for (const source of request.sources) {
-            const progress = sourceProgress.value.get(source)
-            if (progress) {
-                progress.status = 'complete'
-                const count = result.results.filter((r) => r.source === source).length
-                progress.count = count
+        // Mark all sources as complete with final counts from source_breakdown
+        if (result.source_breakdown) {
+            result.source_breakdown.forEach((sourceMeta) => {
+                const progress = sourceProgress.value.get(sourceMeta.source)
+                if (progress) {
+                    progress.status = 'complete'
+                    progress.count = sourceMeta.final_count
+                }
+            })
+        } else {
+            // Fallback: calculate from results
+            for (const source of request.sources) {
+                const progress = sourceProgress.value.get(source)
+                if (progress) {
+                    progress.status = 'complete'
+                    const count = result.results.filter((r) => r.source === source).length
+                    progress.count = count
+                }
             }
         }
         sourceProgress.value = new Map(sourceProgress.value)
