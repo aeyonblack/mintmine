@@ -8,7 +8,7 @@ import SearchCanvasPanel from '@/components/search/SearchCanvasPanel.vue'
 import SearchLoader from '@/components/search/SearchLoader.vue'
 import AppSelectorModal from '@/components/search/AppSelectorModal.vue'
 import { useSearch } from '@/composables/useSearch'
-import type { SourceId, SearchMode } from '@/types/search'
+import type { SourceId, SearchMode, TimeRange, SearchReach } from '@/types/search'
 import { ChevronRight, Feather, Hash, ArrowUp } from 'lucide-vue-next'
 import RedditIcon from '@/assets/reddit-color-svgrepo-com.svg'
 import AppStoreIcon from '@/assets/apple-app-store-svgrepo-com.svg'
@@ -125,6 +125,15 @@ const popularSubreddits = [
 ]
 
 const selectedSubreddits = ref<string[]>([])
+const selectedTimeRange = ref<TimeRange>('week')
+const selectedReach = ref<SearchReach>('standard')
+
+// Map reach to limit_per_source
+const reachToLimit: Record<SearchReach, number> = {
+  quick: 50,
+  standard: 100,
+  deep: 500,
+}
 
 // Search composable
 const {
@@ -218,6 +227,8 @@ const handleSearch = async () => {
     targets: Object.keys(selectedAppTargets.value).length > 0 ? selectedAppTargets.value : undefined,
     filters: {
       subreddits: selectedSubreddits.value,
+      time_range: selectedTimeRange.value,
+      limit_per_source: reachToLimit[selectedReach.value],
     },
   })
 }
@@ -346,6 +357,8 @@ onBeforeUnmount(() => {
               v-model:selectedSources="selectedSources"
               v-model:selectedSubreddits="selectedSubreddits"
               v-model:subredditSearch="subredditSearch"
+              v-model:selectedTimeRange="selectedTimeRange"
+              v-model:selectedReach="selectedReach"
               :available-sources="availableSources"
               :search-modes="searchModes"
               :popular-subreddits="popularSubreddits"
@@ -375,6 +388,8 @@ onBeforeUnmount(() => {
               v-model:selectedSources="selectedSources"
               v-model:selectedSubreddits="selectedSubreddits"
               v-model:subredditSearch="subredditSearch"
+              v-model:selectedTimeRange="selectedTimeRange"
+              v-model:selectedReach="selectedReach"
               :available-sources="availableSources"
               :search-modes="searchModes"
               :popular-subreddits="popularSubreddits"

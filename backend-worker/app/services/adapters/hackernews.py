@@ -4,7 +4,7 @@ Hacker News Source Adapter
 Wraps the existing HackerNewsMiner to conform to SourceAdapter interface.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import List
 from app.services.adapters.base import SourceAdapter
 from app.services.hackernews_miner import HackerNewsMiner
@@ -13,6 +13,17 @@ from app.models.search import NormalizedResult, SearchFilters, Engagement
 
 class HackerNewsAdapter(SourceAdapter):
     """Adapter for Hacker News search via HackerNewsMiner."""
+    
+    # Map time_range to timedelta for calculating cutoff timestamp
+    TIME_RANGE_MAP = {
+        "day": timedelta(days=1),
+        "week": timedelta(weeks=1),
+        "month": timedelta(days=30),
+        "3months": timedelta(days=90),
+        "6months": timedelta(days=180),
+        "year": timedelta(days=365),
+        "all": None,  # No filter
+    }
     
     @property
     def source_name(self) -> str:
@@ -26,11 +37,19 @@ class HackerNewsAdapter(SourceAdapter):
     ) -> List[NormalizedResult]:
         miner = HackerNewsMiner()
         
+        # Calculate timestamp cutoff from time_range
+        created_after = None
+        time_delta = self.TIME_RANGE_MAP.get(filters.time_range)
+        if time_delta:
+            cutoff_time = datetime.now() - time_delta
+            created_after = int(cutoff_time.timestamp())
+        
         try:
             result = miner.search_stories(
                 query=query,
                 sort_by_date=filters.sort == "date",
-                hits_per_page=filters.limit_per_source
+                hits_per_page=filters.limit_per_source,
+                created_after_timestamp=created_after
             )
             
             hits = result.get("hits", [])

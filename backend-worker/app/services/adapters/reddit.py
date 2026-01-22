@@ -104,8 +104,9 @@ class RedditAdapter(SourceAdapter):
         miner = RedditMiner()
         
         time_filter_map = {
-            "hour": "hour", "day": "day", "week": "week",
-            "month": "month", "year": "year", "all": "all"
+            "day": "day", "week": "week",
+            "month": "month", "3months": "year", "6months": "year",
+            "year": "year", "all": "all"
         }
         
         posts = miner.search(

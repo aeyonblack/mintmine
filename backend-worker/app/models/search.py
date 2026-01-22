@@ -47,7 +47,7 @@ class NormalizedResult(BaseModel):
 class SearchFilters(BaseModel):
     """Optional filters for search refinement."""
     subreddits: list[str] = Field(default_factory=list)
-    time_range: Literal["hour", "day", "week", "month", "year", "all"] = "week"
+    time_range: Literal["day", "week", "month", "3months", "6months", "year", "all"] = "week"
     sort: Literal["relevance", "date", "engagement"] = "relevance"
     limit_per_source: int = Field(default=50, ge=1, le=200)
 

@@ -105,7 +105,8 @@ class HackerNewsMiner:
         tags: Optional[List[str]] = None,
         sort_by_date: bool = False,
         page: int = 0,
-        hits_per_page: int = 20
+        hits_per_page: int = 20,
+        created_after_timestamp: Optional[int] = None
     ) -> dict:
         """
         Search for stories on Hacker News using Algolia API.
@@ -116,6 +117,7 @@ class HackerNewsMiner:
             sort_by_date: Sort by date instead of relevance
             page: Page number (0-indexed)
             hits_per_page: Results per page (max 1000)
+            created_after_timestamp: Unix timestamp - only return results created after this time
 
         Returns:
             Dictionary with search results
@@ -133,6 +135,11 @@ class HackerNewsMiner:
 
         if tags:
             params["tags"] = ",".join(tags)
+        
+        # Add date filtering via numericFilters
+        if created_after_timestamp:
+            params["numericFilters"] = f"created_at_i>{created_after_timestamp}"
+            print(f"[HackerNewsMiner] Filtering: created_at_i > {created_after_timestamp}")
 
         try:
             response = self.client.get(url, params=params)
