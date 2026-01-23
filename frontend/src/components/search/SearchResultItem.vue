@@ -52,18 +52,74 @@ const sourceConfig = {
 
 const sourceInfo = computed(() => sourceConfig[props.result.source as keyof typeof sourceConfig])
 
+// Get context-aware snippet around keyword match
+const getContextSnippet = (text: string, keyword: string, contextChars: number = 80): { snippet: string; matchIndex: number } | null => {
+  const lowerText = text.toLowerCase()
+  const lowerKeyword = keyword.toLowerCase()
+  const matchIndex = lowerText.indexOf(lowerKeyword)
+  
+  if (matchIndex === -1) return null
+  
+  // Calculate start/end positions for context
+  let start = Math.max(0, matchIndex - contextChars)
+  let end = Math.min(text.length, matchIndex + keyword.length + contextChars)
+  
+  // Adjust to word boundaries
+  if (start > 0) {
+    const spaceIndex = text.indexOf(' ', start)
+    if (spaceIndex !== -1 && spaceIndex < matchIndex) {
+      start = spaceIndex + 1
+    }
+  }
+  if (end < text.length) {
+    const spaceIndex = text.lastIndexOf(' ', end)
+    if (spaceIndex !== -1 && spaceIndex > matchIndex + keyword.length) {
+      end = spaceIndex
+    }
+  }
+  
+  let snippet = text.substring(start, end)
+  if (start > 0) snippet = '...' + snippet
+  if (end < text.length) snippet = snippet + '...'
+  
+  return { snippet, matchIndex: matchIndex - start + (start > 0 ? 3 : 0) }
+}
+
 // Highlight keywords in text
-const highlightedContent = computed(() => {
-  let text = props.result.content
-  if (!props.keywords || props.keywords.length === 0) return text
-
-  props.keywords.forEach((keyword) => {
+const highlightKeywords = (text: string, keywordsList: string[]): string => {
+  if (!keywordsList || keywordsList.length === 0) return text
+  
+  let result = text
+  keywordsList.forEach((keyword) => {
     if (keyword.length < 2) return
-    const regex = new RegExp(`(${keyword})`, 'gi')
-    text = text.replace(regex, '<mark class="keyword-highlight">$1</mark>')
+    const regex = new RegExp(`(${keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi')
+    result = result.replace(regex, '<mark class="keyword-highlight">$1</mark>')
   })
+  
+  return result
+}
 
-  return text
+// Display content: context snippet for keyword mode, plain text for conversation mode
+const highlightedContent = computed(() => {
+  const text = props.result.content
+  if (!props.keywords || props.keywords.length === 0) {
+    // Conversation mode: return plain text (no highlighting)
+    return text
+  }
+  
+  // Keyword mode: find first matching keyword and extract context snippet
+  for (const keyword of props.keywords) {
+    if (keyword.length < 2) continue
+    const contextResult = getContextSnippet(text, keyword)
+    if (contextResult) {
+      // Found a match - return highlighted snippet
+      return highlightKeywords(contextResult.snippet, props.keywords)
+    }
+  }
+  
+  // No keyword match found in content - return first part of text with highlighting
+  const truncated = text.length > 250 ? text.substring(0, 250) + '...' : text
+  return highlightKeywords(truncated, props.keywords)
 })
 
 // Format date

@@ -13,7 +13,7 @@ from app.models.reddit import (
     RedditPostModel,
     RedditCommentModel
 )
-from app.services.reddit_scraper import RedditMiner
+from app.services.miners.reddit_scraper import RedditMiner
 
 router = APIRouter(prefix="/api/reddit", tags=["reddit"])
 

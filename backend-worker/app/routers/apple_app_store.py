@@ -15,7 +15,7 @@ from app.models.apple_app_store import (
     AppleAppStoreAppModel,
     AppleAppStoreReviewModel
 )
-from app.services.apple_app_store_miner import AppleAppStoreMiner
+from app.services.miners.apple_app_store_miner import AppleAppStoreMiner
 
 router = APIRouter(prefix="/apple-app-store", tags=["apple-app-store"])
 

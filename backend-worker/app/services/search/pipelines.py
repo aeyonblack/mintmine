@@ -233,8 +233,8 @@ class HybridPipeline(SearchPipeline):
     # Relevance threshold for bi-encoder filtering
     RELEVANCE_THRESHOLD = 0.35
     
-    # Number of results to rerank with cross-encoder
-    CROSS_ENCODER_TOP_K = 50
+    # Max results to rerank with cross-encoder (will use min of this and user's limit)
+    CROSS_ENCODER_MAX = 100
     
     # Sources that use target_id (app stores) - skip expansion for these
     TARGETED_SOURCES = {"googleplay", "appstore"}
@@ -307,6 +307,28 @@ class HybridPipeline(SearchPipeline):
         # 2b. Fetch from QUERY-BASED sources using all expanded queries in parallel
         if query_sources:
             import asyncio
+            import math
+            
+            # Calculate per-query limit to respect user's overall limit
+            # Formula: (limit / num_queries) * buffer_factor
+            # Buffer accounts for deduplication losses
+            num_queries = len(search_queries)
+            buffer_factor = 1.5 if num_queries > 1 else 1.0
+            per_query_limit = math.ceil(filters.limit_per_source / num_queries * buffer_factor)
+            
+            # Cap at source limits to avoid rate limiting issues
+            SOURCE_CAPS = {
+                "reddit": 200,
+                "hackernews": 300,
+                "producthunt": 20,
+            }
+            max_source_cap = max(SOURCE_CAPS.get(s, 100) for s in query_sources)
+            per_query_limit = min(per_query_limit, max_source_cap)
+            
+            # Create adjusted filters for query expansion using Pydantic's model_copy
+            adjusted_filters = filters.model_copy(update={"limit_per_source": per_query_limit})
+            
+            logger.info(f"Query expansion: {num_queries} queries, per-query limit: {per_query_limit} (user limit: {filters.limit_per_source})")
             
             # Emit progress for multi-source fetch
             if on_progress:
@@ -321,7 +343,7 @@ class HybridPipeline(SearchPipeline):
                 return await self.fetcher.fetch_all(
                     query,
                     query_sources,
-                    filters,
+                    adjusted_filters,  # Use adjusted filters with distributed limit
                     targets=None,  # No targets for query-based sources
                     on_progress=on_progress if query == search_queries[0] else None,  # Only first query shows progress
                 )
@@ -388,11 +410,12 @@ class HybridPipeline(SearchPipeline):
                 message="Deep ranking with AI..."
             ))
         
-        # 6. Cross-Encoder Rerank (top 50)
+        # 6. Cross-Encoder Rerank (cap at user's limit or CROSS_ENCODER_MAX)
+        cross_encoder_k = min(self.CROSS_ENCODER_MAX, filters.limit_per_source * len(request.sources))
         reranked = self.semantic.rerank_cross_encoder(
             request.query,
             relevant_results,
-            top_k=self.CROSS_ENCODER_TOP_K
+            top_k=cross_encoder_k
         )
         
         # 7. Semantic Deduplication (Post-rerank cleanup)

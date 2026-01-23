@@ -16,7 +16,7 @@ from app.models.producthunt import (
     ProductHuntPostModel,
     ProductHuntCommentModel
 )
-from app.services.producthunt_miner import ProductHuntMiner
+from app.services.miners.producthunt_miner import ProductHuntMiner
 
 router = APIRouter(prefix="/producthunt", tags=["producthunt"])
 

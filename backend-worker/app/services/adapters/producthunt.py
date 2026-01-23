@@ -7,7 +7,7 @@ Wraps the existing ProductHuntMiner.
 from datetime import datetime
 from typing import List
 from app.services.adapters.base import SourceAdapter
-from app.services.producthunt_miner import ProductHuntMiner
+from app.services.miners.producthunt_miner import ProductHuntMiner
 from app.models.search import NormalizedResult, SearchFilters, Engagement
 
 

@@ -8,6 +8,7 @@ import SearchCanvasPanel from '@/components/search/SearchCanvasPanel.vue'
 import SearchLoader from '@/components/search/SearchLoader.vue'
 import AppSelectorModal from '@/components/search/AppSelectorModal.vue'
 import { useSearch } from '@/composables/useSearch'
+import { sortResults, SORT_OPTIONS } from '@/utils/sortResults'
 import type { SourceId, SearchMode, TimeRange, SearchReach } from '@/types/search'
 import { ChevronRight, Feather, Hash, ArrowUp } from 'lucide-vue-next'
 import RedditIcon from '@/assets/reddit-color-svgrepo-com.svg'
@@ -106,7 +107,7 @@ const searchModes = [
   },
 ]
 
-const selectedMode = ref('conversation')
+const selectedMode = ref('keyword')
 
 // Popular subreddits
 const popularSubreddits = [
@@ -151,7 +152,7 @@ const hasSearched = ref(false)
 const showResults = ref(false)
 const currentSort = ref('Most Relevant')
 const isTracking = ref(false)
-const sortOptions = ['Most Relevant', 'Newest', 'Oldest', 'Most Discussed']
+const sortOptions = SORT_OPTIONS
 
 // Watch for search completion
 watch(isSearching, (searching, wasSearching) => {
@@ -193,10 +194,17 @@ const handleWindowResize = () => {
 
 // Computed
 const searchKeywords = computed(() => {
-  if (selectedMode.value === 'keyword') {
-    return keywords.value
+  // Conversation mode: no keyword highlighting
+  if (selectedMode.value === 'conversation') {
+    return []
   }
-  return searchQuery.value.split(' ').filter((w) => w.length > 3)
+  // Keyword mode: return user-entered keywords for highlighting and context snippets
+  return keywords.value
+})
+
+// Apply sorting to search results based on current sort selection
+const sortedResults = computed(() => {
+  return sortResults(searchResults.value, currentSort.value)
 })
 
 const handleSearch = async () => {
@@ -423,7 +431,7 @@ onBeforeUnmount(() => {
           >
             <SearchResultsSection
               v-if="showResults"
-              :results="searchResults"
+              :results="sortedResults"
               :has-searched="hasSearched"
               :keywords="searchKeywords"
               @save="handleSaveResult"

@@ -7,7 +7,7 @@ Same pattern as Google Play: search apps, aggregate reviews.
 from datetime import datetime
 from typing import List
 from app.services.adapters.base import SourceAdapter
-from app.services.apple_app_store_miner import AppleAppStoreMiner
+from app.services.miners.apple_app_store_miner import AppleAppStoreMiner
 from app.models.search import NormalizedResult, SearchFilters, Engagement
 
 

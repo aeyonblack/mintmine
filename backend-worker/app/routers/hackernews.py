@@ -19,7 +19,7 @@ from app.models.hackernews import (
     HackerNewsStoryModel,
     HackerNewsCommentModel
 )
-from app.services.hackernews_miner import HackerNewsMiner
+from app.services.miners.hackernews_miner import HackerNewsMiner
 
 router = APIRouter(prefix="/hackernews", tags=["hackernews"])
 

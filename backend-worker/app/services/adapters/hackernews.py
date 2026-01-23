@@ -7,7 +7,7 @@ Wraps the existing HackerNewsMiner to conform to SourceAdapter interface.
 from datetime import datetime, timedelta
 from typing import List
 from app.services.adapters.base import SourceAdapter
-from app.services.hackernews_miner import HackerNewsMiner
+from app.services.miners.hackernews_miner import HackerNewsMiner
 from app.models.search import NormalizedResult, SearchFilters, Engagement
 
 

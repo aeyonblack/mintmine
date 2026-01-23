@@ -18,7 +18,7 @@ from app.models.chrome_web_store import (
     ChromeWebStoreReviewModel,
     ChromeWebStoreOpportunity
 )
-from app.services.chrome_web_store_miner import ChromeWebStoreMiner
+from app.services.miners.chrome_web_store_miner import ChromeWebStoreMiner
 
 router = APIRouter(prefix="/api/chrome-web-store", tags=["chrome-web-store"])
 

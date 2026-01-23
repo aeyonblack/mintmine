@@ -4,7 +4,7 @@ from openai import AsyncOpenAI
 import os
 
 from app.models.validation import Post, Analysis, Signal, PainPoint, Opportunity
-from app.services.reddit import reddit_service
+from app.services.miners.reddit import reddit_service
 
 
 class AIService:

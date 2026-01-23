@@ -12,7 +12,7 @@ Uses curated subreddits when none specified.
 from datetime import datetime
 from typing import Dict, List, Set
 from app.services.adapters.base import SourceAdapter
-from app.services.reddit_scraper import RedditMiner
+from app.services.miners.reddit_scraper import RedditMiner
 from app.services.google_serp_reddit import GoogleRedditDiscovery
 from app.models.search import NormalizedResult, SearchFilters, Engagement
 

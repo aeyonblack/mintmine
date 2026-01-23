@@ -10,7 +10,7 @@ For Google Play, we implement the "category search" pattern:
 from datetime import datetime
 from typing import List
 from app.services.adapters.base import SourceAdapter
-from app.services.google_play_miner import GooglePlayMiner
+from app.services.miners.google_play_miner import GooglePlayMiner
 from app.models.search import NormalizedResult, SearchFilters, Engagement
 
 

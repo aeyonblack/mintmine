@@ -92,18 +92,90 @@ class RedditMiner:
         r'\bshould i get\b',
     ]
 
+    # Pool of realistic browser User-Agents for rotation
+    USER_AGENTS = [
+        # Chrome on macOS
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36",
+        # Chrome on Windows
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        # Firefox on macOS
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:123.0) Gecko/20100101 Firefox/123.0",
+        # Firefox on Windows
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:123.0) Gecko/20100101 Firefox/123.0",
+        # Safari on macOS
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.2 Safari/605.1.15",
+        # Edge on Windows
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36 Edg/122.0.0.0",
+    ]
+
     def __init__(self):
         """
         Initialize Reddit miner using public JSON API.
-        No authentication required!
+        Uses User-Agent rotation for reliability.
         """
+        import random
+        self._random = random
+        self.base_url = "https://www.reddit.com"
+        self._create_client()
+
+    def _create_client(self):
+        """Create a new HTTP client with a random User-Agent."""
+        ua = self._random.choice(self.USER_AGENTS)
         self.client = httpx.Client(
             headers={
-                "User-Agent": "MintMine Reddit Miner v1.0 (hi@mintmine.dev)"
+                "User-Agent": ua,
+                "Accept": "application/json",
+                "Accept-Language": "en-US,en;q=0.9",
             },
-            timeout=30.0
+            timeout=30.0,
+            follow_redirects=True,
         )
-        self.base_url = "https://www.reddit.com"
+        self._current_ua = ua
+
+    def _rotate_user_agent(self):
+        """Rotate to a new User-Agent (on 403 or periodically)."""
+        self.client.close()
+        self._create_client()
+        print(f"[RedditMiner] Rotated User-Agent")
+
+    def _request_with_retry(self, url: str, params: dict, max_retries: int = 3):
+        """
+        Make a request with retry logic and User-Agent rotation.
+        
+        On 403/429 errors:
+        1. Rotate User-Agent
+        2. Wait with exponential backoff
+        3. Retry up to max_retries times
+        """
+        import time
+        
+        for attempt in range(max_retries):
+            try:
+                # Add small random delay to avoid rate limiting
+                if attempt > 0:
+                    delay = (2 ** attempt) + self._random.uniform(0.5, 1.5)
+                    print(f"[RedditMiner] Retry {attempt + 1}/{max_retries}, waiting {delay:.1f}s...")
+                    time.sleep(delay)
+                
+                response = self.client.get(url, params=params)
+                
+                if response.status_code == 403 or response.status_code == 429:
+                    print(f"[RedditMiner] Got {response.status_code}, rotating User-Agent...")
+                    self._rotate_user_agent()
+                    continue
+                
+                response.raise_for_status()
+                return response
+                
+            except httpx.HTTPStatusError as e:
+                if e.response.status_code in (403, 429) and attempt < max_retries - 1:
+                    self._rotate_user_agent()
+                    continue
+                raise
+        
+        raise Exception(f"Failed after {max_retries} retries")
 
     def search(
         self,
@@ -116,6 +188,7 @@ class RedditMiner:
     ) -> List[RedditPost]:
         """
         Search Reddit for a query using public JSON API.
+        Uses User-Agent rotation and retry logic for reliability.
 
         Args:
             query: Search terms (e.g., "invoicing tool", "email marketing")
@@ -142,10 +215,8 @@ class RedditMiner:
             "restrict_sr": "on"
         }
 
-        # Fetch results
-        response = self.client.get(url, params=params)
-        response.raise_for_status()
-
+        # Fetch results with retry logic
+        response = self._request_with_retry(url, params)
         data = response.json()
 
         posts = []

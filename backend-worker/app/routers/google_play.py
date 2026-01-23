@@ -15,7 +15,7 @@ from app.models.google_play import (
     GooglePlayAppModel,
     GooglePlayReviewModel
 )
-from app.services.google_play_miner import GooglePlayMiner
+from app.services.miners.google_play_miner import GooglePlayMiner
 
 router = APIRouter(prefix="/google-play", tags=["google-play"])
 

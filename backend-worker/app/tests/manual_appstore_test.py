@@ -1,7 +1,7 @@
 """
 Manual test for Apple App Store Miner
 """
-from app.services.apple_app_store_miner import AppleAppStoreMiner
+from app.services.miners.apple_app_store_miner import AppleAppStoreMiner
 
 def test():
     print("Initializing miner...")

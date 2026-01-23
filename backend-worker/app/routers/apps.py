@@ -9,8 +9,8 @@ from typing import List
 from fastapi import APIRouter, Query
 
 from app.models.search import AppMetadata
-from app.services.google_play_miner import GooglePlayMiner
-from app.services.apple_app_store_miner import AppleAppStoreMiner
+from app.services.miners.google_play_miner import GooglePlayMiner
+from app.services.miners.apple_app_store_miner import AppleAppStoreMiner
 
 router = APIRouter(prefix="/api/apps", tags=["apps"])
 
