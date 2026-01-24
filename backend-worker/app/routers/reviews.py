@@ -97,19 +97,21 @@ async def _fetch_googleplay_reviews(
     adapter = GooglePlayAdapter()
     miner = GooglePlayMiner()
 
-    # Get app name for normalization
+    # Get app name and icon for normalization
     try:
         app_details = miner.get_app_details(app_id)
         app_name = app_details.title if app_details else app_id
+        app_icon = app_details.icon_url if app_details else None
     except:
         app_name = app_id
+        app_icon = None
 
     # Convert raw reviews to GooglePlayReview objects then normalize
     normalized_reviews = []
     for raw_review in result:
         try:
             gp_review = miner._parse_review(raw_review)
-            normalized = adapter._to_normalized(gp_review, app_name)
+            normalized = adapter._to_normalized(gp_review, app_name, app_icon)
             normalized_reviews.append(normalized)
         except Exception as e:
             print(f"[ReviewsRouter] Failed to parse review: {e}")
@@ -152,13 +154,15 @@ async def _fetch_appstore_reviews(
     adapter = AppleAppStoreAdapter()
     miner = AppleAppStoreMiner()
 
-    # Get app name for normalization
+    # Get app name and icon for normalization
     try:
         app_details = miner.get_app_details(app_id)
         app_name = app_details.name if app_details else app_id
+        app_icon = app_details.icon_url if app_details else None
     except Exception as e:
         print(f"[ReviewsRouter] Failed to get app details: {e}")
         app_name = app_id
+        app_icon = None
 
     # Fetch reviews using miner (it handles the scraping internally)
     # We need to fetch offset + limit reviews to get the right slice
@@ -176,7 +180,7 @@ async def _fetch_appstore_reviews(
         normalized_reviews = []
         for review in paginated_reviews:
             try:
-                normalized = adapter._to_normalized(review, app_name)
+                normalized = adapter._to_normalized(review, app_name, app_icon)
                 normalized_reviews.append(normalized)
             except Exception as e:
                 print(f"[ReviewsRouter] Failed to normalize review: {e}")
