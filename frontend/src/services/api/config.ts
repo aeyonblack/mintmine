@@ -19,4 +19,5 @@ export const ENDPOINTS = {
     search: '/api/search',
     searchStream: '/api/search/stream',
     searchSources: '/api/search/sources',
+    appsSearch: '/api/apps/search',
 } as const
