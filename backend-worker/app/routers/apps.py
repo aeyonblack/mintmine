@@ -15,6 +15,15 @@ from app.services.miners.apple_app_store_miner import AppleAppStoreMiner
 router = APIRouter(prefix="/api/apps", tags=["apps"])
 
 
+def _parse_installs(installs_str: str) -> int:
+    """Parse Google Play installs string (e.g., '1,000,000+') to integer."""
+    if not installs_str:
+        return 0
+    # Remove commas, plus signs, and other non-numeric chars
+    cleaned = ''.join(c for c in installs_str if c.isdigit())
+    return int(cleaned) if cleaned else 0
+
+
 @router.get("/search", response_model=List[AppMetadata])
 async def search_apps(
     query: str = Query(..., min_length=1, max_length=200),
@@ -35,14 +44,21 @@ async def search_apps(
             gp_miner = GooglePlayMiner()
             gp_apps = gp_miner.search(query, limit=limit)
             for app in gp_apps:
+                # Skip apps with missing required fields
+                app_id = app.get("appId")
+                if not app_id:
+                    continue
+                    
+                # Note: Search results don't include ratings count, only installs
+                installs = _parse_installs(app.get("installs", "0"))
                 results.append(AppMetadata(
-                    id=app.get("appId", ""),
-                    title=app.get("title", ""),
-                    developer=app.get("developer", ""),
-                    icon=app.get("icon", ""),
+                    id=app_id,
+                    title=app.get("title", "") or "",
+                    developer=app.get("developer", "") or "",
+                    icon=app.get("icon", "") or "",
                     source="googleplay",
-                    score=app.get("score", 0.0),
-                    ratings_count=app.get("ratings", 0),
+                    score=app.get("score", 0.0) or 0.0,
+                    ratings_count=installs,  # Using installs as proxy for popularity
                 ))
         except Exception as e:
             print(f"[AppsRouter] Google Play error: {e}")
