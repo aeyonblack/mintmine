@@ -8,6 +8,7 @@ import SearchCanvasPanel from '@/components/search/SearchCanvasPanel.vue'
 import SearchLoader from '@/components/search/SearchLoader.vue'
 import AppSelectorModal from '@/components/search/AppSelectorModal.vue'
 import { useSearch } from '@/composables/useSearch'
+import { useReviewPagination } from '@/composables/useReviewPagination'
 import { sortResults, SORT_OPTIONS } from '@/utils/sortResults'
 import type { SourceId, SearchMode, TimeRange, SearchReach } from '@/types/search'
 import { ChevronRight, Feather, Hash, ArrowUp, Star } from 'lucide-vue-next'
@@ -171,9 +172,22 @@ const {
   reset: resetSearch,
 } = useSearch()
 
+// Review pagination composable (for review mining mode)
+const {
+  reviews: paginatedReviews,
+  isLoading: isPaginationLoading,
+  hasMore: hasMoreReviews,
+  error: paginationError,
+  totalLoaded,
+  initialize: initializePagination,
+  loadMore: loadMoreReviews,
+  reset: resetPagination,
+} = useReviewPagination()
+
 // UI state
 const hasSearched = ref(false)
 const showResults = ref(false)
+const usingPagination = ref(false) // Track if we're in pagination mode
 const currentSort = ref('Most Relevant')
 const isTracking = ref(false)
 const sortOptions = SORT_OPTIONS
@@ -229,7 +243,14 @@ const searchKeywords = computed(() => {
 
 // Apply sorting to search results based on current sort selection
 const sortedResults = computed(() => {
-  return sortResults(searchResults.value, currentSort.value)
+  // Use paginated reviews when in pagination mode, otherwise use regular search results
+  const results = usingPagination.value ? paginatedReviews.value : searchResults.value
+  return sortResults(results, currentSort.value)
+})
+
+// Computed loading state (either regular search or pagination)
+const isLoadingResults = computed(() => {
+  return usingPagination.value ? isPaginationLoading.value : isSearching.value
 })
 
 const handleSearch = async () => {
@@ -284,19 +305,39 @@ const handleAppSelection = async (selections: Record<string, string>) => {
   hasSearched.value = true
   showResults.value = false
 
-  // For review mining, we just fetch recent reviews without any topic filtering
-  // Query can be empty since we have targets
-  await executeSearch({
-    query: '',
-    sources: selectedSources.value as SourceId[],
-    mode: selectedMode.value as SearchMode,
-    targets: selections,
-    filters: {
-      subreddits: selectedSubreddits.value,
-      time_range: selectedTimeRange.value,
-      limit_per_source: reachToLimit.value[selectedReach.value],
-    },
-  })
+  // For review mining mode, use pagination instead of streaming search
+  if (selectedMode.value === 'review_mining') {
+    usingPagination.value = true
+
+    // Initialize pagination for each selected source
+    // For now, we'll handle single source (user selects one app at a time)
+    const source = selectedSources.value[0] as 'googleplay' | 'appstore'
+    const appId = selections[source]
+
+    if (appId) {
+      await initializePagination({
+        app_id: appId,
+        source: source,
+      }, 100) // Initial batch: 100 reviews
+
+      showResults.value = true
+    }
+  } else {
+    // Standard search for other modes
+    usingPagination.value = false
+
+    await executeSearch({
+      query: '',
+      sources: selectedSources.value as SourceId[],
+      mode: selectedMode.value as SearchMode,
+      targets: selections,
+      filters: {
+        subreddits: selectedSubreddits.value,
+        time_range: selectedTimeRange.value,
+        limit_per_source: reachToLimit.value[selectedReach.value],
+      },
+    })
+  }
 }
 
 const handleAppSelectorClose = () => {
@@ -430,7 +471,7 @@ watch(selectedMode, (newMode) => {
               :search-modes="searchModes"
               :popular-subreddits="popularSubreddits"
               :has-searched="hasSearched"
-              :results-count="searchResults.length"
+              :results-count="usingPagination ? totalLoaded : searchResults.length"
               :mode-placeholder="MODE_CONFIG[selectedMode].placeholder"
               :allowed-sources="MODE_CONFIG[selectedMode].allowedSources"
               :depth-values="reachToLimit"
@@ -464,7 +505,7 @@ watch(selectedMode, (newMode) => {
               :search-modes="searchModes"
               :popular-subreddits="popularSubreddits"
               :has-searched="hasSearched"
-              :results-count="searchResults.length"
+              :results-count="usingPagination ? totalLoaded : searchResults.length"
               :mode-placeholder="MODE_CONFIG[selectedMode].placeholder"
               :allowed-sources="MODE_CONFIG[selectedMode].allowedSources"
               :depth-values="reachToLimit"
@@ -484,9 +525,9 @@ watch(selectedMode, (newMode) => {
 
           <!-- Search Loader -->
           <SearchLoader
-            :is-loading="isSearching"
-            :source-progress="sourceProgress"
-            :status-message="statusMessage"
+            :is-loading="isLoadingResults"
+            :source-progress="usingPagination ? new Map() : sourceProgress"
+            :status-message="usingPagination ? (isPaginationLoading ? 'Loading reviews...' : '') : statusMessage"
           />
 
           <!-- Results -->
@@ -502,6 +543,38 @@ watch(selectedMode, (newMode) => {
               @save="handleSaveResult"
             />
           </Transition>
+
+          <!-- Infinite Scroll Trigger (Review Mining Mode Only) -->
+          <div
+            v-if="usingPagination && showResults"
+            class="flex flex-col items-center gap-4 py-8"
+          >
+            <!-- Loading indicator -->
+            <div v-if="isPaginationLoading" class="flex items-center gap-3 text-sm text-secondary">
+              <div class="w-4 h-4 border-2 border-info border-t-transparent rounded-full animate-spin" />
+              <span>Loading more reviews...</span>
+            </div>
+
+            <!-- Load More Button -->
+            <button
+              v-else-if="hasMoreReviews"
+              @click="loadMoreReviews(50)"
+              class="px-6 py-3 rounded-xl text-sm font-medium bg-strata-800 hover:bg-strata-700 text-primary border border-strata-700 hover:border-strata-600 transition-all shadow-lg"
+            >
+              Load More Reviews
+            </button>
+
+            <!-- End of results -->
+            <div v-else class="text-sm text-tertiary">
+              All reviews loaded · {{ totalLoaded }} total
+            </div>
+
+            <!-- Progress indicator -->
+            <div class="text-xs text-tertiary">
+              {{ totalLoaded }} reviews loaded
+              <span v-if="hasMoreReviews"> · More available</span>
+            </div>
+          </div>
         </div>
       </Transition>
 
