@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import { X, Check, Search, Star, Loader2 } from 'lucide-vue-next'
-import { generateMockAppCandidates, type AppCandidate } from '@/mocks/appSelectorMocks'
+import { searchApps } from '@/services/apps'
+import { useToast } from '@/composables/useToast'
+import type { AppMetadata } from '@/types/search'
 import AppStoreIcon from '@/assets/apple-app-store-svgrepo-com.svg'
 import GooglePlayIcon from '@/assets/google-play-svgrepo-com.svg'
 
@@ -18,9 +20,11 @@ const emit = defineEmits<{
   (e: 'confirm', selections: Record<string, string>): void
 }>()
 
+const toast = useToast()
+
 // State
 const isLoading = ref(false)
-const candidates = ref<AppCandidate[]>([])
+const candidates = ref<AppMetadata[]>([])
 const selectedApps = ref<Record<string, string>>({}) // source -> app id
 
 // Computed
@@ -49,13 +53,24 @@ const selectedCount = computed(() => {
 const loadCandidates = async () => {
   isLoading.value = true
   
-  // Simulate API delay
-  await new Promise((resolve) => setTimeout(resolve, 800))
-  
-  // Load mock data (replace with API call later)
-  candidates.value = generateMockAppCandidates(props.query, props.sources)
-  
-  isLoading.value = false
+  try {
+    // Call real API - no simulated delays!
+    candidates.value = await searchApps({
+      query: props.query,
+      sources: props.sources.filter(s => s === 'googleplay' || s === 'appstore') as ('googleplay' | 'appstore')[],
+      limit: 5,
+    })
+    
+    if (candidates.value.length === 0) {
+      toast.warning('No apps found matching your search')
+    }
+  } catch (error) {
+    console.error('[AppSelectorModal] API error:', error)
+    toast.error('Failed to search app stores. Please try again.')
+    candidates.value = []
+  } finally {
+    isLoading.value = false
+  }
 }
 
 const selectApp = (source: string, appId: string) => {
@@ -84,10 +99,27 @@ const handleClose = () => {
 }
 
 const formatRatingsCount = (count: number): string => {
-  if (count >= 1000) {
-    return `${(count / 1000).toFixed(1)}K`
+  if (count >= 1_000_000_000) {
+    return `${(count / 1_000_000_000).toFixed(1)}B+`
+  }
+  if (count >= 1_000_000) {
+    return `${(count / 1_000_000).toFixed(1)}M+`
+  }
+  if (count >= 1_000) {
+    return `${(count / 1_000).toFixed(1)}K+`
   }
   return count.toString()
+}
+
+// Track icons that failed to load for proper fallback display
+const failedIcons = ref<Set<string>>(new Set())
+
+const handleIconError = (appId: string) => {
+  failedIcons.value.add(appId)
+}
+
+const shouldShowFallback = (app: AppMetadata) => {
+  return !app.icon || failedIcons.value.has(app.id)
 }
 
 // Watch for modal open
@@ -96,6 +128,7 @@ watch(
   (isOpen) => {
     if (isOpen && hasAppStoreSources.value) {
       selectedApps.value = {}
+      failedIcons.value.clear() // Reset failed icons for fresh load
       loadCandidates()
     }
   },
@@ -178,7 +211,7 @@ onMounted(() => {
                 class="flex-1 flex items-center justify-center py-16"
               >
                 <div class="flex flex-col items-center gap-3">
-                  <Loader2 :size="32" class="text-brand animate-spin" />
+                  <Loader2 :size="32" class="text-info animate-spin" />
                   <p class="text-sm text-muted">Searching app stores...</p>
                 </div>
               </div>
@@ -213,7 +246,7 @@ onMounted(() => {
                       class="group flex items-center gap-4 p-4 rounded-xl border transition-all duration-200"
                       :class="
                         isAppSelected('googleplay', app.id)
-                          ? 'bg-brand/10 border-brand shadow-lg shadow-brand/10'
+                          ? 'bg-info/10 border-info shadow-lg shadow-info/10'
                           : 'bg-strata-800 border-strata-700 hover:border-strata-600 hover:bg-strata-750'
                       "
                     >
@@ -222,16 +255,18 @@ onMounted(() => {
                         class="w-14 h-14 rounded-xl bg-strata-700 flex items-center justify-center overflow-hidden shrink-0 transition-transform duration-200 group-hover:scale-105"
                       >
                         <img
+                          v-if="!shouldShowFallback(app)"
                           :src="app.icon"
                           :alt="app.title"
                           class="w-full h-full object-cover"
-                          onerror="this.style.display='none'"
+                          @error="handleIconError(app.id)"
                         />
-                        <Search
-                          v-if="!app.icon"
-                          :size="24"
-                          class="text-muted"
-                        />
+                        <div
+                          v-else
+                          class="w-full h-full flex items-center justify-center bg-gradient-to-br from-strata-600 to-strata-700"
+                        >
+                          <span class="text-xl font-bold text-muted">{{ app.title.charAt(0).toUpperCase() }}</span>
+                        </div>
                       </div>
 
                       <!-- App Info -->
@@ -244,7 +279,7 @@ onMounted(() => {
                             <span class="text-xs text-secondary">{{ app.score.toFixed(1) }}</span>
                           </div>
                           <span class="text-xs text-subtle">•</span>
-                          <span class="text-xs text-muted">{{ formatRatingsCount(app.ratingsCount) }} ratings</span>
+                          <span class="text-xs text-muted">{{ formatRatingsCount(app.ratings_count) }} installs</span>
                         </div>
                       </div>
 
@@ -253,7 +288,7 @@ onMounted(() => {
                         class="w-6 h-6 rounded-full shrink-0 flex items-center justify-center transition-all duration-200"
                         :class="
                           isAppSelected('googleplay', app.id)
-                            ? 'bg-brand'
+                            ? 'bg-info'
                             : 'border-2 border-strata-600 group-hover:border-strata-500'
                         "
                       >
@@ -285,7 +320,7 @@ onMounted(() => {
                       class="group flex items-center gap-4 p-4 rounded-xl border transition-all duration-200"
                       :class="
                         isAppSelected('appstore', app.id)
-                          ? 'bg-brand/10 border-brand shadow-lg shadow-brand/10'
+                          ? 'bg-info/10 border-info shadow-lg shadow-info/10'
                           : 'bg-strata-800 border-strata-700 hover:border-strata-600 hover:bg-strata-750'
                       "
                     >
@@ -294,16 +329,18 @@ onMounted(() => {
                         class="w-14 h-14 rounded-xl bg-strata-700 flex items-center justify-center overflow-hidden shrink-0 transition-transform duration-200 group-hover:scale-105"
                       >
                         <img
+                          v-if="!shouldShowFallback(app)"
                           :src="app.icon"
                           :alt="app.title"
                           class="w-full h-full object-cover"
-                          onerror="this.style.display='none'"
+                          @error="handleIconError(app.id)"
                         />
-                        <Search
-                          v-if="!app.icon"
-                          :size="24"
-                          class="text-muted"
-                        />
+                        <div
+                          v-else
+                          class="w-full h-full flex items-center justify-center bg-gradient-to-br from-strata-600 to-strata-700"
+                        >
+                          <span class="text-xl font-bold text-muted">{{ app.title.charAt(0).toUpperCase() }}</span>
+                        </div>
                       </div>
 
                       <!-- App Info -->
@@ -316,7 +353,7 @@ onMounted(() => {
                             <span class="text-xs text-secondary">{{ app.score.toFixed(1) }}</span>
                           </div>
                           <span class="text-xs text-subtle">•</span>
-                          <span class="text-xs text-muted">{{ formatRatingsCount(app.ratingsCount) }} ratings</span>
+                          <span class="text-xs text-muted">{{ formatRatingsCount(app.ratings_count) }} ratings</span>
                         </div>
                       </div>
 
@@ -325,7 +362,7 @@ onMounted(() => {
                         class="w-6 h-6 rounded-full shrink-0 flex items-center justify-center transition-all duration-200"
                         :class="
                           isAppSelected('appstore', app.id)
-                            ? 'bg-brand'
+                            ? 'bg-info'
                             : 'border-2 border-strata-600 group-hover:border-strata-500'
                         "
                       >
@@ -352,33 +389,36 @@ onMounted(() => {
             </Transition>
 
             <!-- Footer -->
-            <div class="flex items-center justify-between px-6 py-4 border-t border-strata-700 bg-strata-800/50">
-              <p class="text-sm text-muted">
-                <span v-if="selectedCount > 0">
-                  {{ selectedCount }} app{{ selectedCount > 1 ? 's' : '' }} selected
-                </span>
-                <span v-else>Select at least one app to continue</span>
-              </p>
+            <div class="flex flex-col gap-4 px-6 py-4 border-t border-strata-700 bg-strata-800/50">
+              <!-- Action Bar -->
+              <div class="flex items-center justify-between pt-2 border-t border-strata-700/50">
+                <p class="text-sm text-muted">
+                  <span v-if="selectedCount > 0">
+                    {{ selectedCount }} app{{ selectedCount > 1 ? 's' : '' }} selected
+                  </span>
+                  <span v-else>Select at least one app to continue</span>
+                </p>
 
-              <div class="flex items-center gap-3">
-                <button
-                  @click="handleClose"
-                  class="px-4 py-2 rounded-xl text-sm font-medium text-secondary hover:text-primary hover:bg-strata-700 transition-all"
-                >
-                  Cancel
-                </button>
-                <button
-                  @click="handleConfirm"
-                  :disabled="!canConfirm"
-                  class="px-5 py-2 rounded-xl text-sm font-medium transition-all"
-                  :class="
-                    canConfirm
-                      ? 'bg-brand hover:bg-brand-bright text-strata-900 shadow-lg shadow-brand/20'
-                      : 'bg-strata-700 text-subtle cursor-not-allowed'
-                  "
-                >
-                  Analyze Selected
-                </button>
+                <div class="flex items-center gap-3">
+                  <button
+                    @click="handleClose"
+                    class="px-4 py-2 rounded-xl text-sm font-medium text-secondary hover:text-primary hover:bg-strata-700 transition-all"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    @click="handleConfirm"
+                    :disabled="!canConfirm"
+                    class="px-5 py-2 rounded-xl text-sm font-medium transition-all"
+                    :class="
+                      canConfirm
+                        ? 'bg-info hover:bg-info-light text-white shadow-lg shadow-info/20'
+                        : 'bg-strata-700 text-subtle cursor-not-allowed'
+                    "
+                  >
+                    Analyze Selected
+                  </button>
+                </div>
               </div>
             </div>
           </div>
