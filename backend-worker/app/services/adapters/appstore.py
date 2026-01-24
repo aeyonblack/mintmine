@@ -34,6 +34,7 @@ class AppleAppStoreAdapter(SourceAdapter):
         if target_id:
             app_details = miner.get_app_details(target_id)
             app_name = app_details.name if app_details else target_id
+            app_icon = app_details.icon_url if app_details else None
 
             # Fetch exactly the number of reviews requested
             print(f"[AppleAppStoreAdapter] Fetching {filters.limit_per_source} most recent reviews for {app_name}")
@@ -41,26 +42,27 @@ class AppleAppStoreAdapter(SourceAdapter):
             print(f"[AppleAppStoreAdapter] Retrieved {len(reviews)} reviews")
 
             for review in reviews:
-                results.append(self._to_normalized(review, app_name))
+                results.append(self._to_normalized(review, app_name, app_icon))
             return results
         
         # Default behavior: Search for apps, then scrape reviews
         apps = miner.search(query=query, limit=self.MAX_APPS)
-        
+
         for app_info in apps[:self.MAX_APPS]:
             app_id = app_info.get("appId") or app_info.get("trackId") or app_info.get("app_id")
             app_name = app_info.get("title") or app_info.get("trackName", "Unknown App")
-            
+            app_icon = app_info.get("icon")
+
             if not app_id:
                 continue
-            
+
             reviews = miner.get_reviews(
                 app_id=str(app_id),
                 count=self.REVIEWS_PER_APP
             )
-            
+
             for review in reviews:
-                results.append(self._to_normalized(review, app_name))
+                results.append(self._to_normalized(review, app_name, app_icon))
                 
                 if len(results) >= filters.limit_per_source:
                     break
@@ -70,17 +72,28 @@ class AppleAppStoreAdapter(SourceAdapter):
         
         return results
     
-    def _to_normalized(self, review, app_name: str) -> NormalizedResult:
+    def _to_normalized(self, review, app_name: str, app_icon: str = None) -> NormalizedResult:
         """Convert AppleAppStoreReview to NormalizedResult."""
         review_dict = review.to_dict()
-        
+
         # Parse date
         date_str = review_dict.get("date", "")
         try:
             date = datetime.fromisoformat(date_str.replace("Z", "+00:00"))
         except (ValueError, AttributeError):
             date = datetime.now()
-        
+
+        metadata = {
+            "app_name": app_name,
+            "rating": review_dict.get("rating", 0),
+            "is_high_intent": review_dict.get("is_high_intent", False),
+            "sentiment": review_dict.get("sentiment")
+        }
+
+        # Include app icon if available
+        if app_icon:
+            metadata["app_icon"] = app_icon
+
         return NormalizedResult(
             id=f"appstore-{review_dict['review_id']}",
             source="appstore",
@@ -95,11 +108,6 @@ class AppleAppStoreAdapter(SourceAdapter):
                 upvotes=review_dict.get("vote_count", 0),
                 comments=0
             ),
-            metadata={
-                "app_name": app_name,
-                "rating": review_dict.get("rating", 0),
-                "is_high_intent": review_dict.get("is_high_intent", False),
-                "sentiment": review_dict.get("sentiment")
-            }
+            metadata=metadata
         )
 
