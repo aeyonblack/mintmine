@@ -133,38 +133,63 @@ class KeywordPipeline(SearchPipeline):
     """
     
     async def execute(
-        self, 
+        self,
         request: UnifiedSearchRequest,
         on_progress: Optional[ProgressCallback] = None,
     ) -> UnifiedSearchResponse:
         import time
         start_time = time.time()
         filters = request.get_filters()
-        
+
         # 1. Fetch (with progress callback)
         source_results = await self.fetcher.fetch_all(
-            request.query, 
-            request.sources, 
+            request.query,
+            request.sources,
             filters,
             targets=request.targets,
             on_progress=on_progress,
         )
-        
+
         # Aggregate
         all_results = []
         for sr in source_results:
             all_results.extend(sr.results)
-        
-        # Emit processing phase
+
+        # For review mining with targets, skip aggressive filtering
+        # User wants exactly what they requested
+        is_targeted_review_mining = request.targets and request.mode == "review_mining"
+
+        if is_targeted_review_mining:
+            # Only do strict deduplication (source+ID only, preserve similar content)
+            if on_progress:
+                await on_progress(create_event(
+                    SearchEventType.PROCESSING,
+                    message="Finalizing results..."
+                ))
+
+            all_results = self.deduplicator.deduplicate(all_results, strict_only=True)
+            all_results = self._sort_results(all_results, filters.sort)
+
+            elapsed_ms = int((time.time() - start_time) * 1000)
+
+            return self._build_response(
+                request,
+                all_results,
+                source_results,
+                elapsed_ms,
+                f"Review Mining: {len(all_results)} reviews"
+            )
+
+        # Standard keyword search with full filtering pipeline
         if on_progress:
             await on_progress(create_event(
                 SearchEventType.PROCESSING,
                 message="Deduplicating results..."
             ))
-            
+
         # 2. Deduplicate (Strict)
         all_results = self.deduplicator.deduplicate(all_results)
-        
+
         # 3. Filter (Pattern/Quality)
         target_count = filters.limit_per_source * len(request.sources)
         filtered_result = self.result_filter.filter_with_progressive_relaxation(
@@ -173,22 +198,22 @@ class KeywordPipeline(SearchPipeline):
             target_count=target_count
         )
         all_results = filtered_result.results
-        
+
         if on_progress:
             await on_progress(create_event(
                 SearchEventType.PROCESSING,
                 message="Analyzing for duplicates..."
             ))
-        
+
         # 4. Semantic Deduplication (Remove near-duplicates)
         semantic_result = self.semantic.deduplicate(all_results, threshold=0.90)
         all_results = semantic_result.results
-        
+
         # 5. Sort
         all_results = self._sort_results(all_results, filters.sort)
-        
+
         elapsed_ms = int((time.time() - start_time) * 1000)
-        
+
         # Build metadata message
         msg_parts = [
             f"Found {len(all_results)} results",
@@ -196,12 +221,12 @@ class KeywordPipeline(SearchPipeline):
         ]
         if semantic_result.duplicates_removed > 0:
             msg_parts.append(f"sem_dupes={semantic_result.duplicates_removed}")
-            
+
         return self._build_response(
-            request, 
-            all_results, 
-            source_results, 
-            elapsed_ms, 
+            request,
+            all_results,
+            source_results,
+            elapsed_ms,
             ", ".join(msg_parts)
         )
         
