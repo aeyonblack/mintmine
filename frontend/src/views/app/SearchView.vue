@@ -309,17 +309,16 @@ const handleAppSelection = async (selections: Record<string, string>) => {
   if (selectedMode.value === 'review_mining') {
     usingPagination.value = true
 
-    // Initialize pagination for each selected source
-    // For now, we'll handle single source (user selects one app at a time)
-    const source = selectedSources.value[0] as 'googleplay' | 'appstore'
-    const appId = selections[source]
-
-    if (appId) {
-      await initializePagination({
+    // Build source configs for all selected sources
+    const sourceConfigs = Object.entries(selections)
+      .map(([source, appId]) => ({
         app_id: appId,
-        source: source,
-      }, 100) // Initial batch: 100 reviews
+        source: source as 'googleplay' | 'appstore',
+      }))
+      .filter((config) => config.app_id) // Only include sources with app IDs
 
+    if (sourceConfigs.length > 0) {
+      await initializePagination(sourceConfigs, 100) // Initial batch: 100 reviews
       showResults.value = true
     }
   } else {
