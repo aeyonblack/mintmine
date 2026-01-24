@@ -36,6 +36,7 @@ class SearchOrchestrator:
             "keyword": KeywordPipeline(),
             "conversation": HybridPipeline(),
             "hybrid": HybridPipeline(),
+            "review_mining": KeywordPipeline(),
         }
     
     async def search(self, request: UnifiedSearchRequest) -> UnifiedSearchResponse:
