@@ -35,6 +35,9 @@ const props = defineProps<{
   popularSubreddits: string[]
   hasSearched: boolean
   resultsCount: number
+  modePlaceholder?: string
+  allowedSources?: string[]
+  depthValues?: { quick: number; standard: number; deep: number }
 }>()
 
 const emit = defineEmits<{
@@ -78,11 +81,14 @@ const timeRangeOptions: { id: TimeRange; label: string; short: string }[] = [
 ]
 
 // Reach (result depth) options with descriptions
-const reachOptions: { id: SearchReach; name: string; description: string; count: string; icon: typeof Rocket }[] = [
-  { id: 'quick', name: 'Quick', description: 'Top results from each source', count: '~50', icon: Rocket },
-  { id: 'standard', name: 'Standard', description: 'Balanced exploration', count: '~100', icon: Layers },
-  { id: 'deep', name: 'Deep', description: 'Exhaustive semantic search', count: '~500', icon: Search },
-]
+const reachOptions = computed(() => {
+  const depths = props.depthValues || { quick: 50, standard: 100, deep: 500 }
+  return [
+    { id: 'quick', name: 'Quick', description: 'Top results from each source', count: `~${depths.quick}`, icon: Rocket },
+    { id: 'standard', name: 'Standard', description: 'Balanced exploration', count: `~${depths.standard}`, icon: Layers },
+    { id: 'deep', name: 'Deep', description: 'Exhaustive semantic search', count: `~${depths.deep}`, icon: Search },
+  ] as { id: SearchReach; name: string; description: string; count: string; icon: typeof Rocket }[]
+})
 
 // Combined compact label for button display
 const filtersLabelCompact = computed(() => {
@@ -98,6 +104,9 @@ const filtersLabelCompact = computed(() => {
 const isRedditSelected = computed(() => selectedSources.value.includes('reddit'))
 
 const currentPlaceholder = computed(() => {
+  if (props.modePlaceholder) {
+    return props.modePlaceholder
+  }
   if (selectedMode.value === 'keyword') {
     return 'Enter keywords separated by semicolons (e.g. project management; productivity)'
   }
@@ -108,6 +117,12 @@ const currentModeName = computed(() => {
   const mode = props.searchModes.find((m) => m.id === selectedMode.value)
   return mode?.name || 'Mode'
 })
+
+// Check if a source is allowed in the current mode
+const isSourceAllowed = (sourceId: string) => {
+  if (!props.allowedSources || props.allowedSources.length === 0) return true
+  return props.allowedSources.includes(sourceId)
+}
 
 const filteredSubreddits = computed(() => {
   if (!subredditSearch.value) return props.popularSubreddits
@@ -147,6 +162,9 @@ const canSearch = computed(() => {
 })
 
 const toggleSource = (sourceId: string) => {
+  // Don't allow toggling disabled sources
+  if (!isSourceAllowed(sourceId)) return
+  
   const index = selectedSources.value.indexOf(sourceId)
   if (index > -1) {
     selectedSources.value.splice(index, 1)
@@ -458,22 +476,27 @@ onBeforeUnmount(() => {
                       v-for="source in availableSources"
                       :key="source.id"
                       @click.stop="toggleSource(source.id)"
-                      class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary text-secondary"
+                      class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all"
+                      :class="[
+                        isSourceAllowed(source.id) 
+                          ? 'hover:bg-strata-700 hover:text-primary text-secondary cursor-pointer' 
+                          : 'opacity-40 cursor-not-allowed text-muted'
+                      ]"
                     >
-                      <!-- Source Icon with grayscale effect -->
+                      <!-- Source Icon with grayscale for disallowed sources -->
                       <div class="w-5 h-5 shrink-0 flex items-center justify-center">
                         <img
                           v-if="source.iconType === 'image'"
                           :src="source.icon"
                           :alt="source.name"
                           class="w-5 h-5 object-contain transition-all duration-200"
-                          :class="{ 'grayscale': !isSourceSelected(source.id) }"
+                          :class="{ 'grayscale': !isSourceAllowed(source.id) }"
                         />
                         <svg
                           v-else-if="source.icon === 'hn'"
                           viewBox="0 0 24 24"
                           class="w-5 h-5 transition-all duration-200"
-                          :class="isSourceSelected(source.id) ? 'text-[#FF6600]' : 'text-gray-500 grayscale'"
+                          :class="!isSourceAllowed(source.id) ? 'text-gray-500 grayscale' : 'text-[#FF6600]'"
                           fill="currentColor"
                         >
                           <path
@@ -481,8 +504,12 @@ onBeforeUnmount(() => {
                           />
                         </svg>
                       </div>
-                      <span class="text-sm flex-1 font-medium">{{ source.name }}</span>
-                      <div class="w-5 h-5 shrink-0 flex items-center justify-center">
+
+                      <!-- Source Name -->
+                      <span class="flex-1 text-sm font-medium">{{ source.name }}</span>
+
+                      <!-- Checkbox (show for allowed sources only) -->
+                      <div v-if="isSourceAllowed(source.id)" class="w-5 h-5 shrink-0 flex items-center justify-center">
                         <div
                           v-if="isSourceSelected(source.id)"
                           class="w-5 h-5 rounded-md bg-info flex items-center justify-center"
@@ -508,7 +535,7 @@ onBeforeUnmount(() => {
                   }"
                 >
                   <div class="p-2">
-                    <div class="px-3 py-2 text-xs font-semibold uppercase text-muted">Search Mode</div>
+                    <!-- <div class="px-3 py-2 text-xs font-semibold uppercase text-muted">Search Mode</div> -->
                     <div class="space-y-1">
                       <button
                         v-for="mode in searchModes"
