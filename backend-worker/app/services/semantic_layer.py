@@ -43,32 +43,49 @@ class SemanticLayer:
         deduped = semantic.deduplicate(results, threshold=0.90)
     """
     
-    MODEL_NAME = "all-mpnet-base-v2"
+    MODEL_ALIASES = {
+        "mpnet": "all-mpnet-base-v2",
+        "minilm": "all-MiniLM-L6-v2",
+    }
+    DEFAULT_MODEL = "mpnet"
     
     def __init__(self):
-        self._model = None
+        self._models = {}
     
-    @property
-    def model(self):
-        """Lazy-load the model to avoid startup overhead."""
-        if self._model is None:
+    def get_model(self, model_name: str = "mpnet"):
+        """
+        Get or lazy-load a specific model.
+        
+        Args:
+            model_name: "mpnet" (default) or "minilm"
+        """
+        # Resolve alias if present
+        full_name = self.MODEL_ALIASES.get(model_name, model_name)
+        
+        if full_name not in self._models:
             try:
                 from sentence_transformers import SentenceTransformer
-                logger.info(f"Loading embedding model: {self.MODEL_NAME}")
-                self._model = SentenceTransformer(self.MODEL_NAME)
-                logger.info("Embedding model loaded successfully")
+                logger.info(f"Loading embedding model: {full_name}")
+                self._models[full_name] = SentenceTransformer(full_name)
+                logger.info(f"Embedding model {full_name} loaded successfully")
             except ImportError:
                 logger.error("sentence-transformers not installed")
                 raise ImportError(
                     "sentence-transformers is required for semantic features. "
                     "Install with: pip install sentence-transformers"
                 )
-        return self._model
+        return self._models[full_name]
+    
+    @property
+    def model(self):
+        """Deprecated property for backward compatibility (returns default)."""
+        return self.get_model(self.DEFAULT_MODEL)
     
     def deduplicate(
         self,
         results: List[NormalizedResult],
         threshold: float = 0.90,
+        model: str = "mpnet",
     ) -> SemanticDedupeResult:
         """
         Remove semantically duplicate results.
@@ -80,6 +97,7 @@ class SemanticLayer:
         Args:
             results: List of normalized search results
             threshold: Similarity threshold (0.0-1.0). Default 0.90 is strict.
+            model: Model to use for embeddings ("mpnet" or "minilm")
         
         Returns:
             SemanticDedupeResult with deduplicated results and metadata
@@ -94,7 +112,7 @@ class SemanticLayer:
         
         # Generate embeddings for all results
         texts = [self._get_text_for_embedding(r) for r in results]
-        embeddings = self._encode_batch(texts)
+        embeddings = self._encode_batch(texts, model_name=model)
         
         if embeddings is None:
             # Fallback: return original results if encoding fails
@@ -133,10 +151,11 @@ class SemanticLayer:
         # Normalize whitespace
         return " ".join(text.lower().split())
     
-    def _encode_batch(self, texts: List[str]) -> Optional[np.ndarray]:
+    def _encode_batch(self, texts: List[str], model_name: str = "mpnet") -> Optional[np.ndarray]:
         """Encode a batch of texts into embeddings."""
         try:
-            embeddings = self.model.encode(
+            model = self.get_model(model_name)
+            embeddings = model.encode(
                 texts,
                 convert_to_numpy=True,
                 normalize_embeddings=True,  # Normalize for cosine similarity
@@ -203,19 +222,21 @@ class SemanticLayer:
         self,
         query: str,
         results: List[NormalizedResult],
+        model: str = "mpnet",
     ) -> List[NormalizedResult]:
         """
         Rank results by cosine similarity to the query.
         
         Returns a new list of results sorted by semantic relevance.
         """
-        ranked_with_scores = self.rank_with_scores(query, results)
+        ranked_with_scores = self.rank_with_scores(query, results, model=model)
         return [r for r, _ in ranked_with_scores]
     
     def rank_with_scores(
         self,
         query: str,
         results: List[NormalizedResult],
+        model: str = "mpnet",
     ) -> List[Tuple[NormalizedResult, float]]:
         """
         Rank results by cosine similarity and return with scores.
@@ -226,14 +247,14 @@ class SemanticLayer:
             return []
             
         # 1. Embed Query
-        query_embedding = self._encode_batch([query])
+        query_embedding = self._encode_batch([query], model_name=model)
         if query_embedding is None:
             logger.warning("Query embedding failed, returning original order")
             return [(r, 0.0) for r in results]
             
         # 2. Embed Results
         texts = [self._get_text_for_embedding(r) for r in results]
-        result_embeddings = self._encode_batch(texts)
+        result_embeddings = self._encode_batch(texts, model_name=model)
         if result_embeddings is None:
             logger.warning("Result embedding failed, returning original order")
             return [(r, 0.0) for r in results]
@@ -252,13 +273,14 @@ class SemanticLayer:
         query: str,
         results: List[NormalizedResult],
         threshold: float = 0.35,
+        model: str = "mpnet",
     ) -> List[NormalizedResult]:
         """
         Filter results by semantic similarity threshold.
         
         Returns only results with similarity >= threshold.
         """
-        scored = self.rank_with_scores(query, results)
+        scored = self.rank_with_scores(query, results, model=model)
         
         filtered = [(r, s) for r, s in scored if s >= threshold]
         
