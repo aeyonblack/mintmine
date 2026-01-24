@@ -10,7 +10,7 @@ import AppSelectorModal from '@/components/search/AppSelectorModal.vue'
 import { useSearch } from '@/composables/useSearch'
 import { sortResults, SORT_OPTIONS } from '@/utils/sortResults'
 import type { SourceId, SearchMode, TimeRange, SearchReach } from '@/types/search'
-import { ChevronRight, Feather, Hash, ArrowUp } from 'lucide-vue-next'
+import { ChevronRight, Feather, Hash, ArrowUp, Star } from 'lucide-vue-next'
 import RedditIcon from '@/assets/reddit-color-svgrepo-com.svg'
 import AppStoreIcon from '@/assets/apple-app-store-svgrepo-com.svg'
 import GooglePlayIcon from '@/assets/google-play-svgrepo-com.svg'
@@ -92,22 +92,47 @@ const availableSources = [
 const selectedSources = ref<string[]>(['reddit'])
 
 // Search modes
+// Mode configuration: sources and depth values
+const MODE_CONFIG = {
+  keyword: {
+    allowedSources: ['reddit', 'hackernews', 'producthunt'] as SourceId[],
+    depthValues: { quick: 50, standard: 100, deep: 500 },
+    placeholder: 'Enter keywords to track (e.g., "invoicing", "email marketing")',
+  },
+  conversation: {
+    allowedSources: ['reddit', 'hackernews', 'producthunt'] as SourceId[],
+    depthValues: { quick: 50, standard: 100, deep: 500 },
+    placeholder: 'Ask a question in natural language',
+  },
+  review_mining: {
+    allowedSources: ['googleplay', 'appstore'] as SourceId[],
+    depthValues: { quick: 100, standard: 250, deep: 500 },
+    placeholder: 'Enter app name or category (e.g., "Notion", "budgeting app")',
+  },
+} as const
+
 const searchModes = [
   {
-    id: 'keyword',
+    id: 'keyword' as const,
     name: 'Keyword',
     description: 'Search using multiple keywords',
     icon: Hash,
   },
   {
-    id: 'conversation',
+    id: 'conversation' as const,
     name: 'Conversation',
     description: 'Ask questions in natural language',
     icon: Feather,
   },
+  {
+    id: 'review_mining' as const,
+    name: 'Review Mining',
+    description: 'Analyze app store reviews for insights',
+    icon: Star,
+  },
 ]
 
-const selectedMode = ref('keyword')
+const selectedMode = ref<SearchMode>('keyword')
 
 // Popular subreddits
 const popularSubreddits = [
@@ -129,12 +154,11 @@ const selectedSubreddits = ref<string[]>([])
 const selectedTimeRange = ref<TimeRange>('week')
 const selectedReach = ref<SearchReach>('standard')
 
-// Map reach to limit_per_source
-const reachToLimit: Record<SearchReach, number> = {
-  quick: 50,
-  standard: 100,
-  deep: 500,
-}
+// Map reach to limit_per_source (mode-specific)
+const reachToLimit = computed(() => {
+  const config = MODE_CONFIG[selectedMode.value]
+  return config.depthValues
+})
 
 // Search composable
 const {
@@ -176,6 +200,7 @@ const activeCanvasTab = ref(canvasTabs[0]?.id ?? 'trends')
 // App Selector Modal state
 const appSelectorOpen = ref(false)
 const selectedAppTargets = ref<Record<string, string>>({})
+const effectiveQuery = ref('') // Stores computed query for modal
 
 // Check if app stores are selected
 const hasAppStoreSources = computed(() => {
@@ -208,6 +233,7 @@ const sortedResults = computed(() => {
 })
 
 const handleSearch = async () => {
+  // Construct effective query based on mode
   let query = searchQuery.value
   if (selectedMode.value === 'keyword') {
     // Add current keyword if any
@@ -218,8 +244,17 @@ const handleSearch = async () => {
     query = allKeywords.join('; ')
   }
 
-  // If app stores are selected, show the app selector modal first
-  if (hasAppStoreSources.value && Object.keys(selectedAppTargets.value).length === 0) {
+  // Validate query is not empty
+  if (!query.trim()) {
+    return
+  }
+
+  // Store effective query for app selector modal
+  effectiveQuery.value = query
+
+  // If app stores are selected, ALWAYS show the app selector modal first
+  // This lets users pick which apps to analyze for every search
+  if (hasAppStoreSources.value) {
     appSelectorOpen.value = true
     return
   }
@@ -236,17 +271,32 @@ const handleSearch = async () => {
     filters: {
       subreddits: selectedSubreddits.value,
       time_range: selectedTimeRange.value,
-      limit_per_source: reachToLimit[selectedReach.value],
+      limit_per_source: reachToLimit.value[selectedReach.value],
     },
   })
 }
 
-const handleAppSelection = (selections: Record<string, string>) => {
+const handleAppSelection = async (selections: Record<string, string>) => {
   selectedAppTargets.value = selections
   appSelectorOpen.value = false
-  
-  // Now proceed with search
-  handleSearch()
+
+  // Proceed directly with search (don't call handleSearch which would reopen modal)
+  hasSearched.value = true
+  showResults.value = false
+
+  // For review mining, we just fetch recent reviews without any topic filtering
+  // Query can be empty since we have targets
+  await executeSearch({
+    query: '',
+    sources: selectedSources.value as SourceId[],
+    mode: selectedMode.value as SearchMode,
+    targets: selections,
+    filters: {
+      subreddits: selectedSubreddits.value,
+      time_range: selectedTimeRange.value,
+      limit_per_source: reachToLimit.value[selectedReach.value],
+    },
+  })
 }
 
 const handleAppSelectorClose = () => {
@@ -314,6 +364,15 @@ onBeforeUnmount(() => {
     mainElement.removeEventListener('scroll', handleScroll)
   }
 })
+
+// Watch for mode changes and reset sources to allowed defaults
+watch(selectedMode, (newMode) => {
+  const config = MODE_CONFIG[newMode]
+  // Reset to first allowed source for the new mode if available
+  if (config.allowedSources.length > 0) {
+    selectedSources.value = [config.allowedSources[0]]
+  }
+})
 </script>
 
 <template>
@@ -372,6 +431,9 @@ onBeforeUnmount(() => {
               :popular-subreddits="popularSubreddits"
               :has-searched="hasSearched"
               :results-count="searchResults.length"
+              :mode-placeholder="MODE_CONFIG[selectedMode].placeholder"
+              :allowed-sources="MODE_CONFIG[selectedMode].allowedSources"
+              :depth-values="reachToLimit"
               @search="handleSearch"
             />
           </div>
@@ -403,6 +465,9 @@ onBeforeUnmount(() => {
               :popular-subreddits="popularSubreddits"
               :has-searched="hasSearched"
               :results-count="searchResults.length"
+              :mode-placeholder="MODE_CONFIG[selectedMode].placeholder"
+              :allowed-sources="MODE_CONFIG[selectedMode].allowedSources"
+              :depth-values="reachToLimit"
               @search="handleSearch"
             />
 
@@ -453,7 +518,7 @@ onBeforeUnmount(() => {
       <!-- App Selector Modal -->
       <AppSelectorModal
         :open="appSelectorOpen"
-        :query="searchQuery"
+        :query="effectiveQuery"
         :sources="appStoreSources"
         @close="handleAppSelectorClose"
         @confirm="handleAppSelection"
