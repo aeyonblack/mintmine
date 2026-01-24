@@ -7,7 +7,7 @@ These models provide a consistent interface regardless of the source.
 
 from datetime import datetime
 from typing import Optional, Literal, Dict
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class Engagement(BaseModel):
@@ -65,12 +65,12 @@ class AppMetadata(BaseModel):
 
 class UnifiedSearchRequest(BaseModel):
     """Request to search across multiple platforms."""
-    query: str = Field(min_length=1, max_length=500)
+    query: str = Field(min_length=0, max_length=500, description="Search query or topics (semicolon-separated). Can be empty for review mining when targets are specified.")
     sources: list[str] = Field(
         min_length=1,
         description="Platforms to search: reddit, hackernews, googleplay, appstore, producthunt"
     )
-    mode: Literal["keyword", "conversation"] = "keyword"
+    mode: Literal["keyword", "conversation", "review_mining"] = "keyword"
     profile: Literal["balanced", "competitor_spy", "problem_hunter"] = Field(
         default="balanced",
         description="Search profile for Hybrid mode: balanced (50/50), competitor_spy (80% keyword), problem_hunter (70% semantic)"
@@ -80,7 +80,17 @@ class UnifiedSearchRequest(BaseModel):
         description="Explicit app IDs to scrape, keyed by source. Example: {'googleplay': 'com.obsidian', 'appstore': '155799'}"
     )
     filters: Optional[SearchFilters] = None
-    
+
+    @model_validator(mode='after')
+    def validate_query_or_targets(self) -> 'UnifiedSearchRequest':
+        """Ensure that if query is empty, targets must be provided (for review mining)."""
+        if not self.query.strip() and not self.targets:
+            raise ValueError(
+                "Either 'query' must be non-empty or 'targets' must be specified. "
+                "For review mining without topic filters, provide targets with an empty query."
+            )
+        return self
+
     def get_filters(self) -> SearchFilters:
         """Return filters with defaults applied."""
         return self.filters or SearchFilters()
