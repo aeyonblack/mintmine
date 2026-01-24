@@ -19,7 +19,7 @@ export type SearchReach = 'quick' | 'standard' | 'deep'
 
 export type SortOption = 'relevance' | 'date' | 'engagement'
 
-export type SearchMode = 'keyword' | 'conversation'
+export type SearchMode = 'keyword' | 'conversation' | 'review_mining'
 
 export type SearchProfile = 'balanced' | 'competitor_spy' | 'problem_hunter'
 
