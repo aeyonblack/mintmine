@@ -34,7 +34,12 @@ class AppleAppStoreAdapter(SourceAdapter):
         if target_id:
             app_details = miner.get_app_details(target_id)
             app_name = app_details.name if app_details else target_id
+
+            # Fetch exactly the number of reviews requested
+            print(f"[AppleAppStoreAdapter] Fetching {filters.limit_per_source} most recent reviews for {app_name}")
             reviews = miner.get_reviews(app_id=target_id, count=filters.limit_per_source)
+            print(f"[AppleAppStoreAdapter] Retrieved {len(reviews)} reviews")
+
             for review in reviews:
                 results.append(self._to_normalized(review, app_name))
             return results
