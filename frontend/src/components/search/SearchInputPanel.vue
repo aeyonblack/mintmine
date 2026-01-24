@@ -688,8 +688,8 @@ onBeforeUnmount(() => {
 
           <!-- Right: Filters + Search Button -->
           <div class="flex items-center gap-2 flex-shrink-0">
-            <!-- Filters Dropdown (Time + Reach) -->
-            <div class="relative dropdown-filters">
+            <!-- Filters Dropdown (Time + Reach) - Hidden in review mining mode -->
+            <div v-if="selectedMode !== 'review_mining'" class="relative dropdown-filters">
               <button
                 ref="filtersButtonRef"
                 @click.stop="toggleFiltersPopup"
