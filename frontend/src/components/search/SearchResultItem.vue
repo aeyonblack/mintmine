@@ -254,7 +254,10 @@ const formatNumber = (num: number | undefined | null) => {
           <Shield :size="12" class="text-info" />
           <span>Verified</span>
         </span>
-        <span class="text-tertiary">{{ result.metadata?.appName || result.metadata?.app_name || '' }}</span>
+        <span class="text-tertiary flex items-center gap-1.5">
+          <img v-if="result.metadata?.app_icon" :src="result.metadata.app_icon" alt="App icon" class="w-4 h-4 rounded" />
+          {{ result.metadata?.appName || result.metadata?.app_name || '' }}
+        </span>
         <span>by {{ result.author || 'unknown' }}</span>
         <span>{{ formatDate(result.date) }}</span>
       </template>
@@ -269,7 +272,10 @@ const formatNumber = (num: number | undefined | null) => {
           <Shield :size="12" class="text-info" />
           <span>Verified</span>
         </span>
-        <span class="text-tertiary">{{ result.metadata?.appName || result.metadata?.app_name || '' }}</span>
+        <span class="text-tertiary flex items-center gap-1.5">
+          <img v-if="result.metadata?.app_icon" :src="result.metadata.app_icon" alt="App icon" class="w-4 h-4 rounded" />
+          {{ result.metadata?.appName || result.metadata?.app_name || '' }}
+        </span>
         <span>by {{ result.author || 'unknown' }}</span>
         <span>{{ formatDate(result.date) }}</span>
       </template>
