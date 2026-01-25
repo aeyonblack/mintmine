@@ -42,6 +42,7 @@ const emit = defineEmits<{
   (e: 'brushSelected', params: { start: Date; end: Date }): void
   (e: 'click', params: unknown): void
   (e: 'legendSelectChanged', params: { name: string; selected: Record<string, boolean> }): void
+  (e: 'dataZoom', params: unknown): void
 }>()
 
 const chartRef = ref<HTMLDivElement>()
@@ -81,7 +82,11 @@ onMounted(() => {
       selected: legendParams.selected,
     })
   })
-  
+
+  chartInstance.on('dataZoom', (params: unknown) => {
+    emit('dataZoom', params)
+  })
+
   // Add resize observer
   const observer = new ResizeObserver(() => {
     chart.value?.resize()
