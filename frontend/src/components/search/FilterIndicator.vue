@@ -32,14 +32,14 @@ function handleClearAll() {
 
 <template>
   <Transition
-    enter-active-class="transition-all duration-300 ease-out"
-    leave-active-class="transition-all duration-200 ease-in"
-    enter-from-class="opacity-0 -translate-y-1"
-    leave-to-class="opacity-0 -translate-y-1"
+    enter-active-class="transition-opacity duration-200"
+    leave-active-class="transition-opacity duration-150"
+    enter-from-class="opacity-0"
+    leave-to-class="opacity-0"
   >
     <div
       v-if="activeFilters.length > 0"
-      class="sticky top-[140px] z-20 bg-base py-1 flex items-center justify-between gap-3 min-h-[28px]"
+      class="sticky top-[140px] z-20 bg-base flex items-center justify-between gap-2"
     >
       <!-- Filter pills -->
       <div class="flex items-center gap-1 flex-wrap">
@@ -47,22 +47,22 @@ function handleClearAll() {
           v-for="filter in activeFilters"
           :key="`${filter.type}-${filter.label}`"
           @click="handleClearFilter(filter)"
-          class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-medium bg-strata-800/50 text-tertiary hover:text-secondary hover:bg-strata-800 transition-all group leading-none"
+          class="inline-flex items-center gap-0.5 px-1.5 py-[3px] rounded text-[10px] font-medium bg-strata-800/50 text-tertiary hover:text-secondary hover:bg-strata-800 transition-colors group leading-none"
         >
-          <span>{{ filter.label }}</span>
-          <X :size="10" class="opacity-40 group-hover:opacity-70 transition-opacity" />
+          <span class="leading-none">{{ filter.label }}</span>
+          <X :size="10" class="opacity-40 group-hover:opacity-70 transition-opacity flex-shrink-0" />
         </button>
       </div>
 
       <!-- Results count and clear -->
-      <div class="flex items-center gap-2 text-[10px] leading-none whitespace-nowrap">
-        <span class="text-tertiary/70">
-          {{ filteredResults }} of {{ totalResults }}
+      <div class="flex items-center gap-2 text-[10px] leading-none whitespace-nowrap flex-shrink-0">
+        <span class="text-tertiary/60 leading-none">
+          {{ filteredResults }}/{{ totalResults }}
         </span>
 
         <button
           @click="handleClearAll"
-          class="text-tertiary hover:text-secondary transition-colors"
+          class="text-tertiary/70 hover:text-secondary transition-colors leading-none"
         >
           Clear
         </button>
