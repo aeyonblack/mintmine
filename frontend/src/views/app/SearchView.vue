@@ -9,6 +9,8 @@ import SearchLoader from '@/components/search/SearchLoader.vue'
 import AppSelectorModal from '@/components/search/AppSelectorModal.vue'
 import { useSearch } from '@/composables/useSearch'
 import { useReviewPagination } from '@/composables/useReviewPagination'
+import { useResultsFilter } from '@/composables/useResultsFilter'
+import { useCanvasFilters } from '@/stores/canvasFilters'
 import { sortResults, SORT_OPTIONS } from '@/utils/sortResults'
 import type { SourceId, SearchMode, TimeRange, SearchReach } from '@/types/search'
 import { ChevronRight, Feather, Hash, ArrowUp, Star } from 'lucide-vue-next'
@@ -199,6 +201,16 @@ const activeResults = computed(() => {
 })
 provide('searchResults', activeResults)
 
+// Canvas filters store
+const canvasFilterStore = useCanvasFilters()
+
+// Apply canvas filters to results (chart-driven filtering)
+const { filteredResults, activeFilters, hasFilters, filterCount } = useResultsFilter({
+  results: activeResults,
+  dateRange: computed(() => canvasFilterStore.dateRange),
+  sentiments: computed(() => canvasFilterStore.sentiments),
+})
+
 // Watch for search completion
 watch(isSearching, (searching, wasSearching) => {
   if (wasSearching && !searching && searchResults.value.length > 0) {
@@ -248,11 +260,9 @@ const searchKeywords = computed(() => {
   return keywords.value
 })
 
-// Apply sorting to search results based on current sort selection
+// Apply sorting to filtered results
 const sortedResults = computed(() => {
-  // Use paginated reviews when in pagination mode, otherwise use regular search results
-  const results = usingPagination.value ? paginatedReviews.value : searchResults.value
-  return sortResults(results, currentSort.value)
+  return sortResults(filteredResults.value, currentSort.value)
 })
 
 // Computed loading state (either regular search or pagination)
@@ -397,6 +407,21 @@ const closeCanvas = () => {
 const handleSaveResult = (resultId: string) => {
   console.log('Save result:', resultId)
   // TODO: Implement save to library
+}
+
+// Canvas filter handlers
+const handleClearFilter = (type: string, label: string) => {
+  if (type === 'dateRange') {
+    canvasFilterStore.setDateRange(null)
+  } else if (type === 'sentiment') {
+    // Convert label back to sentiment value
+    const sentiment = label.toLowerCase() as 'positive' | 'neutral' | 'negative'
+    canvasFilterStore.toggleSentiment(sentiment)
+  }
+}
+
+const handleClearAllFilters = () => {
+  canvasFilterStore.resetTrends()
 }
 
 // Scroll-to-top functionality
@@ -591,7 +616,11 @@ watch(selectedMode, (newMode) => {
               :results="sortedResults"
               :has-searched="hasSearched"
               :keywords="searchKeywords"
+              :active-filters="activeFilters"
+              :total-results="activeResults.length"
               @save="handleSaveResult"
+              @clear-filter="handleClearFilter"
+              @clear-all-filters="handleClearAllFilters"
             />
           </Transition>
 
