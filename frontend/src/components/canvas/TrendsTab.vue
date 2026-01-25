@@ -14,12 +14,15 @@ import type { NormalizedResult } from '@/types/search'
 
 const filterStore = useCanvasFilters()
 
-// Inject search results from parent (SearchView)
-const searchResults = inject<Ref<NormalizedResult[]>>('searchResults', ref([]))
+// Inject filtered results from parent (SearchView)
+// This ensures composability - filters from Sources/Ratings tabs affect Trends visualization
+const filteredResults = inject<Ref<NormalizedResult[]>>('filteredResults', ref([]))
+const totalResults = inject<Ref<number>>('totalResults', ref(0))
 
-// Aggregate search results into trend data
+// Aggregate filtered results into trend data
+// Date and sentiment filters are applied within the aggregation
 const { trendData, filteredTrendData } = useTrendsAggregation({
-  results: searchResults,
+  results: filteredResults,
   dateRange: computed(() => filterStore.dateRange),
   sentiments: computed(() => filterStore.sentiments),
 })
@@ -49,10 +52,30 @@ const trendsFilterCount = computed(() => {
 function resetTrendsFilters() {
   filterStore.resetTrends()
 }
+
+// Results summary for display
+const resultsSummary = computed(() => {
+  const filtered = filteredResults.value.length
+  const total = totalResults.value
+  if (filtered === 0 || total === 0) return null
+  if (filtered === total) return null // Don't show if not filtered
+  return {
+    filtered,
+    total,
+    percentage: Math.round((filtered / total) * 100),
+  }
+})
 </script>
 
 <template>
   <div class="trends-tab">
+    <!-- Results Summary (shown when filters from other tabs are active) -->
+    <div v-if="resultsSummary" class="px-1 py-2 bg-strata-900/30 border border-strata-700 rounded text-[11px] text-tertiary mb-4">
+      Showing <span class="font-semibold text-secondary">{{ resultsSummary.filtered.toLocaleString() }}</span> of
+      <span class="font-semibold text-secondary">{{ resultsSummary.total.toLocaleString() }}</span> results
+      <span class="text-muted">({{ resultsSummary.percentage }}%)</span>
+    </div>
+
     <!-- Section: Volume & Signal -->
     <section class="mb-10">
       <VolumeSignalChart
