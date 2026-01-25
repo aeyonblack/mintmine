@@ -50,6 +50,72 @@ export function filterBySentiments(
 }
 
 /**
+ * Filter results by source
+ * If no sources selected, return all results (no filter)
+ */
+export function filterBySources(
+  results: NormalizedResult[],
+  sources: string[]
+): NormalizedResult[] {
+  if (sources.length === 0) return results
+
+  return results.filter((result) => sources.includes(result.source))
+}
+
+/**
+ * Filter results by store rating (App Store)
+ * If no ratings selected, return all results (no filter)
+ * Ratings are 1-5 stars
+ */
+export function filterByAppStoreRatings(
+  results: NormalizedResult[],
+  ratings: number[]
+): NormalizedResult[] {
+  if (ratings.length === 0) return results
+
+  return results.filter((result) => {
+    if (result.source !== 'appstore') return true
+    const rating = result.metadata.rating as number | undefined
+    return rating && ratings.includes(Math.round(rating))
+  })
+}
+
+/**
+ * Filter results by store rating (Google Play)
+ * If no ratings selected, return all results (no filter)
+ * Ratings are 1-5 stars
+ */
+export function filterByGooglePlayRatings(
+  results: NormalizedResult[],
+  ratings: number[]
+): NormalizedResult[] {
+  if (ratings.length === 0) return results
+
+  return results.filter((result) => {
+    if (result.source !== 'googleplay') return true
+    const rating = result.metadata.rating as number | undefined
+    return rating && ratings.includes(Math.round(rating))
+  })
+}
+
+/**
+ * Filter results by engagement range
+ * If no range selected, return all results (no filter)
+ * Engagement = upvotes + comments
+ */
+export function filterByEngagementRange(
+  results: NormalizedResult[],
+  range: { min: number; max: number } | null
+): NormalizedResult[] {
+  if (!range) return results
+
+  return results.filter((result) => {
+    const engagement = result.engagement.upvotes + result.engagement.comments
+    return engagement >= range.min && engagement <= range.max
+  })
+}
+
+/**
  * Apply all filters in composition (order matters for performance)
  * Filters compose: each filter operates on output of previous filter
  */
@@ -58,6 +124,10 @@ export function applyFilters(
   filters: {
     dateRange: DateRange | null
     sentiments: Sentiment[]
+    sources: string[]
+    appStoreRatings: number[]
+    googlePlayRatings: number[]
+    engagementRange: { min: number; max: number } | null
   }
 ): NormalizedResult[] {
   let filtered = results
@@ -65,8 +135,18 @@ export function applyFilters(
   // Apply date range first (typically reduces set significantly)
   filtered = filterByDateRange(filtered, filters.dateRange)
 
-  // Apply sentiment filter to remaining results
+  // Apply sentiment filter
   filtered = filterBySentiments(filtered, filters.sentiments)
+
+  // Apply source filter
+  filtered = filterBySources(filtered, filters.sources)
+
+  // Apply store rating filters
+  filtered = filterByAppStoreRatings(filtered, filters.appStoreRatings)
+  filtered = filterByGooglePlayRatings(filtered, filters.googlePlayRatings)
+
+  // Apply engagement range filter
+  filtered = filterByEngagementRange(filtered, filters.engagementRange)
 
   return filtered
 }
@@ -79,6 +159,10 @@ export interface ResultsFilterOptions {
   results: Ref<NormalizedResult[]>
   dateRange: Ref<DateRange | null>
   sentiments: Ref<Sentiment[]>
+  sources?: Ref<string[]>
+  appStoreRatings?: Ref<number[]>
+  googlePlayRatings?: Ref<number[]>
+  engagementRange?: Ref<{ min: number; max: number } | null>
 }
 
 /**
@@ -95,13 +179,25 @@ export interface ResultsFilterOptions {
  *   })
  */
 export function useResultsFilter(options: ResultsFilterOptions) {
-  const { results, dateRange, sentiments } = options
+  const {
+    results,
+    dateRange,
+    sentiments,
+    sources = computed(() => []),
+    appStoreRatings = computed(() => []),
+    googlePlayRatings = computed(() => []),
+    engagementRange = computed(() => null),
+  } = options
 
   // Reactively compute filtered results
   const filteredResults = computed(() => {
     return applyFilters(results.value, {
       dateRange: dateRange.value,
       sentiments: sentiments.value,
+      sources: sources.value,
+      appStoreRatings: appStoreRatings.value,
+      googlePlayRatings: googlePlayRatings.value,
+      engagementRange: engagementRange.value,
     })
   })
 
@@ -133,6 +229,41 @@ export function useResultsFilter(options: ResultsFilterOptions) {
       })
     }
 
+    if (sources.value.length > 0) {
+      sources.value.forEach((source) => {
+        const sourceLabel = source.charAt(0).toUpperCase() + source.slice(1)
+        active.push({
+          type: 'source',
+          label: sourceLabel,
+        })
+      })
+    }
+
+    if (appStoreRatings.value.length > 0) {
+      appStoreRatings.value.forEach((rating) => {
+        active.push({
+          type: 'appstoreRating',
+          label: `App Store ${rating}★`,
+        })
+      })
+    }
+
+    if (googlePlayRatings.value.length > 0) {
+      googlePlayRatings.value.forEach((rating) => {
+        active.push({
+          type: 'googleplayRating',
+          label: `Play ${rating}★`,
+        })
+      })
+    }
+
+    if (engagementRange.value) {
+      active.push({
+        type: 'engagement',
+        label: `${engagementRange.value.min}-${engagementRange.value.max} engagement`,
+      })
+    }
+
     return active
   })
 
@@ -142,6 +273,10 @@ export function useResultsFilter(options: ResultsFilterOptions) {
     let count = 0
     if (dateRange.value) count++
     count += sentiments.value.length
+    count += sources.value.length
+    count += appStoreRatings.value.length
+    count += googlePlayRatings.value.length
+    if (engagementRange.value) count++
     return count
   })
 
