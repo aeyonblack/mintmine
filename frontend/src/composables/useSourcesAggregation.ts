@@ -1,0 +1,202 @@
+/**
+ * Sources Aggregation Composable
+ *
+ * Transforms search results into source analytics data for visualization.
+ * Computes source distribution, store ratings, and engagement histogram.
+ */
+
+import { computed, type Ref } from 'vue'
+import type { NormalizedResult } from '@/types/search'
+import type {
+  SourceDistribution,
+  EngagementBucket,
+  RatingDistribution,
+} from '@/mocks/sourcesMocks'
+
+export interface SourcesAggregationOptions {
+  results: Ref<NormalizedResult[]>
+}
+
+/**
+ * Aggregate search results into source distribution data
+ */
+function aggregateSourceDistribution(
+  results: NormalizedResult[]
+): SourceDistribution[] {
+  const sourceMap = new Map<string, { count: number; engagement: number }>()
+
+  // Count results and engagement by source
+  for (const result of results) {
+    const source = result.source
+    const engagement = result.engagement.upvotes + result.engagement.comments
+
+    if (!sourceMap.has(source)) {
+      sourceMap.set(source, { count: 0, engagement: 0 })
+    }
+
+    const data = sourceMap.get(source)!
+    data.count++
+    data.engagement += engagement
+  }
+
+  // Convert to SourceDistribution format
+  const total = results.length
+  const distributions: SourceDistribution[] = []
+
+  sourceMap.forEach((data, sourceId) => {
+    distributions.push({
+      id: sourceId,
+      name: sourceId.charAt(0).toUpperCase() + sourceId.slice(1),
+      count: data.count,
+      percentage: total > 0 ? Math.round((data.count / total) * 100) : 0,
+      engagement: Math.round(data.engagement / data.count), // Average engagement
+    })
+  })
+
+  // Sort by count descending
+  return distributions.sort((a, b) => b.count - a.count)
+}
+
+/**
+ * Aggregate search results into engagement histogram buckets
+ */
+function aggregateEngagementHistogram(
+  results: NormalizedResult[]
+): EngagementBucket[] {
+  const bucketRanges = [
+    { min: 0, max: 5 },
+    { min: 6, max: 10 },
+    { min: 11, max: 25 },
+    { min: 26, max: 50 },
+    { min: 51, max: 100 },
+    { min: 101, max: Infinity },
+  ]
+
+  const buckets = bucketRanges.map((range) => {
+    const count = results.filter((result) => {
+      const engagement = result.engagement.upvotes + result.engagement.comments
+      return engagement >= range.min && engagement <= range.max
+    }).length
+
+    const label =
+      range.max === Infinity
+        ? `${range.min}+`
+        : `${range.min}-${range.max}`
+
+    return {
+      range: `${range.min}-${range.max}`,
+      label,
+      count,
+      percentage: results.length > 0 ? Math.round((count / results.length) * 100) : 0,
+    }
+  })
+
+  return buckets.filter((b) => b.count > 0) // Only include non-empty buckets
+}
+
+/**
+ * Aggregate App Store ratings from results
+ */
+function aggregateAppStoreRatings(
+  results: NormalizedResult[]
+): RatingDistribution[] {
+  const appStoreResults = results.filter((r) => r.source === 'appstore')
+  const ratingMap = new Map<number, number>()
+
+  for (const result of appStoreResults) {
+    const rating = result.metadata.rating as number | undefined
+    if (rating) {
+      const rounded = Math.round(rating)
+      if (rounded >= 1 && rounded <= 5) {
+        ratingMap.set(rounded, (ratingMap.get(rounded) || 0) + 1)
+      }
+    }
+  }
+
+  // Ensure all ratings 1-5 are represented
+  const total = appStoreResults.length
+  const ratings: RatingDistribution[] = []
+
+  for (let i = 5; i >= 1; i--) {
+    const count = ratingMap.get(i) || 0
+    ratings.push({
+      rating: i,
+      count,
+      percentage: total > 0 ? Math.round((count / total) * 100) : 0,
+    })
+  }
+
+  return ratings
+}
+
+/**
+ * Aggregate Google Play ratings from results
+ */
+function aggregateGooglePlayRatings(
+  results: NormalizedResult[]
+): RatingDistribution[] {
+  const googlePlayResults = results.filter((r) => r.source === 'googleplay')
+  const ratingMap = new Map<number, number>()
+
+  for (const result of googlePlayResults) {
+    const rating = result.metadata.rating as number | undefined
+    if (rating) {
+      const rounded = Math.round(rating)
+      if (rounded >= 1 && rounded <= 5) {
+        ratingMap.set(rounded, (ratingMap.get(rounded) || 0) + 1)
+      }
+    }
+  }
+
+  // Ensure all ratings 1-5 are represented
+  const total = googlePlayResults.length
+  const ratings: RatingDistribution[] = []
+
+  for (let i = 5; i >= 1; i--) {
+    const count = ratingMap.get(i) || 0
+    ratings.push({
+      rating: i,
+      count,
+      percentage: total > 0 ? Math.round((count / total) * 100) : 0,
+    })
+  }
+
+  return ratings
+}
+
+/**
+ * Reactive sources aggregation composable
+ *
+ * Automatically recomputes source analytics when results change.
+ *
+ * Usage:
+ *   const { sourceDistribution, engagementHistogram, appStoreRatings, googlePlayRatings } = useSourcesAggregation({
+ *     results: searchResults
+ *   })
+ */
+export function useSourcesAggregation(options: SourcesAggregationOptions) {
+  const { results } = options
+
+  const sourceDistribution = computed(() =>
+    aggregateSourceDistribution(results.value)
+  )
+
+  const engagementHistogram = computed(() =>
+    aggregateEngagementHistogram(results.value)
+  )
+
+  const appStoreRatings = computed(() =>
+    aggregateAppStoreRatings(results.value)
+  )
+
+  const googlePlayRatings = computed(() =>
+    aggregateGooglePlayRatings(results.value)
+  )
+
+  return {
+    sourceDistribution,
+    engagementHistogram,
+    appStoreRatings,
+    googlePlayRatings,
+  }
+}
