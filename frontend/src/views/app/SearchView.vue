@@ -598,17 +598,18 @@ watch(selectedMode, (newMode) => {
               @toggle-track="handleTrackKeywords"
               @toggle-canvas="toggleCanvas"
             />
-          </div>
 
-          <!-- Filter Indicator (Sticky) -->
-          <FilterIndicator
-            v-if="activeFilters.length > 0 && showResults"
-            :active-filters="activeFilters"
-            :total-results="activeResults.length"
-            :filtered-results="sortedResults.length"
-            @clear-filter="handleClearFilter"
-            @clear-all="handleClearAllFilters"
-          />
+            <div class="pt-2">
+              <FilterIndicator
+                v-if="activeFilters.length > 0 && showResults"
+                :active-filters="activeFilters"
+                :total-results="activeResults.length"
+                :filtered-results="sortedResults.length"
+                @clear-filter="handleClearFilter"
+                @clear-all="handleClearAllFilters"
+              />
+            </div>
+          </div>
 
           <!-- Search Loader -->
           <SearchLoader

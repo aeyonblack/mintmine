@@ -39,7 +39,7 @@ function handleClearAll() {
   >
     <div
       v-if="activeFilters.length > 0"
-      class="sticky top-[128px] z-20 bg-base pb-2 flex items-center justify-between gap-2"
+      class="bg-base pb-2 border-b border-strata-800 flex items-center justify-between gap-2"
     >
       <!-- Filter pills -->
       <div class="flex items-center gap-1 flex-wrap">
