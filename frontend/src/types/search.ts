@@ -23,6 +23,8 @@ export type SearchMode = 'keyword' | 'conversation' | 'review_mining'
 
 export type SearchProfile = 'balanced' | 'competitor_spy' | 'problem_hunter'
 
+export type Sentiment = 'positive' | 'neutral' | 'negative'
+
 // =============================================================================
 // Result Types
 // =============================================================================
@@ -30,7 +32,7 @@ export type SearchProfile = 'balanced' | 'competitor_spy' | 'problem_hunter'
 export interface Engagement {
     upvotes: number
     comments: number
-    score?: number
+    score?: number // Signal strength (0-100) from analytics enrichment
 }
 
 export interface NormalizedResult {
@@ -44,7 +46,9 @@ export interface NormalizedResult {
     author: string
     date: string // ISO date string
     engagement: Engagement
-    metadata: Record<string, unknown>
+    metadata: Record<string, unknown> & {
+        sentiment?: Sentiment // Added by analytics enrichment pipeline
+    }
 }
 
 export interface SourceMetadata {
