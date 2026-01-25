@@ -1,18 +1,38 @@
 <script setup lang="ts">
 import SearchResultItem from '@/components/search/SearchResultItem.vue'
+import FilterIndicator from '@/components/search/FilterIndicator.vue'
+
+export interface ActiveFilter {
+  type: string
+  label: string
+}
 
 const props = defineProps<{
   results: any[]
   hasSearched: boolean
   keywords: string[]
+  activeFilters?: ActiveFilter[]
+  totalResults?: number
 }>()
 
 const emit = defineEmits<{
   (e: 'save', id: string): void
+  (e: 'clearFilter', type: string, label: string): void
+  (e: 'clearAllFilters'): void
 }>()
 </script>
 
 <template>
+  <!-- Filter Indicator -->
+  <FilterIndicator
+    v-if="activeFilters && activeFilters.length > 0"
+    :active-filters="activeFilters"
+    :total-results="totalResults || 0"
+    :filtered-results="results.length"
+    @clear-filter="(type, label) => emit('clearFilter', type, label)"
+    @clear-all="emit('clearAllFilters')"
+  />
+
   <Transition
     enter-active-class="transition-all duration-700 ease-out"
     leave-active-class="transition-all duration-300 ease-out"
