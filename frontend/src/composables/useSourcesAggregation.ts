@@ -63,35 +63,49 @@ function aggregateSourceDistribution(
 function aggregateEngagementHistogram(
   results: NormalizedResult[]
 ): EngagementBucket[] {
+  // Only include buckets with realistic engagement ranges
+  // Cap at 100+ to avoid infinity buckets
   const bucketRanges = [
     { min: 0, max: 5 },
     { min: 6, max: 10 },
     { min: 11, max: 25 },
     { min: 26, max: 50 },
     { min: 51, max: 100 },
-    { min: 101, max: Infinity },
+    { min: 101, max: 500 }, // Realistic upper bound, not infinity
   ]
 
-  const buckets = bucketRanges.map((range) => {
-    const count = results.filter((result) => {
-      const engagement = result.engagement.upvotes + result.engagement.comments
-      return engagement >= range.min && engagement <= range.max
-    }).length
+  const buckets = bucketRanges
+    .map((range) => {
+      const count = results.filter((result) => {
+        const engagement = result.engagement.upvotes + result.engagement.comments
+        return engagement >= range.min && engagement <= range.max
+      }).length
 
-    const label =
-      range.max === Infinity
-        ? `${range.min}+`
-        : `${range.min}-${range.max}`
+      const displayLabel =
+        range.min === 101 ? `${range.min}+` : `${range.min}-${range.max}`
 
-    return {
-      range: `${range.min}-${range.max}`,
-      label,
-      count,
-      percentage: results.length > 0 ? Math.round((count / results.length) * 100) : 0,
-    }
-  })
+      return {
+        range: displayLabel,
+        count,
+        minValue: range.min,
+        maxValue: range.max,
+      }
+    })
+    .filter((b) => b.count > 0) // Only include non-empty buckets
 
-  return buckets.filter((b) => b.count > 0) // Only include non-empty buckets
+  // If all buckets are empty, return at least the first bucket to show there's no data
+  if (buckets.length === 0 && results.length === 0) {
+    return [
+      {
+        range: '0-5',
+        count: 0,
+        minValue: 0,
+        maxValue: 5,
+      },
+    ]
+  }
+
+  return buckets
 }
 
 /**
