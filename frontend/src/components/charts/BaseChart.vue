@@ -95,14 +95,19 @@ onMounted(() => {
 })
 
 // Update chart when options change
+// Use merge mode (notMerge: false) to preserve chart state like dataZoom position
+// This prevents flickering during interactive operations like range selection
 watch(
   () => props.option,
   (newOption) => {
     if (chart.value) {
-      chart.value.setOption(newOption, { notMerge: true })
+      chart.value.setOption(newOption, {
+        notMerge: false,  // Merge with existing option to preserve state
+        lazyUpdate: false // Apply immediately for responsive feel
+      })
     }
   },
-  { deep: true }
+  { deep: false }  // Changed from deep: true to avoid unnecessary deep comparisons
 )
 
 // Handle loading state

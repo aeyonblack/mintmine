@@ -74,10 +74,12 @@ function getSourceIcon(sourceId: string): { type: 'svg' | 'inline'; src: string 
 
 const chartOption = computed<EChartsOption>(() => {
   const baseOptions = getBaseChartOptions()
-  
-  // Sort by count descending
+
+  // Sort by count descending, but keep all sources visible (even 0-count)
   const sortedData = [...props.data].sort((a, b) => b.count - a.count)
-  const maxCount = Math.max(...sortedData.map((d) => d.count))
+  // Find max count from non-zero entries, or use 1 if all are 0
+  const nonZeroCount = sortedData.filter(d => d.count > 0)
+  const maxCount = nonZeroCount.length > 0 ? Math.max(...nonZeroCount.map((d) => d.count)) : 1
   
   return {
     ...baseOptions,
@@ -137,24 +139,29 @@ const chartOption = computed<EChartsOption>(() => {
     series: [
       {
         type: 'bar',
-        data: sortedData.map((d) => ({
-          value: d.count,
-          itemStyle: {
-            // Disabled sources get transparent bars, selected get full purple, others get dimmed purple
-            color: isDisabled(d.id)
-              ? 'rgba(192, 132, 252, 0.1)'
-              : isSelected(d.id)
-                ? 'rgba(192, 132, 252, 1)'
-                : props.selectedSources.length === 0
-                  ? 'rgba(192, 132, 252, 0.85)'
-                  : 'rgba(192, 132, 252, 0.3)',
-            borderRadius: 0, // No rounded corners - flat
-            borderColor: !isDisabled(d.id) && isSelected(d.id) ? '#C084FC' : 'transparent',
-            borderWidth: !isDisabled(d.id) && isSelected(d.id) ? 2 : 0,
-            shadowBlur: !isDisabled(d.id) && isSelected(d.id) ? 12 : !isDisabled(d.id) && props.selectedSources.length === 0 ? 6 : 0,
-            shadowColor: !isDisabled(d.id) && isSelected(d.id) ? 'rgba(192, 132, 252, 0.4)' : 'rgba(192, 132, 252, 0.2)',
-          },
-        })),
+        data: sortedData.map((d) => {
+          // Show minimum bar width for 0-count sources so they remain visible (but dimmed)
+          const displayValue = d.count === 0 ? maxCount * 0.05 : d.count
+
+          return {
+            value: displayValue,
+            itemStyle: {
+              // Disabled sources get transparent bars, selected get full purple, others get dimmed purple
+              color: isDisabled(d.id)
+                ? 'rgba(192, 132, 252, 0.1)'
+                : isSelected(d.id)
+                  ? 'rgba(192, 132, 252, 1)'
+                  : props.selectedSources.length === 0
+                    ? 'rgba(192, 132, 252, 0.85)'
+                    : 'rgba(192, 132, 252, 0.3)',
+              borderRadius: 0, // No rounded corners - flat
+              borderColor: !isDisabled(d.id) && isSelected(d.id) ? '#C084FC' : 'transparent',
+              borderWidth: !isDisabled(d.id) && isSelected(d.id) ? 2 : 0,
+              shadowBlur: !isDisabled(d.id) && isSelected(d.id) ? 12 : !isDisabled(d.id) && props.selectedSources.length === 0 ? 6 : 0,
+              shadowColor: !isDisabled(d.id) && isSelected(d.id) ? 'rgba(192, 132, 252, 0.4)' : 'rgba(192, 132, 252, 0.2)',
+            },
+          }
+        }),
         barWidth: 24,
         label: {
           show: true,
@@ -165,8 +172,10 @@ const chartOption = computed<EChartsOption>(() => {
           formatter: (params: { dataIndex: number }) => {
             const source = sortedData[params.dataIndex]
             if (!source) return ''
-            // Show "Not in search" for disabled sources, or count for enabled
+            // Show "Not in search" for disabled sources
             if (isDisabled(source.id)) return 'Not in search'
+            // For sources with no results, show a dimmed "0"
+            if (source.count === 0) return '0'
             return source.count.toLocaleString()
           },
         },

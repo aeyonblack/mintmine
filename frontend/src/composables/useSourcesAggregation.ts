@@ -97,20 +97,10 @@ function aggregateEngagementHistogram(
         maxValue: range.max, // Use realistic max (999999) not Infinity
       }
     })
-    .filter((b) => b.count > 0) // Only include non-empty buckets
 
-  // If all buckets are empty (no results), return at least the first bucket
-  if (buckets.length === 0 && results.length === 0) {
-    return [
-      {
-        range: '0-5',
-        count: 0,
-        minValue: 0,
-        maxValue: 5,
-      },
-    ]
-  }
-
+  // Always return all buckets, even if empty (they'll be shown dimmed in the chart)
+  // This ensures bars don't disappear when filters are applied - they just dim
+  // Empty buckets are visual feedback that no results fall in that engagement range
   return buckets
 }
 

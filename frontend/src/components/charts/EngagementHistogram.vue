@@ -32,14 +32,15 @@ function isSelected(bucket: EngagementBucket): boolean {
   return bucket.minValue === props.selectedRange.min && bucket.maxValue === props.selectedRange.max
 }
 
-// Calculate stats
+// Calculate stats (only from non-empty buckets for accurate percentages)
 const stats = computed(() => {
-  const total = props.data.reduce((acc, b) => acc + b.count, 0)
-  const highEngagement = props.data
+  const nonEmptyBuckets = props.data.filter((b) => b.count > 0)
+  const total = nonEmptyBuckets.reduce((acc, b) => acc + b.count, 0)
+  const highEngagement = nonEmptyBuckets
     .filter((b) => b.minValue >= 100)
     .reduce((acc, b) => acc + b.count, 0)
   const highEngagementPercent = total > 0 ? Math.round((highEngagement / total) * 100) : 0
-  
+
   return { total, highEngagement, highEngagementPercent }
 })
 
@@ -61,7 +62,7 @@ const chartOption = computed<EChartsOption>(() => {
     },
     xAxis: {
       type: 'category',
-      data: props.data.map((d) => d.range),
+      data: props.data.map((d) => d.range),  // Show all ranges, even if 0 count
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: {
@@ -121,22 +122,31 @@ const chartOption = computed<EChartsOption>(() => {
     series: [
       {
         type: 'bar',
-        data: props.data.map((d) => ({
-          value: d.count,
-          itemStyle: {
-            // Vibrant purple with glow
-            color: isSelected(d)
-              ? 'rgba(192, 132, 252, 1)'
-              : !props.selectedRange
-                ? 'rgba(192, 132, 252, 0.85)'
-                : 'rgba(192, 132, 252, 0.3)',
-            borderRadius: 0, // No rounded corners - flat
-            borderColor: isSelected(d) ? '#C084FC' : 'transparent',
-            borderWidth: isSelected(d) ? 2 : 0,
-            shadowBlur: isSelected(d) ? 20 : !props.selectedRange ? 12 : 0,
-            shadowColor: isSelected(d) ? 'rgba(192, 132, 252, 0.6)' : 'rgba(192, 132, 252, 0.3)',
-          },
-        })),
+        data: props.data.map((d) => {
+          // Calculate max non-zero count for proportional bar heights
+          const maxCount = Math.max(...props.data.filter(b => b.count > 0).map(b => b.count), 1)
+          // Show minimum bar height (5% of max) for empty buckets so they remain visible
+          const displayValue = d.count === 0 ? maxCount * 0.05 : d.count
+
+          return {
+            value: displayValue,
+            itemStyle: {
+              // Vibrant purple with glow for selected, dimmed for empty or unselected
+              color: isSelected(d)
+                ? 'rgba(192, 132, 252, 1)'
+                : d.count === 0
+                  ? 'rgba(192, 132, 252, 0.15)' // Very dim for empty buckets
+                  : !props.selectedRange
+                    ? 'rgba(192, 132, 252, 0.85)'
+                    : 'rgba(192, 132, 252, 0.3)',
+              borderRadius: 0, // No rounded corners - flat
+              borderColor: isSelected(d) ? '#C084FC' : 'transparent',
+              borderWidth: isSelected(d) ? 2 : 0,
+              shadowBlur: isSelected(d) ? 20 : !props.selectedRange && d.count > 0 ? 12 : 0,
+              shadowColor: isSelected(d) ? 'rgba(192, 132, 252, 0.6)' : 'rgba(192, 132, 252, 0.3)',
+            },
+          }
+        }),
         barWidth: '55%',
         emphasis: {
           itemStyle: {

@@ -33,10 +33,39 @@ const totalResults = inject<Ref<number>>('totalResults', ref(0))
 
 // Aggregate from filtered results so all filters compose reactively
 // When user sets date/sentiment in Trends tab, Sources tab automatically updates
-const { sourceDistribution, engagementHistogram, appStoreRatings, googlePlayRatings } =
+const { sourceDistribution: rawSourceDistribution, engagementHistogram, appStoreRatings, googlePlayRatings } =
   useSourcesAggregation({
     results: filteredResults,
   })
+
+// Ensure all possible sources are always in the distribution, even if 0 count
+// This prevents bars from disappearing when filters are applied - they just dim instead
+const sourceDistribution = computed(() => {
+  const allSourceIds = ['reddit', 'hackernews', 'producthunt', 'appstore', 'googleplay']
+  const sourceNames: Record<string, string> = {
+    reddit: 'Reddit',
+    hackernews: 'Hacker News',
+    producthunt: 'Product Hunt',
+    appstore: 'App Store',
+    googleplay: 'Google Play',
+  }
+
+  const existing = new Map(rawSourceDistribution.value.map(s => [s.id, s]))
+
+  return allSourceIds.map(id => {
+    const existing_entry = existing.get(id)
+    if (existing_entry) return existing_entry
+
+    // Return 0-count entry for missing source
+    return {
+      id,
+      name: sourceNames[id],
+      count: 0,
+      percentage: 0,
+      engagement: 0,
+    }
+  })
+})
 
 // Check if source is included in search (completely disabled if not)
 function isSourceInSearch(sourceId: string): boolean {
