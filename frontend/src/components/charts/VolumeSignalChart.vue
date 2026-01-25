@@ -3,7 +3,7 @@
  * VolumeSignalChart - Dual-axis chart showing volume (bars) and signal strength (line)
  * Primary trend visualization for understanding topic momentum and opportunity quality
  */
-import { ref, computed } from 'vue'
+import { ref, computed, onBeforeUnmount } from 'vue'
 import BaseChart from './BaseChart.vue'
 import ChartHelpPanel from './ChartHelpPanel.vue'
 import {
@@ -28,6 +28,11 @@ const emit = defineEmits<{
 
 // Help panel state
 const showHelp = ref(false)
+
+// Track dragging state to only emit on release, not during drag
+const isDragging = ref(false)
+const pendingRange = ref<{ start: Date; end: Date } | null>(null)
+let dragEndTimeout: NodeJS.Timeout | null = null
 
 // Calculate summary stats
 const stats = computed(() => {
@@ -297,7 +302,7 @@ function handleDataZoom(params: unknown) {
   const p = params as { start?: number; end?: number; batch?: Array<{ start?: number; end?: number }> }
   let start: number | undefined
   let end: number | undefined
-  
+
   if (p.batch) {
     start = p.batch[0]?.start
     end = p.batch[0]?.end
@@ -305,25 +310,49 @@ function handleDataZoom(params: unknown) {
     start = p.start
     end = p.end
   }
-  
+
   if (start !== undefined && end !== undefined && props.data.length > 0) {
+    // User is dragging - mark the drag state
+    isDragging.value = true
+
     const startIdx = Math.floor((start / 100) * (props.data.length - 1))
     const endIdx = Math.ceil((end / 100) * (props.data.length - 1))
-    
+
+    // Store the pending range
     if (startIdx === 0 && endIdx === props.data.length - 1) {
-      emit('rangeSelected', null)
+      pendingRange.value = null
     } else {
       const startDate = props.data[startIdx]?.date
       const endDate = props.data[endIdx]?.date
       if (startDate && endDate) {
-        emit('rangeSelected', {
+        pendingRange.value = {
           start: new Date(startDate),
           end: new Date(endDate),
-        })
+        }
       }
     }
+
+    // Clear previous timeout
+    if (dragEndTimeout) {
+      clearTimeout(dragEndTimeout)
+    }
+
+    // Set new timeout to emit only when dragging stops (300ms of no movement)
+    dragEndTimeout = setTimeout(() => {
+      isDragging.value = false
+      // Emit the range selection only after dragging completes
+      emit('rangeSelected', pendingRange.value)
+      dragEndTimeout = null
+    }, 300)
   }
 }
+
+// Clean up timeout on component unmount
+onBeforeUnmount(() => {
+  if (dragEndTimeout) {
+    clearTimeout(dragEndTimeout)
+  }
+})
 </script>
 
 <template>
