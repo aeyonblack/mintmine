@@ -39,7 +39,7 @@ function handleClearAll() {
   >
     <div
       v-if="activeFilters.length > 0"
-      class="sticky top-[140px] z-20 bg-base flex items-center justify-between gap-2"
+      class="sticky top-32 z-20 bg-base mt-2 flex items-center justify-between gap-2"
     >
       <!-- Filter pills -->
       <div class="flex items-center gap-1 flex-wrap">
@@ -55,17 +55,11 @@ function handleClearAll() {
       </div>
 
       <!-- Results count and clear -->
-      <div class="flex items-center gap-2 text-[10px] leading-none whitespace-nowrap flex-shrink-0">
-        <span class="text-tertiary/60 leading-none">
+      <div class="flex items-center gap-1 text-[10px] leading-none whitespace-nowrap flex-shrink-0">
+        <span class="text-sm leading-none">Showing | </span>
+        <span class="text-sm leading-none">
           {{ filteredResults }}/{{ totalResults }}
         </span>
-
-        <button
-          @click="handleClearAll"
-          class="text-tertiary/70 hover:text-secondary transition-colors leading-none"
-        >
-          Clear
-        </button>
       </div>
     </div>
   </Transition>
