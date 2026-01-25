@@ -3,27 +3,20 @@
  * SourcesTab - Container for source-related visualizations
  * Bold, minimal layout with uniform purple styling
  * Layout: Source Distribution (full) | App Store + Google Play (side by side) | Engagement (full)
- * 
+ *
  * Two-level filtering:
  * 1. searchSources - Sources enabled in the search dropdown (if not included, source is completely disabled)
  * 2. filterStore.sources - Interactive canvas filter (if not selected, source is just dimmed)
  */
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, inject, type Ref } from 'vue'
 import SourceDistributionChart from '@/components/charts/SourceDistributionChart.vue'
 import EngagementHistogram from '@/components/charts/EngagementHistogram.vue'
 import StoreRatingChart from '@/components/charts/StoreRatingChart.vue'
 import CanvasFilterPill from '@/components/canvas/CanvasFilterPill.vue'
 import { useCanvasFilters } from '@/stores/canvasFilters'
-import {
-  generateSourceDistribution,
-  generateEngagementHistogram,
-  generateAppStoreRatings,
-  generateGooglePlayRatings,
-  calculateSourceTotals,
-  type SourceDistribution,
-  type EngagementBucket,
-  type RatingDistribution,
-} from '@/mocks/sourcesMocks'
+import { useSourcesAggregation } from '@/composables/useSourcesAggregation'
+import type { NormalizedResult } from '@/types/search'
+import { calculateSourceTotals } from '@/mocks/sourcesMocks'
 import { Layers } from 'lucide-vue-next'
 
 
@@ -33,14 +26,14 @@ const props = defineProps<{
 
 const filterStore = useCanvasFilters()
 
-// Chart data
-const sourceData = ref<SourceDistribution[]>([])
-const engagementData = ref<EngagementBucket[]>([])
-const appStoreRatings = ref<RatingDistribution[]>([])
-const googlePlayRatings = ref<RatingDistribution[]>([])
+// Inject search results from parent
+const searchResults = inject<Ref<NormalizedResult[]>>('searchResults', ref([]))
 
-// Local engagement range state
-const selectedEngagementRange = ref<{ min: number; max: number } | null>(null)
+// Aggregate real search results into analytics data
+const { sourceDistribution, engagementHistogram, appStoreRatings, googlePlayRatings } =
+  useSourcesAggregation({
+    results: searchResults,
+  })
 
 // Check if source is included in search (completely disabled if not)
 function isSourceInSearch(sourceId: string): boolean {
@@ -52,7 +45,7 @@ function isSourceInSearch(sourceId: string): boolean {
 
 // Filter source data to only show sources that are in the search
 const filteredSourceData = computed(() => {
-  return sourceData.value.map(source => ({
+  return sourceDistribution.value.map(source => ({
     ...source,
     // Zero out count if not in search
     count: isSourceInSearch(source.id) ? source.count : 0,
@@ -71,7 +64,7 @@ const disabledSources = computed(() => {
 
 // Totals (only count enabled sources)
 const totals = computed(() => calculateSourceTotals(
-  sourceData.value.filter(s => isSourceInSearch(s.id))
+  sourceDistribution.value.filter(s => isSourceInSearch(s.id))
 ))
 
 // Check if App Store or Google Play is in search sources
@@ -104,13 +97,6 @@ const googlePlayDisableReason = computed(() => {
   return null
 })
 
-// Initialize data
-onMounted(() => {
-  sourceData.value = generateSourceDistribution()
-  engagementData.value = generateEngagementHistogram()
-  appStoreRatings.value = generateAppStoreRatings()
-  googlePlayRatings.value = generateGooglePlayRatings()
-})
 
 // Handle source toggle - only allow if source is in search
 function handleSourceToggled(sourceId: string) {
@@ -130,7 +116,11 @@ function handleSourceToggled(sourceId: string) {
 
 // Handle engagement range selection
 function handleEngagementRangeSelected(range: { min: number; max: number } | null) {
-  selectedEngagementRange.value = range
+  if (range) {
+    filterStore.setCommentRange([range.min, range.max])
+  } else {
+    filterStore.setCommentRange(null)
+  }
 }
 
 // Handle App Store rating toggle
@@ -152,15 +142,21 @@ function resetSourcesFilters() {
   filterStore.sources = []
   filterStore.appStoreRatings = []
   filterStore.googlePlayRatings = []
-  selectedEngagementRange.value = null
+  filterStore.setCommentRange(null)
 }
+
+// Convert commentRange [min, max] to { min, max } format for EngagementHistogram
+const selectedEngagementRange = computed(() => {
+  if (!filterStore.commentRange) return null
+  return { min: filterStore.commentRange[0], max: filterStore.commentRange[1] }
+})
 
 // Filter count
 const filterCount = computed(() => {
   let count = filterStore.sources.length
   count += filterStore.appStoreRatings.length
   count += filterStore.googlePlayRatings.length
-  if (selectedEngagementRange.value) count++
+  if (filterStore.commentRange) count++
   return count
 })
 </script>
@@ -206,7 +202,7 @@ const filterCount = computed(() => {
     <!-- Section 3: Engagement Distribution (full width) -->
     <section>
       <EngagementHistogram
-        :data="engagementData"
+        :data="engagementHistogram"
         :selected-range="selectedEngagementRange"
         @range-selected="handleEngagementRangeSelected"
       />

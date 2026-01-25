@@ -210,6 +210,13 @@ const { filteredResults, activeFilters, hasFilters, filterCount } = useResultsFi
   results: activeResults,
   dateRange: computed(() => canvasFilterStore.dateRange),
   sentiments: computed(() => canvasFilterStore.sentiments),
+  sources: computed(() => canvasFilterStore.sources),
+  appStoreRatings: computed(() => canvasFilterStore.appStoreRatings),
+  googlePlayRatings: computed(() => canvasFilterStore.googlePlayRatings),
+  engagementRange: computed(() => {
+    if (!canvasFilterStore.commentRange) return null
+    return { min: canvasFilterStore.commentRange[0], max: canvasFilterStore.commentRange[1] }
+  }),
 })
 
 // Watch for search completion
