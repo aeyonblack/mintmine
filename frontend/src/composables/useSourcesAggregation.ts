@@ -28,7 +28,10 @@ function aggregateSourceDistribution(
   // Count results and engagement by source
   for (const result of results) {
     const source = result.source
-    const engagement = result.engagement.upvotes + result.engagement.comments
+    // Validate engagement values are numbers
+    const upvotes = typeof result.engagement.upvotes === 'number' ? result.engagement.upvotes : 0
+    const comments = typeof result.engagement.comments === 'number' ? result.engagement.comments : 0
+    const engagement = upvotes + comments
 
     if (!sourceMap.has(source)) {
       sourceMap.set(source, { count: 0, engagement: 0 })
@@ -77,7 +80,10 @@ function aggregateEngagementHistogram(
   const buckets = bucketRanges
     .map((range) => {
       const count = results.filter((result) => {
-        const engagement = result.engagement.upvotes + result.engagement.comments
+        // Validate engagement values are numbers
+        const upvotes = typeof result.engagement.upvotes === 'number' ? result.engagement.upvotes : 0
+        const comments = typeof result.engagement.comments === 'number' ? result.engagement.comments : 0
+        const engagement = Math.max(0, upvotes + comments) // Ensure non-negative
         return engagement >= range.min && engagement <= range.max
       }).length
 
@@ -118,12 +124,11 @@ function aggregateAppStoreRatings(
   const ratingMap = new Map<number, number>()
 
   for (const result of appStoreResults) {
-    const rating = result.metadata.rating as number | undefined
-    if (rating) {
-      const rounded = Math.round(rating)
-      if (rounded >= 1 && rounded <= 5) {
-        ratingMap.set(rounded, (ratingMap.get(rounded) || 0) + 1)
-      }
+    const rating = result.metadata.rating as unknown
+    // Validate rating is a number
+    if (typeof rating === 'number' && rating > 0) {
+      const rounded = Math.round(Math.max(1, Math.min(5, rating))) // Clamp to 1-5
+      ratingMap.set(rounded, (ratingMap.get(rounded) || 0) + 1)
     }
   }
 
@@ -153,12 +158,11 @@ function aggregateGooglePlayRatings(
   const ratingMap = new Map<number, number>()
 
   for (const result of googlePlayResults) {
-    const rating = result.metadata.rating as number | undefined
-    if (rating) {
-      const rounded = Math.round(rating)
-      if (rounded >= 1 && rounded <= 5) {
-        ratingMap.set(rounded, (ratingMap.get(rounded) || 0) + 1)
-      }
+    const rating = result.metadata.rating as unknown
+    // Validate rating is a number
+    if (typeof rating === 'number' && rating > 0) {
+      const rounded = Math.round(Math.max(1, Math.min(5, rating))) // Clamp to 1-5
+      ratingMap.set(rounded, (ratingMap.get(rounded) || 0) + 1)
     }
   }
 
