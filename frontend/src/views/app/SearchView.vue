@@ -222,9 +222,28 @@ const { filteredResults, activeFilters, hasFilters, filterCount } = useResultsFi
   }),
 })
 
+// For the Trends tab, provide results filtered by everything EXCEPT date range
+// This allows the timeline to always show the full date range without resetting
+// The date range filter will be applied visually within the trends aggregation
+const { filteredResults: trendResults } = useResultsFilter({
+  results: activeResults,
+  dateRange: null,  // Don't filter by date - show full timeline
+  sentiments: computed(() => canvasFilterStore.sentiments),
+  sources: computed(() => canvasFilterStore.sources),
+  appStoreRatings: computed(() => canvasFilterStore.appStoreRatings),
+  googlePlayRatings: computed(() => canvasFilterStore.googlePlayRatings),
+  engagementRange: computed(() => {
+    if (!canvasFilterStore.commentRange) return null
+    return { min: canvasFilterStore.commentRange[0], max: canvasFilterStore.commentRange[1] }
+  }),
+})
+
 // Provide filtered results to canvas tabs for composable filtering
 // This allows all tabs to aggregate from the same filtered dataset
 provide('filteredResults', filteredResults)
+
+// Provide trend results (without date filtering) so timeline always shows full range
+provide('trendResults', trendResults)
 
 // Watch for search completion
 watch(isSearching, (searching, wasSearching) => {

@@ -14,15 +14,20 @@ import type { NormalizedResult } from '@/types/search'
 
 const filterStore = useCanvasFilters()
 
-// Inject filtered results from parent (SearchView)
-// This ensures composability - filters from Sources/Ratings tabs affect Trends visualization
-const filteredResults = inject<Ref<NormalizedResult[]>>('filteredResults', ref([]))
+// Inject trend results from parent (SearchView)
+// These results are filtered by sentiment/source/engagement but NOT by date range
+// This ensures the timeline always shows the full date range and handles don't reset
+const trendResults = inject<Ref<NormalizedResult[]>>('trendResults', ref([]))
 const totalResults = inject<Ref<number>>('totalResults', ref(0))
 
-// Aggregate filtered results into trend data
-// Date and sentiment filters are applied within the aggregation
+// Also inject regular filtered results for other purposes
+const filteredResults = inject<Ref<NormalizedResult[]>>('filteredResults', ref([]))
+
+// Aggregate trend results into trend data
+// The trendResults already have all dates (no date filtering yet)
+// The aggregation will show all dates, and date/sentiment filters are visual only
 const { trendData, filteredTrendData } = useTrendsAggregation({
-  results: filteredResults,
+  results: trendResults,
   dateRange: computed(() => filterStore.dateRange),
   sentiments: computed(() => filterStore.sentiments),
 })
@@ -54,8 +59,10 @@ function resetTrendsFilters() {
 }
 
 // Results summary for display
+// Shows the effect of source/sentiment/engagement filters (but not date range)
+// Date range is applied visually in the timeline
 const resultsSummary = computed(() => {
-  const filtered = filteredResults.value.length
+  const filtered = trendResults.value.length
   const total = totalResults.value
   if (filtered === 0 || total === 0) return null
   if (filtered === total) return null // Don't show if not filtered
