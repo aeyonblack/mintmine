@@ -3,45 +3,29 @@
  * TrendsTab - Container for trend visualizations
  * Clean, professional layout with VolumeSignalChart and SentimentTrend
  */
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, inject, type Ref } from 'vue'
 import VolumeSignalChart from '@/components/charts/VolumeSignalChart.vue'
 import SentimentTrend from '@/components/charts/SentimentTrend.vue'
 import CanvasFilterPill from '@/components/canvas/CanvasFilterPill.vue'
 import { useCanvasFilters, type Sentiment } from '@/stores/canvasFilters'
-import {
-  generateTrendTimelineData,
-  calculateSentimentSummary,
-  type TrendDataPoint,
-} from '@/mocks/canvasMocks'
-import { formatNumber } from '@/composables/useChartConfig'
+import { useTrendsAggregation } from '@/composables/useTrendsAggregation'
+import { calculateSentimentSummary } from '@/mocks/canvasMocks'
+import type { NormalizedResult } from '@/types/search'
 
 const filterStore = useCanvasFilters()
 
-// Chart data
-const trendData = ref<TrendDataPoint[]>([])
+// Inject search results from parent (SearchView)
+const searchResults = inject<Ref<NormalizedResult[]>>('searchResults', ref([]))
 
-// Computed filtered data based on active filters
-const filteredTrendData = computed(() => {
-  let data = trendData.value
-
-  // Filter by date range if set
-  if (filterStore.dateRange) {
-    data = data.filter((point) => {
-      const date = new Date(point.date)
-      return date >= filterStore.dateRange!.start && date <= filterStore.dateRange!.end
-    })
-  }
-
-  return data
+// Aggregate search results into trend data
+const { trendData, filteredTrendData } = useTrendsAggregation({
+  results: searchResults,
+  dateRange: computed(() => filterStore.dateRange),
+  sentiments: computed(() => filterStore.sentiments),
 })
 
 // Summary stats
 const summary = computed(() => calculateSentimentSummary(filteredTrendData.value))
-
-// Initialize data
-onMounted(() => {
-  trendData.value = generateTrendTimelineData()
-})
 
 // Handle date range selection from VolumeSignalChart
 function handleRangeSelected(range: { start: Date; end: Date } | null) {
