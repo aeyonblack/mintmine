@@ -7,6 +7,7 @@ import SearchResultsSection from '@/components/search/SearchResultsSection.vue'
 import SearchCanvasPanel from '@/components/search/SearchCanvasPanel.vue'
 import SearchLoader from '@/components/search/SearchLoader.vue'
 import AppSelectorModal from '@/components/search/AppSelectorModal.vue'
+import FilterIndicator from '@/components/search/FilterIndicator.vue'
 import { useSearch } from '@/composables/useSearch'
 import { useReviewPagination } from '@/composables/useReviewPagination'
 import { useResultsFilter } from '@/composables/useResultsFilter'
@@ -599,6 +600,16 @@ watch(selectedMode, (newMode) => {
             />
           </div>
 
+          <!-- Filter Indicator (Sticky) -->
+          <FilterIndicator
+            v-if="activeFilters.length > 0 && showResults"
+            :active-filters="activeFilters"
+            :total-results="activeResults.length"
+            :filtered-results="sortedResults.length"
+            @clear-filter="handleClearFilter"
+            @clear-all="handleClearAllFilters"
+          />
+
           <!-- Search Loader -->
           <SearchLoader
             :is-loading="isLoadingResults"
@@ -616,11 +627,7 @@ watch(selectedMode, (newMode) => {
               :results="sortedResults"
               :has-searched="hasSearched"
               :keywords="searchKeywords"
-              :active-filters="activeFilters"
-              :total-results="activeResults.length"
               @save="handleSaveResult"
-              @clear-filter="handleClearFilter"
-              @clear-all-filters="handleClearAllFilters"
             />
           </Transition>
 
