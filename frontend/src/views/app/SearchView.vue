@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch, provide } from 'vue'
 import AppLayout from '@/layouts/AppLayout.vue'
 import SearchInputPanel from '@/components/search/SearchInputPanel.vue'
 import SearchActionBar from '@/components/search/SearchActionBar.vue'
@@ -192,6 +192,13 @@ const currentSort = ref('Most Relevant')
 const isTracking = ref(false)
 const sortOptions = SORT_OPTIONS
 
+// Provide active results to child components (canvas panel uses this)
+// Use paginated reviews when in pagination mode, otherwise use regular search results
+const activeResults = computed(() => {
+  return usingPagination.value ? paginatedReviews.value : searchResults.value
+})
+provide('searchResults', activeResults)
+
 // Watch for search completion
 watch(isSearching, (searching, wasSearching) => {
   if (wasSearching && !searching && searchResults.value.length > 0) {
@@ -251,6 +258,31 @@ const sortedResults = computed(() => {
 // Computed loading state (either regular search or pagination)
 const isLoadingResults = computed(() => {
   return usingPagination.value ? isPaginationLoading.value : isSearching.value
+})
+
+// Create sourceProgress for pagination mode
+const paginationSourceProgress = computed(() => {
+  const progress = new Map()
+
+  if (usingPagination.value && selectedAppTargets.value) {
+    // Get sources that have app targets selected
+    const activeSources = Object.keys(selectedAppTargets.value)
+
+    activeSources.forEach((source) => {
+      progress.set(source, {
+        id: source,
+        status: isPaginationLoading.value ? 'searching' : 'complete',
+        count: 0,
+      })
+    })
+  }
+
+  return progress
+})
+
+// Combined sourceProgress for loader
+const loaderSourceProgress = computed(() => {
+  return usingPagination.value ? paginationSourceProgress.value : sourceProgress.value
 })
 
 const handleSearch = async () => {
@@ -405,13 +437,32 @@ onBeforeUnmount(() => {
   }
 })
 
-// Watch for mode changes and reset sources to allowed defaults
+// Watch for mode changes and reset to empty search state
 watch(selectedMode, (newMode) => {
   const config = MODE_CONFIG[newMode]
+
   // Reset to first allowed source for the new mode if available
-  if (config.allowedSources.length > 0) {
-    selectedSources.value = [config.allowedSources[0]]
+  const firstSource = config.allowedSources[0]
+  if (firstSource) {
+    selectedSources.value = [firstSource]
   }
+
+  // Reset to empty search state
+  hasSearched.value = false
+  showResults.value = false
+  usingPagination.value = false
+
+  // Clear any in-progress query input
+  searchQuery.value = ''
+  keywords.value = []
+  currentKeyword.value = ''
+
+  // Clear search results
+  resetSearch()
+  resetPagination()
+
+  // Clear app targets
+  selectedAppTargets.value = {}
 })
 </script>
 
@@ -517,6 +568,7 @@ watch(selectedMode, (newMode) => {
               :has-results="searchResults.length > 0"
               :sort-options="sortOptions"
               :canvas-open="canvasOpen"
+              :mode="selectedMode"
               @toggle-track="handleTrackKeywords"
               @toggle-canvas="toggleCanvas"
             />
@@ -525,7 +577,7 @@ watch(selectedMode, (newMode) => {
           <!-- Search Loader -->
           <SearchLoader
             :is-loading="isLoadingResults"
-            :source-progress="usingPagination ? new Map() : sourceProgress"
+            :source-progress="loaderSourceProgress"
             :status-message="usingPagination ? (isPaginationLoading ? 'Loading reviews...' : '') : statusMessage"
           />
 
