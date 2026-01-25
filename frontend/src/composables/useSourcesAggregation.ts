@@ -63,15 +63,15 @@ function aggregateSourceDistribution(
 function aggregateEngagementHistogram(
   results: NormalizedResult[]
 ): EngagementBucket[] {
-  // Only include buckets with realistic engagement ranges
-  // Cap at 100+ to avoid infinity buckets
+  // Define realistic engagement buckets
+  // Last bucket captures 101+ (uses Infinity for max but displays as "101+")
   const bucketRanges = [
     { min: 0, max: 5 },
     { min: 6, max: 10 },
     { min: 11, max: 25 },
     { min: 26, max: 50 },
     { min: 51, max: 100 },
-    { min: 101, max: 500 }, // Realistic upper bound, not infinity
+    { min: 101, max: Infinity },
   ]
 
   const buckets = bucketRanges
@@ -81,19 +81,21 @@ function aggregateEngagementHistogram(
         return engagement >= range.min && engagement <= range.max
       }).length
 
+      // Display label: "0-5" or "101+" (without showing infinity)
       const displayLabel =
-        range.min === 101 ? `${range.min}+` : `${range.min}-${range.max}`
+        range.max === Infinity ? `${range.min}+` : `${range.min}-${range.max}`
 
       return {
         range: displayLabel,
         count,
         minValue: range.min,
-        maxValue: range.max,
+        // For filtering, cap maxValue at Infinity to capture all high engagement results
+        maxValue: range.max === Infinity ? Infinity : range.max,
       }
     })
     .filter((b) => b.count > 0) // Only include non-empty buckets
 
-  // If all buckets are empty, return at least the first bucket to show there's no data
+  // If all buckets are empty (no results), return at least the first bucket
   if (buckets.length === 0 && results.length === 0) {
     return [
       {
