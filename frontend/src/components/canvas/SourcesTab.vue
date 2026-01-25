@@ -26,13 +26,16 @@ const props = defineProps<{
 
 const filterStore = useCanvasFilters()
 
-// Inject search results from parent
-const searchResults = inject<Ref<NormalizedResult[]>>('searchResults', ref([]))
+// Inject filtered results from parent (after all canvas filters applied)
+// Falls back to unfiltered searchResults if not provided
+const filteredResults = inject<Ref<NormalizedResult[]>>('filteredResults', ref([]))
+const totalResults = inject<Ref<number>>('totalResults', ref(0))
 
-// Aggregate real search results into analytics data
+// Aggregate from filtered results so all filters compose reactively
+// When user sets date/sentiment in Trends tab, Sources tab automatically updates
 const { sourceDistribution, engagementHistogram, appStoreRatings, googlePlayRatings } =
   useSourcesAggregation({
-    results: searchResults,
+    results: filteredResults,
   })
 
 // Check if source is included in search (completely disabled if not)
@@ -159,10 +162,30 @@ const filterCount = computed(() => {
   if (filterStore.commentRange) count++
   return count
 })
+
+// Results summary for display
+const resultsSummary = computed(() => {
+  const filtered = filteredResults.value.length
+  const total = totalResults.value
+  if (filtered === 0 || total === 0) return null
+  if (filtered === total) return null // Don't show if not filtered
+  return {
+    filtered,
+    total,
+    percentage: Math.round((filtered / total) * 100),
+  }
+})
 </script>
 
 <template>
   <div class="sources-tab space-y-10">
+    <!-- Results Summary (shown when filters are active) -->
+    <div v-if="resultsSummary" class="px-1 py-2 bg-strata-900/30 border border-strata-700 rounded text-[11px] text-tertiary">
+      Showing <span class="font-semibold text-secondary">{{ resultsSummary.filtered.toLocaleString() }}</span> of
+      <span class="font-semibold text-secondary">{{ resultsSummary.total.toLocaleString() }}</span> results
+      <span class="text-muted">({{ resultsSummary.percentage }}%)</span>
+    </div>
+
     <!-- Section 1: Source Distribution (full width) -->
     <section>
       <SourceDistributionChart

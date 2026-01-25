@@ -202,6 +202,9 @@ const activeResults = computed(() => {
 })
 provide('searchResults', activeResults)
 
+// Provide total results count for display in tabs
+provide('totalResults', computed(() => activeResults.value.length))
+
 // Canvas filters store
 const canvasFilterStore = useCanvasFilters()
 
@@ -218,6 +221,10 @@ const { filteredResults, activeFilters, hasFilters, filterCount } = useResultsFi
     return { min: canvasFilterStore.commentRange[0], max: canvasFilterStore.commentRange[1] }
   }),
 })
+
+// Provide filtered results to canvas tabs for composable filtering
+// This allows all tabs to aggregate from the same filtered dataset
+provide('filteredResults', filteredResults)
 
 // Watch for search completion
 watch(isSearching, (searching, wasSearching) => {
