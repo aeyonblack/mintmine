@@ -8,8 +8,8 @@ from abc import ABC, abstractmethod
 from typing import List, Dict, Optional
 
 from app.models.search import (
-    UnifiedSearchRequest, 
-    UnifiedSearchResponse, 
+    UnifiedSearchRequest,
+    UnifiedSearchResponse,
     NormalizedResult,
     SourceMetadata
 )
@@ -23,6 +23,7 @@ from app.services.search.streaming import (
 )
 from app.lib.result_filter import ResultFilter
 from app.services.semantic_layer import get_semantic_layer
+from app.services.analytics.enrichment_pipeline import get_enrichment_pipeline
 
 
 class SearchPipeline(ABC):
@@ -34,6 +35,7 @@ class SearchPipeline(ABC):
         self.result_filter = ResultFilter()
         self.semantic = get_semantic_layer()
         self.fusion = FusionEngine()
+        self.enrichment = get_enrichment_pipeline()
 
     @abstractmethod
     async def execute(
@@ -168,6 +170,10 @@ class KeywordPipeline(SearchPipeline):
                 ))
 
             all_results = self.deduplicator.deduplicate(all_results, strict_only=True)
+
+            # Enrich with sentiment and signal strength
+            all_results = self.enrichment.enrich(all_results)
+
             all_results = self._sort_results(all_results, filters.sort)
 
             elapsed_ms = int((time.time() - start_time) * 1000)
@@ -209,7 +215,10 @@ class KeywordPipeline(SearchPipeline):
         semantic_result = self.semantic.deduplicate(all_results, threshold=0.90)
         all_results = semantic_result.results
 
-        # 5. Sort
+        # 5. Enrich with sentiment and signal strength
+        all_results = self.enrichment.enrich(all_results)
+
+        # 6. Sort
         all_results = self._sort_results(all_results, filters.sort)
 
         elapsed_ms = int((time.time() - start_time) * 1000)
@@ -446,8 +455,11 @@ class HybridPipeline(SearchPipeline):
         # 7. Semantic Deduplication (Post-rerank cleanup)
         semantic_dedupe = self.semantic.deduplicate(reranked, threshold=0.90)
         final_results = semantic_dedupe.results
-        
-        # 8. Final Sort (User Override)
+
+        # 8. Enrich with sentiment and signal strength
+        final_results = self.enrichment.enrich(final_results)
+
+        # 9. Final Sort (User Override)
         if filters.sort != "relevance":
             final_results = self._sort_override(final_results, filters.sort)
         
