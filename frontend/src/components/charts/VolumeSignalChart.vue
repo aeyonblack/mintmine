@@ -37,15 +37,34 @@ let dragEndTimeout: NodeJS.Timeout | null = null
 // Calculate summary stats
 const stats = computed(() => {
   const totalVolume = props.data.reduce((acc, d) => acc + d.count, 0)
-  const avgSignal = props.data.length > 0 
+  const avgSignal = props.data.length > 0
     ? Math.round(props.data.reduce((acc, d) => acc + d.signalStrength, 0) / props.data.length)
     : 0
   const firstItem = props.data[0]
-  const peakDay = firstItem 
+  const peakDay = firstItem
     ? props.data.reduce((max, d) => d.count > max.count ? d : max, firstItem)
     : null
-  
+
   return { totalVolume, avgSignal, peakDay }
+})
+
+// Calculate dataZoom range from selected date range
+const dataZoomRange = computed(() => {
+  if (!props.selectedRange || props.data.length === 0) {
+    return { start: 0, end: 100 }
+  }
+
+  // Find indices of start and end dates
+  const startIdx = props.data.findIndex(d => new Date(d.date) >= props.selectedRange!.start)
+  const endIdx = props.data.findIndex(d => new Date(d.date) > props.selectedRange!.end)
+
+  if (startIdx === -1) return { start: 0, end: 100 }
+
+  // Convert to percentages
+  const start = Math.round((startIdx / props.data.length) * 100)
+  const end = endIdx === -1 ? 100 : Math.round((endIdx / props.data.length) * 100)
+
+  return { start: Math.max(0, start), end: Math.min(100, end) }
 })
 
 const chartOption = computed<EChartsOption>(() => {
@@ -166,8 +185,8 @@ const chartOption = computed<EChartsOption>(() => {
     dataZoom: [
       {
         type: 'inside',
-        start: 0,
-        end: 100,
+        start: dataZoomRange.value.start,
+        end: dataZoomRange.value.end,
         zoomLock: false,
       },
       {
@@ -175,8 +194,8 @@ const chartOption = computed<EChartsOption>(() => {
         show: true,
         height: 24,
         bottom: 28,
-        start: 0,
-        end: 100,
+        start: dataZoomRange.value.start,
+        end: dataZoomRange.value.end,
         borderColor: 'transparent',
         backgroundColor: 'rgba(30, 41, 59, 0.3)',
         fillerColor: 'rgba(34, 211, 238, 0.15)',
