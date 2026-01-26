@@ -136,7 +136,7 @@ class KeywordAnalytics:
 
         # Extract keywords: keyword → (frequency, avg_relevance)
         logger.debug(f"Extracting keywords from {len(texts)} texts using KeyBERT")
-        keyword_data = extract_keywords(texts, top_n=15, ngram_range=(1, 3))
+        keyword_data = extract_keywords(texts, top_n=8, ngram_range=(1, 3))
 
         if not keyword_data:
             return KeywordAnalyticsResponse(
