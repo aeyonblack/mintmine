@@ -205,6 +205,9 @@ provide('searchResults', activeResults)
 // Provide total results count for display in tabs
 provide('totalResults', computed(() => activeResults.value.length))
 
+// Provide search query for analytics
+provide('searchQuery', searchQuery)
+
 // Canvas filters store
 const canvasFilterStore = useCanvasFilters()
 

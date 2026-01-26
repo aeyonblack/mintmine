@@ -6,7 +6,7 @@ Mine conversations and reviews from Reddit, Shopify, and more.
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routers import shopify, reddit, google_play, apple_app_store, hackernews, producthunt, chrome_web_store, search, apps, reviews
+from app.routers import shopify, reddit, google_play, apple_app_store, hackernews, producthunt, chrome_web_store, search, apps, reviews, analytics
 
 # Create FastAPI app
 app = FastAPI(
@@ -27,6 +27,7 @@ app.add_middleware(
 # Include routers
 app.include_router(search.router)  # Unified search endpoint
 app.include_router(reviews.router)  # Paginated review fetching for review mining
+app.include_router(analytics.router)  # Analytics endpoints (keywords, features, etc.)
 app.include_router(shopify.router)
 app.include_router(reddit.router)
 app.include_router(google_play.router)
