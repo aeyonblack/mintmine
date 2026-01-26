@@ -21,7 +21,7 @@ router = APIRouter(prefix="/api/analytics", tags=["analytics"])
 async def keywords_analytics(request: KeywordAnalyticsRequest):
     try:
         analyzer = get_keyword_analytics()
-        return analyzer.analyze(
+        return await analyzer.analyze(
             results=request.results,
             query=request.query,
             time_range=request.time_range,
