@@ -1,23 +1,20 @@
 """
-Keyword Analytics
+Keyword Analytics using KeyBERT
 
-Deterministic keyword extraction + categorization with transparent scoring.
+Simple keyword extraction leveraging BERT embeddings for semantic relevance.
 """
 from __future__ import annotations
 
-import math
+import logging
 import re
-from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import List, Optional, Tuple
-
-import numpy as np
-from sklearn.feature_extraction.text import TfidfVectorizer
+from typing import Dict, List, Optional, Tuple
 
 from app.models.analytics import KeywordStat, KeywordAnalyticsResponse
 from app.models.search import NormalizedResult
-from app.services.semantic_layer import get_semantic_layer
+from app.services.analytics.keybert_extractor import extract_keywords
 
+logger = logging.getLogger(__name__)
 
 _WORD_BOUNDARY = re.compile(r"\b[a-z0-9][a-z0-9\-]{2,}\b", re.IGNORECASE)
 
@@ -39,12 +36,11 @@ def _time_window_days(time_range: Optional[str]) -> int:
         return 180
     if time_range == "year":
         return 365
-    # For "all" or None, use a short window for trend stability,
-    # but mark note to be transparent.
     return 30
 
 
 def _categorize_keyword(term: str) -> str:
+    """Simple rule-based categorization."""
     term_lower = term.lower()
 
     pain_keywords = [
@@ -77,7 +73,6 @@ def _trend_from_counts(current_count: int, previous_count: int) -> str:
         return "up"
     if current_count == 0 and previous_count > 0:
         return "down"
-    # Relative change threshold for stability
     change = (current_count - previous_count) / max(previous_count, 1)
     if change > 0.15:
         return "up"
@@ -86,69 +81,75 @@ def _trend_from_counts(current_count: int, previous_count: int) -> str:
     return "stable"
 
 
-@dataclass
-class _TermStats:
-    term: str
-    tfidf_score: float
-    doc_freq: int
-    current_count: int
-    previous_count: int
-
-
 class KeywordAnalytics:
     """
-    Keyword extraction and scoring.
+    KeyBERT-based keyword extraction.
 
-    Outputs:
-      - count: document frequency
-      - relevance: semantic similarity to query (0-100)
-      - trend: change between current and previous window
-      - category: rule-based classification
+    Extracts semantically relevant keywords (1-3 word phrases) and scores by:
+    - Frequency: How many documents contain the keyword
+    - Relevance: KeyBERT's semantic similarity score (0-100)
+    - Trend: Change over time window
+    - Category: Rule-based (pain/feature/competitor/general)
     """
 
     def __init__(self):
-        self.semantic = get_semantic_layer()
+        pass
 
-    def analyze(
+    async def analyze(
         self,
         results: List[NormalizedResult],
         query: str,
         time_range: Optional[str] = None,
         limit: int = 30,
     ) -> KeywordAnalyticsResponse:
+        """
+        Extract keywords using KeyBERT.
+
+        Args:
+            results: Search results to analyze
+            query: User's search query (unused in KeyBERT, but kept for API compat)
+            time_range: Time window for trend analysis
+            limit: Max keywords to return
+
+        Returns:
+            KeywordAnalyticsResponse with ranked keywords
+        """
         if not results:
-            return KeywordAnalyticsResponse(keywords=[], window_days=_time_window_days(time_range), note="No results.")
+            return KeywordAnalyticsResponse(
+                keywords=[],
+                window_days=_time_window_days(time_range),
+                note="No results."
+            )
 
         texts = [_safe_text(r) for r in results if _safe_text(r)]
         if not texts:
-            return KeywordAnalyticsResponse(keywords=[], window_days=_time_window_days(time_range), note="No text content.")
+            return KeywordAnalyticsResponse(
+                keywords=[],
+                window_days=_time_window_days(time_range),
+                note="No text content."
+            )
 
         window_days = _time_window_days(time_range)
         note = ""
         if time_range in (None, "all"):
             note = "Trend window uses recent 30 days for stability."
 
-        vectorizer = TfidfVectorizer(
-            stop_words="english",
-            ngram_range=(1, 2),
-            min_df=1,
-            max_features=1000,
-        )
-        tfidf = vectorizer.fit_transform(texts)
-        terms = np.array(vectorizer.get_feature_names_out())
-        scores = np.asarray(tfidf.sum(axis=0)).ravel()
+        # Extract keywords: keyword → (frequency, avg_relevance)
+        logger.debug(f"Extracting keywords from {len(texts)} texts using KeyBERT")
+        keyword_data = extract_keywords(texts, top_n=15, ngram_range=(1, 3))
 
-        # Top terms by TF-IDF sum
-        top_idx = np.argsort(scores)[::-1][: max(limit * 3, limit)]
-        top_terms = terms[top_idx]
-        top_scores = scores[top_idx]
+        if not keyword_data:
+            return KeywordAnalyticsResponse(
+                keywords=[],
+                window_days=window_days,
+                note="No keywords extracted."
+            )
 
-        term_stats = []
+        # Compute trends
         now = datetime.now(timezone.utc)
         current_start = now - timedelta(days=window_days)
         previous_start = current_start - timedelta(days=window_days)
 
-        # Precompute docs by window
         current_docs = []
         previous_docs = []
         for r in results:
@@ -163,61 +164,39 @@ class KeywordAnalytics:
             elif previous_start <= dt < current_start:
                 previous_docs.append(text)
 
-        for term, score in zip(top_terms, top_scores):
-            term_lower = term.lower()
-            # Doc frequency from TF-IDF matrix
-            term_col = vectorizer.vocabulary_.get(term)
-            if term_col is None:
-                continue
-            doc_freq = int((tfidf[:, term_col] > 0).sum())
-
-            # Count in current/previous windows
-            current_count = sum(1 for t in current_docs if term_lower in t)
-            previous_count = sum(1 for t in previous_docs if term_lower in t)
-
-            term_stats.append(_TermStats(
-                term=term,
-                tfidf_score=float(score),
-                doc_freq=doc_freq,
-                current_count=current_count,
-                previous_count=previous_count,
-            ))
-
-        # Compute relevance
-        relevance_scores = self._compute_relevance_scores(query, [t.term for t in term_stats])
-
+        # Build KeywordStats
         keywords: List[KeywordStat] = []
-        for term_stat, relevance in zip(term_stats, relevance_scores):
+        for keyword, (frequency, avg_relevance) in keyword_data.items():
+            keyword_lower = keyword.lower()
+
+            # Count in time windows
+            current_count = sum(1 for text in current_docs if keyword_lower in text)
+            previous_count = sum(1 for text in previous_docs if keyword_lower in text)
+
+            # Scale relevance to 0-100
+            relevance_score = int(avg_relevance * 100)
+
             keywords.append(KeywordStat(
-                id=self._slugify(term_stat.term),
-                word=term_stat.term,
-                count=term_stat.doc_freq,
-                relevance=relevance,
-                trend=_trend_from_counts(term_stat.current_count, term_stat.previous_count),
-                category=_categorize_keyword(term_stat.term),
+                id=self._slugify(keyword),
+                word=keyword,
+                count=frequency,
+                relevance=relevance_score,
+                trend=_trend_from_counts(current_count, previous_count),
+                category=_categorize_keyword(keyword),
             ))
 
-        # Final sort by count then relevance
+        # Sort by frequency then relevance
         keywords.sort(key=lambda k: (k.count, k.relevance), reverse=True)
+
+        logger.info(
+            f"Extracted {len(keywords)} keywords from {len(texts)} documents"
+        )
+
         return KeywordAnalyticsResponse(
             keywords=keywords[:limit],
             window_days=window_days,
             note=note,
         )
-
-    def _compute_relevance_scores(self, query: str, terms: List[str]) -> List[float]:
-        if not query.strip() or not terms:
-            return [60.0] * len(terms)
-
-        try:
-            model = self.semantic.get_model("minilm")
-            query_emb = model.encode([query], convert_to_numpy=True, normalize_embeddings=True)
-            term_emb = model.encode(terms, convert_to_numpy=True, normalize_embeddings=True)
-            sims = np.dot(query_emb, term_emb.T)[0]
-            # Scale to 0-100
-            return [float(max(0.0, min(100.0, s * 100))) for s in sims]
-        except Exception:
-            return [60.0] * len(terms)
 
     def _slugify(self, text: str) -> str:
         words = _WORD_BOUNDARY.findall(text.lower())
