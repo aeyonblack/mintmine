@@ -411,7 +411,7 @@ const filterOptions: { value: KeywordFilterType; label: string }[] = [
   <div class="keyword-bubble-chart">
     <!-- Header -->
     <div class="flex items-center justify-between mb-4">
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2">
         <h3 class="text-sm font-semibold text-primary uppercase tracking-wide">
           Keyword Map
         </h3>
@@ -422,58 +422,42 @@ const filterOptions: { value: KeywordFilterType; label: string }[] = [
         >
           <HelpCircle :size="14" />
         </button>
-
-        <!-- Compact Filter Toggle -->
-        <div class="inline-flex items-center rounded-full bg-strata-800/60 p-0.5 ml-2">
-          <button
-            v-for="option in filterOptions"
-            :key="option.value"
-            @click="keywordFilter = option.value"
-            :class="[
-              'px-2.5 py-1 text-[10px] font-medium rounded-full transition-all',
-              keywordFilter === option.value
-                ? 'bg-amber-500/25 text-amber-400'
-                : 'text-tertiary hover:text-secondary'
-            ]"
-          >
-            {{ option.label }}
-          </button>
-        </div>
       </div>
 
-      <!-- Stats -->
+      <!-- Category Legend -->
       <div class="flex items-center gap-4">
-        <div class="flex items-center gap-1.5 text-tertiary text-[10px]">
-          <ZoomIn :size="12" />
-          <span>Scroll to zoom</span>
+        <div v-for="(color, category) in categoryColors" :key="category" class="flex items-center gap-1.5">
+          <div class="w-2 h-2 rounded-full" :style="{ backgroundColor: color }" />
+          <span class="text-[10px] text-tertiary capitalize">{{ category }}</span>
         </div>
-        <div class="text-right">
-          <div class="text-lg font-bold text-primary">{{ stats.filteredCount }}</div>
-          <div class="text-[10px] text-tertiary">
-            {{ keywordFilter === 'all' ? 'Keywords' : keywordFilter === 'single' ? 'Single' : 'Phrases' }}
-          </div>
-        </div>
-        <div class="text-right">
-          <div class="text-lg font-bold text-amber-400">{{ stats.trendingUp }}</div>
-          <div class="text-[10px] text-tertiary">Trending Up</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Category Legend -->
-    <div class="flex items-center gap-4 mb-4">
-      <div v-for="(color, category) in categoryColors" :key="category" class="flex items-center gap-1.5">
-        <div class="w-2.5 h-2.5 rounded-full" :style="{ backgroundColor: color }" />
-        <span class="text-[10px] text-tertiary capitalize">{{ category }}</span>
       </div>
     </div>
 
     <!-- Chart -->
     <BaseChart
       :option="chartOption"
-      height="340px"
+      height="320px"
       @click="handleChartClick"
     />
+
+    <!-- Filter Toggle - Centered below chart -->
+    <div class="flex justify-center mt-3">
+      <div class="inline-flex items-center gap-1 px-1 py-0.5 rounded-full border border-strata-700/50 bg-strata-900/30">
+        <button
+          v-for="option in filterOptions"
+          :key="option.value"
+          @click="keywordFilter = option.value"
+          :class="[
+            'px-3 py-0.5 text-[11px] rounded-full transition-colors',
+            keywordFilter === option.value
+              ? 'text-amber-400 bg-amber-500/15'
+              : 'text-tertiary hover:text-secondary'
+          ]"
+        >
+          {{ option.label }}
+        </button>
+      </div>
+    </div>
 
     <!-- Help Panel -->
     <ChartHelpPanel
