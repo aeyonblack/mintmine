@@ -223,6 +223,7 @@ const { filteredResults, activeFilters, hasFilters, filterCount } = useResultsFi
     if (!canvasFilterStore.commentRange) return null
     return { min: canvasFilterStore.commentRange[0], max: canvasFilterStore.commentRange[1] }
   }),
+  keywordWords: computed(() => canvasFilterStore.keywordWords),
 })
 
 // Provide filtered results to canvas tabs for composable filtering
@@ -232,10 +233,21 @@ provide('filteredResults', filteredResults)
 // useTrendsAggregation will handle date range filtering visually
 provide('trendResults', activeResults)
 
+// Provide original unfiltered results for keyword extraction (static per search)
+// Keywords should be extracted once from the full result set, not re-extracted on filter changes
+provide('keywordSourceResults', activeResults)
+
+// Track search completion - increments each time a search finishes
+// This allows keyword extraction to trigger only once per search
+const searchCompletionId = ref(0)
+provide('searchCompletionId', searchCompletionId)
+
 // Watch for search completion
 watch(isSearching, (searching, wasSearching) => {
   if (wasSearching && !searching && searchResults.value.length > 0) {
     showResults.value = true
+    // Trigger keyword extraction (only happens once per search)
+    searchCompletionId.value++
   }
 })
 
@@ -273,6 +285,10 @@ const handleWindowResize = () => {
 
 // Computed
 const searchKeywords = computed(() => {
+  // If canvas keyword filters are active, use those for highlighting (priority)
+  if (canvasFilterStore.keywordWords.length > 0) {
+    return canvasFilterStore.keywordWords
+  }
   // Conversation mode: no keyword highlighting
   if (selectedMode.value === 'conversation') {
     return []
