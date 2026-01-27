@@ -6,6 +6,11 @@
  * - Keyword positions and labels are computed ONCE when data changes
  * - Selection changes only update visual styling (colors, opacity)
  * - No recomputation of the map structure when clicking bubbles
+ *
+ * FEATURES:
+ * - Zoom: Scroll wheel or pinch to zoom
+ * - Pan: Click and drag to pan when zoomed
+ * - Double-click to reset zoom
  */
 import { ref, computed } from 'vue'
 import BaseChart from './BaseChart.vue'
@@ -16,7 +21,7 @@ import {
 } from '@/composables/useChartConfig'
 import type { Keyword } from '@/mocks/keywordsMocks'
 import type { EChartsOption } from 'echarts'
-import { HelpCircle } from 'lucide-vue-next'
+import { HelpCircle, ZoomIn } from 'lucide-vue-next'
 
 const props = defineProps<{
   data: Keyword[]
@@ -136,12 +141,54 @@ const chartOption = computed<EChartsOption>(() => {
   return {
     ...baseOptions,
     grid: {
-      left: 50,
+      left: 55,
       right: 20,
       top: 20,
-      bottom: 40,
+      bottom: 60,
       containLabel: false,
     },
+    // Zoom controls - inside chart area
+    dataZoom: [
+      {
+        type: 'inside',
+        xAxisIndex: 0,
+        filterMode: 'none',
+        zoomOnMouseWheel: true,
+        moveOnMouseMove: true,
+        moveOnMouseWheel: false,
+      },
+      {
+        type: 'inside',
+        yAxisIndex: 0,
+        filterMode: 'none',
+        zoomOnMouseWheel: true,
+        moveOnMouseMove: true,
+        moveOnMouseWheel: false,
+      },
+      // Slider zoom for X axis
+      {
+        type: 'slider',
+        xAxisIndex: 0,
+        filterMode: 'none',
+        height: 20,
+        bottom: 10,
+        borderColor: 'transparent',
+        backgroundColor: 'rgba(148, 163, 184, 0.1)',
+        fillerColor: 'rgba(245, 158, 11, 0.2)',
+        handleStyle: {
+          color: accentColor,
+          borderColor: accentColor,
+        },
+        moveHandleStyle: {
+          color: accentColor,
+        },
+        textStyle: {
+          color: chartColors.textMuted,
+          fontSize: 9,
+        },
+        brushSelect: false,
+      },
+    ],
     xAxis: {
       type: 'value',
       name: 'Relevance',
@@ -168,9 +215,9 @@ const chartOption = computed<EChartsOption>(() => {
     },
     yAxis: {
       type: 'value',
-      name: 'Frequency',
+      name: 'Documents',
       nameLocation: 'center',
-      nameGap: 35,
+      nameGap: 40,
       nameTextStyle: {
         color: chartColors.textMuted,
         fontSize: 11,
@@ -207,6 +254,7 @@ const chartOption = computed<EChartsOption>(() => {
         const trendColor = keyword.trend === 'up' ? '#10b981' : keyword.trend === 'down' ? '#f43f5e' : '#64748b'
         const selected = isSelected(keyword.id)
         const selectedBadge = selected ? '<span style="color: #f59e0b; font-size: 10px;">● Selected</span>' : ''
+        const totalOccurrences = keyword.total_occurrences || keyword.count
 
         return `
           <div style="font-weight: 600; margin-bottom: 8px;">${keyword.word} ${selectedBadge}</div>
@@ -215,8 +263,12 @@ const chartOption = computed<EChartsOption>(() => {
             <span style="color: ${chartColors.textSecondary}; text-transform: capitalize;">${keyword.category}</span>
           </div>
           <div style="display: flex; justify-content: space-between; gap: 24px;">
-            <span style="color: ${chartColors.textSecondary};">Frequency</span>
+            <span style="color: ${chartColors.textSecondary};">Documents</span>
             <span style="font-weight: 600;">${keyword.count}</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; gap: 24px;">
+            <span style="color: ${chartColors.textSecondary};">Total Mentions</span>
+            <span style="font-weight: 600;">${totalOccurrences}</span>
           </div>
           <div style="display: flex; justify-content: space-between; gap: 24px;">
             <span style="color: ${chartColors.textSecondary};">Relevance</span>
@@ -313,6 +365,10 @@ const stats = computed(() => {
 
       <!-- Stats -->
       <div class="flex items-center gap-4">
+        <div class="flex items-center gap-1.5 text-tertiary text-[10px]">
+          <ZoomIn :size="12" />
+          <span>Scroll to zoom</span>
+        </div>
         <div class="text-right">
           <div class="text-lg font-bold text-primary">{{ stats.total }}</div>
           <div class="text-[10px] text-tertiary">Keywords</div>
@@ -335,7 +391,7 @@ const stats = computed(() => {
     <!-- Chart -->
     <BaseChart
       :option="chartOption"
-      height="320px"
+      height="340px"
       @click="handleChartClick"
     />
 
@@ -343,15 +399,15 @@ const stats = computed(() => {
     <ChartHelpPanel
       :open="showHelp"
       title="Keyword Map"
-      description="This bubble chart shows keywords extracted from ALL search results, plotted by relevance (x-axis) and frequency (y-axis). Bubble size indicates how often the keyword appears across documents."
+      description="This bubble chart shows keywords extracted from ALL search results, plotted by relevance (x-axis) and document frequency (y-axis). Bubble size indicates how many documents mention the keyword."
       :how-to-use="[
-        'Larger bubbles = more frequent keywords',
-        'Right side = higher relevance to your search',
+        'Y-axis shows unique documents containing the keyword',
+        'Hover to see total mentions across all documents',
+        'Scroll wheel to zoom into clustered areas',
+        'Drag the slider below to pan horizontally',
         'Click any bubble to filter results by that keyword',
-        'Hover to see full keyword name and details',
-        'The map shows ALL results, selections only filter the list'
       ]"
-      data-source="Keywords are extracted using NLP analysis of post content and weighted by context relevance."
+      data-source="Keywords are extracted using NLP analysis of post content and weighted by semantic relevance."
       @close="showHelp = false"
     />
   </div>
