@@ -448,10 +448,10 @@ const filterOptions: { value: KeywordFilterType; label: string }[] = [
           :key="option.value"
           @click="keywordFilter = option.value"
           :class="[
-            'px-3 py-0.5 text-[11px] rounded-full transition-colors',
+            'px-3 py-0.5 text-[14px] rounded-full transition-colors',
             keywordFilter === option.value
               ? 'text-amber-400 bg-amber-500/15'
-              : 'text-tertiary hover:text-secondary'
+              : ' hover:scale-105'
           ]"
         >
           {{ option.label }}
