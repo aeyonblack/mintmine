@@ -1,7 +1,11 @@
 <script setup lang="ts">
 /**
  * KeywordBubbleChart - Scatter/bubble chart showing keywords by frequency and relevance
- * Unique visualization for keyword analysis - bubbles sized by count, positioned by relevance
+ *
+ * OPTIMIZATIONS:
+ * - Keyword positions and labels are computed ONCE when data changes
+ * - Selection changes only update visual styling (colors, opacity)
+ * - No recomputation of the map structure when clicking bubbles
  */
 import { ref, computed } from 'vue'
 import BaseChart from './BaseChart.vue'
@@ -12,7 +16,7 @@ import {
 } from '@/composables/useChartConfig'
 import type { Keyword } from '@/mocks/keywordsMocks'
 import type { EChartsOption } from 'echarts'
-import { HelpCircle, TrendingUp, TrendingDown, Minus } from 'lucide-vue-next'
+import { HelpCircle } from 'lucide-vue-next'
 
 const props = defineProps<{
   data: Keyword[]
@@ -20,7 +24,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  (e: 'keywordToggled', keywordId: string): void
+  (e: 'keywordToggled', keywordId: string, keywordWord: string): void
 }>()
 
 // Help panel state
@@ -43,19 +47,92 @@ function isSelected(keywordId: string): boolean {
   return props.selectedKeywords.includes(keywordId)
 }
 
-// Get trend icon component
-function getTrendIcon(trend: string) {
-  switch (trend) {
-    case 'up': return TrendingUp
-    case 'down': return TrendingDown
-    default: return Minus
-  }
+// Truncate keyword for display
+function truncateKeyword(word: string, maxLen: number = 12): string {
+  if (word.length <= maxLen) return word
+  return word.slice(0, maxLen - 1) + '…'
 }
 
+/**
+ * STATIC keyword layout - computed ONLY when props.data changes
+ * This determines positions and label visibility (expensive computation)
+ * Selection changes do NOT trigger this recomputation
+ */
+const staticKeywordLayout = computed(() => {
+  if (!props.data || props.data.length === 0) return []
+
+  // Sort by combined score to prioritize important keywords for label visibility
+  const sorted = [...props.data].sort((a, b) => {
+    const scoreA = a.count * (a.relevance / 100)
+    const scoreB = b.count * (b.relevance / 100)
+    return scoreB - scoreA
+  })
+
+  const maxCount = Math.max(...props.data.map((d) => d.count), 1)
+  const maxRelevance = 100
+
+  // Track occupied zones for smart label placement
+  const occupiedZones: Array<{ x: number; y: number }> = []
+  const minDistanceX = 0.08
+  const minDistanceY = 0.12
+
+  return sorted.map((keyword, index) => {
+    const normX = keyword.relevance / maxRelevance
+    const normY = keyword.count / maxCount
+
+    const isTooClose = occupiedZones.some((zone) => {
+      const distX = Math.abs(normX - zone.x)
+      const distY = Math.abs(normY - zone.y)
+      return distX < minDistanceX && distY < minDistanceY
+    })
+
+    // Show label for top 5 always, or top 15 if not too close
+    const showLabel = index < 5 || (index < 15 && !isTooClose)
+
+    if (showLabel) {
+      occupiedZones.push({ x: normX, y: normY })
+    }
+
+    return {
+      ...keyword,
+      showLabel,
+      truncatedWord: truncateKeyword(keyword.word, 14),
+    }
+  })
+})
+
+// Max count for sizing (cached from data)
+const maxCount = computed(() => {
+  if (!props.data || props.data.length === 0) return 1
+  return Math.max(...props.data.map((d) => d.count), 1)
+})
+
+/**
+ * Chart option - the series data references staticKeywordLayout
+ * Visual styles are computed inline based on selectedKeywords
+ */
 const chartOption = computed<EChartsOption>(() => {
   const baseOptions = getBaseChartOptions()
-  const maxCount = Math.max(...props.data.map((d) => d.count))
-  
+
+  // Handle empty data
+  if (!props.data || props.data.length === 0) {
+    return {
+      ...baseOptions,
+      graphic: {
+        type: 'text',
+        left: 'center',
+        top: 'center',
+        style: {
+          text: 'No keywords found',
+          fill: chartColors.textMuted,
+          fontSize: 14,
+        },
+      },
+    }
+  }
+
+  const hasSelection = props.selectedKeywords.length > 0
+
   return {
     ...baseOptions,
     grid: {
@@ -74,7 +151,7 @@ const chartOption = computed<EChartsOption>(() => {
         color: chartColors.textMuted,
         fontSize: 11,
       },
-      min: 50,
+      min: 0,
       max: 100,
       axisLine: { show: false },
       axisTick: { show: false },
@@ -125,12 +202,14 @@ const chartOption = computed<EChartsOption>(() => {
         const p = params as { data: { keyword: Keyword } }
         const keyword = p.data?.keyword
         if (!keyword) return ''
-        
+
         const trendIcon = keyword.trend === 'up' ? '↑' : keyword.trend === 'down' ? '↓' : '→'
         const trendColor = keyword.trend === 'up' ? '#10b981' : keyword.trend === 'down' ? '#f43f5e' : '#64748b'
-        
+        const selected = isSelected(keyword.id)
+        const selectedBadge = selected ? '<span style="color: #f59e0b; font-size: 10px;">● Selected</span>' : ''
+
         return `
-          <div style="font-weight: 600; margin-bottom: 8px;">${keyword.word}</div>
+          <div style="font-weight: 600; margin-bottom: 8px;">${keyword.word} ${selectedBadge}</div>
           <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
             <div style="width: 8px; height: 8px; border-radius: 2px; background: ${categoryColors[keyword.category]};"></div>
             <span style="color: ${chartColors.textSecondary}; text-transform: capitalize;">${keyword.category}</span>
@@ -147,6 +226,7 @@ const chartOption = computed<EChartsOption>(() => {
             <span style="color: ${chartColors.textSecondary};">Trend</span>
             <span style="font-weight: 600; color: ${trendColor};">${trendIcon} ${keyword.trend}</span>
           </div>
+          <div style="margin-top: 8px; font-size: 10px; color: ${chartColors.textMuted};">Click to ${selected ? 'deselect' : 'filter results'}</div>
         `
       },
     },
@@ -154,40 +234,44 @@ const chartOption = computed<EChartsOption>(() => {
       {
         type: 'scatter',
         symbolSize: (data: { value: number[] } | number[]) => {
-          // Size based on count (8-40px range)
           const values = Array.isArray(data) ? data : data.value
           const count = values[1] ?? 0
-          return Math.max(12, Math.min(40, (count / maxCount) * 40))
+          return Math.max(10, Math.min(45, (count / maxCount.value) * 45))
         },
-        data: props.data.map((k) => ({
-          value: [k.relevance, k.count],
-          keyword: k,
-          itemStyle: {
-            color: isSelected(k.id) ? accentColor : categoryColors[k.category] || accentColorRgba,
-            opacity: props.selectedKeywords.length === 0 || isSelected(k.id) ? 0.85 : 0.3,
-            borderColor: isSelected(k.id) ? accentColor : 'transparent',
-            borderWidth: isSelected(k.id) ? 2 : 0,
-            shadowBlur: isSelected(k.id) ? 10 : 0,
-            shadowColor: isSelected(k.id) ? 'rgba(245, 158, 11, 0.5)' : 'transparent',
-          },
-        })),
+        // Map static layout to chart data, apply visual styles based on selection
+        data: staticKeywordLayout.value.map((k) => {
+          const selected = isSelected(k.id)
+          return {
+            value: [k.relevance, k.count],
+            keyword: k,
+            itemStyle: {
+              color: selected ? accentColor : categoryColors[k.category] || accentColorRgba,
+              opacity: !hasSelection || selected ? 0.85 : 0.3,
+              borderColor: selected ? accentColor : 'transparent',
+              borderWidth: selected ? 2 : 0,
+              shadowBlur: selected ? 10 : 0,
+              shadowColor: selected ? 'rgba(245, 158, 11, 0.5)' : 'transparent',
+            },
+            label: {
+              show: k.showLabel || selected, // Always show label for selected
+              position: 'top',
+              formatter: k.truncatedWord,
+              fontSize: 10,
+              color: selected ? accentColor : chartColors.textSecondary,
+              fontWeight: selected ? 'bold' : 'normal',
+              distance: 5,
+            },
+          }
+        }),
         emphasis: {
           itemStyle: {
             opacity: 1,
             borderColor: accentColor,
             borderWidth: 2,
           },
-        },
-        label: {
-          show: true,
-          position: 'top',
-          formatter: (params: unknown) => {
-            const p = params as { data: { keyword: Keyword } }
-            return p.data.keyword.word
+          label: {
+            show: true,
           },
-          fontSize: 10,
-          color: chartColors.textSecondary,
-          distance: 5,
         },
       },
     ],
@@ -197,15 +281,16 @@ const chartOption = computed<EChartsOption>(() => {
 function handleChartClick(params: unknown) {
   const p = params as { data?: { keyword: Keyword } }
   if (p.data?.keyword) {
-    emit('keywordToggled', p.data.keyword.id)
+    emit('keywordToggled', p.data.keyword.id, p.data.keyword.word)
   }
 }
 
-// Stats
+// Stats - computed from static data, not affected by selections
 const stats = computed(() => {
   const trendingUp = props.data.filter((k) => k.trend === 'up').length
   const painPoints = props.data.filter((k) => k.category === 'pain').length
-  return { trendingUp, painPoints }
+  const total = props.data.length
+  return { trendingUp, painPoints, total }
 })
 </script>
 
@@ -225,16 +310,20 @@ const stats = computed(() => {
           <HelpCircle :size="14" />
         </button>
       </div>
-      
+
       <!-- Stats -->
       <div class="flex items-center gap-4">
+        <div class="text-right">
+          <div class="text-lg font-bold text-primary">{{ stats.total }}</div>
+          <div class="text-[10px] text-tertiary">Keywords</div>
+        </div>
         <div class="text-right">
           <div class="text-lg font-bold text-amber-400">{{ stats.trendingUp }}</div>
           <div class="text-[10px] text-tertiary">Trending Up</div>
         </div>
       </div>
     </div>
-    
+
     <!-- Category Legend -->
     <div class="flex items-center gap-4 mb-4">
       <div v-for="(color, category) in categoryColors" :key="category" class="flex items-center gap-1.5">
@@ -242,24 +331,25 @@ const stats = computed(() => {
         <span class="text-[10px] text-tertiary capitalize">{{ category }}</span>
       </div>
     </div>
-    
+
     <!-- Chart -->
     <BaseChart
       :option="chartOption"
-      height="280px"
+      height="320px"
       @click="handleChartClick"
     />
-    
+
     <!-- Help Panel -->
     <ChartHelpPanel
       :open="showHelp"
       title="Keyword Map"
-      description="This bubble chart shows keywords plotted by relevance (x-axis) and frequency (y-axis). Bubble size indicates how often the keyword appears. Colors represent categories: features, pain points, general topics, and competitor mentions."
+      description="This bubble chart shows keywords extracted from ALL search results, plotted by relevance (x-axis) and frequency (y-axis). Bubble size indicates how often the keyword appears across documents."
       :how-to-use="[
         'Larger bubbles = more frequent keywords',
         'Right side = higher relevance to your search',
-        'Click any bubble to filter results',
-        'Colors indicate keyword category'
+        'Click any bubble to filter results by that keyword',
+        'Hover to see full keyword name and details',
+        'The map shows ALL results, selections only filter the list'
       ]"
       data-source="Keywords are extracted using NLP analysis of post content and weighted by context relevance."
       @close="showHelp = false"
