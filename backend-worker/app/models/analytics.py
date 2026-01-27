@@ -15,10 +15,11 @@ TrendDirection = Literal["up", "down", "stable"]
 class KeywordStat(BaseModel):
     id: str
     word: str
-    count: int
+    count: int  # Document frequency: unique documents containing keyword
     relevance: float = Field(ge=0, le=100)
     trend: TrendDirection
     category: KeywordCategory
+    total_occurrences: int = 0  # Total mentions across all documents (for tooltip)
 
 
 class FeatureRequestStat(BaseModel):
