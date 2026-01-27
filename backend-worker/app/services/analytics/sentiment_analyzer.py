@@ -87,7 +87,11 @@ class SentimentAnalyzer:
             truncated_text = self._truncate_text(text)
 
             # Get predictions
-            results = self.pipeline(truncated_text)
+            results = self.pipeline(
+                truncated_text,
+                truncation=True,
+                max_length=512,
+            )
 
             # Extract highest scoring label
             if results and isinstance(results, list) and len(results) > 0:
@@ -124,7 +128,13 @@ class SentimentAnalyzer:
             truncated_texts = [self._truncate_text(t) for t in texts]
 
             # Batch prediction
-            results = self.pipeline(truncated_texts, batch_size=8)
+            results = self.pipeline(
+                truncated_texts,
+                batch_size=8,
+                truncation=True,
+                max_length=512,
+                padding=True,
+            )
 
             # Extract labels
             sentiments = []
