@@ -31,7 +31,8 @@ export const useCanvasFilters = defineStore('canvasFilters', () => {
     const roleIndustry = ref<{ role: string; industry: string } | null>(null)
 
     // Keyword filters
-    const keywords = ref<string[]>([])
+    const keywords = ref<string[]>([])  // Keyword IDs
+    const keywordWords = ref<string[]>([])  // Actual keyword text for filtering/highlighting
     const featureClusters = ref<string[]>([])
     const painThemes = ref<string[]>([])
 
@@ -149,13 +150,27 @@ export const useCanvasFilters = defineStore('canvasFilters', () => {
     }
 
     // Actions: Keywords
-    function toggleKeyword(keyword: string) {
-        const idx = keywords.value.indexOf(keyword)
+    function toggleKeyword(keywordId: string, keywordWord?: string) {
+        const idx = keywords.value.indexOf(keywordId)
         if (idx > -1) {
             keywords.value.splice(idx, 1)
+            // Also remove the word if provided
+            if (keywordWord) {
+                const wordIdx = keywordWords.value.indexOf(keywordWord)
+                if (wordIdx > -1) keywordWords.value.splice(wordIdx, 1)
+            }
         } else {
-            keywords.value.push(keyword)
+            keywords.value.push(keywordId)
+            // Also add the word if provided
+            if (keywordWord && !keywordWords.value.includes(keywordWord)) {
+                keywordWords.value.push(keywordWord)
+            }
         }
+    }
+
+    function clearKeywords() {
+        keywords.value = []
+        keywordWords.value = []
     }
 
     function toggleFeatureCluster(cluster: string) {
@@ -190,6 +205,7 @@ export const useCanvasFilters = defineStore('canvasFilters', () => {
         experienceLevels.value = []
         roleIndustry.value = null
         keywords.value = []
+        keywordWords.value = []
         featureClusters.value = []
         painThemes.value = []
     }
@@ -214,6 +230,7 @@ export const useCanvasFilters = defineStore('canvasFilters', () => {
         experienceLevels,
         roleIndustry,
         keywords,
+        keywordWords,
         featureClusters,
         painThemes,
 
@@ -235,6 +252,7 @@ export const useCanvasFilters = defineStore('canvasFilters', () => {
         toggleExperienceLevel,
         setRoleIndustry,
         toggleKeyword,
+        clearKeywords,
         toggleFeatureCluster,
         togglePainTheme,
         resetAll,
