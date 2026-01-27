@@ -12,7 +12,7 @@ from typing import Dict, List, Optional, Tuple
 
 from app.models.analytics import KeywordStat, KeywordAnalyticsResponse
 from app.models.search import NormalizedResult
-from app.services.analytics.keybert_extractor import extract_keywords
+from app.services.analytics.keybert_extractor import extract_keywords_async
 
 logger = logging.getLogger(__name__)
 
@@ -100,7 +100,7 @@ class KeywordAnalytics:
         results: List[NormalizedResult],
         query: str,
         time_range: Optional[str] = None,
-        limit: int = 30,
+        limit: int = 50,  # Increased to show more keywords
     ) -> KeywordAnalyticsResponse:
         """
         Extract keywords using KeyBERT.
@@ -134,9 +134,19 @@ class KeywordAnalytics:
         if time_range in (None, "all"):
             note = "Trend window uses recent 30 days for stability."
 
-        # Extract keywords: keyword → (frequency, avg_relevance)
-        logger.debug(f"Extracting keywords from {len(texts)} texts using KeyBERT")
-        keyword_data = extract_keywords(texts, top_n=8, ngram_range=(1, 3))
+        # Extract keywords: keyword → (frequency, combined_score)
+        # Uses KeyBERT + GPT for high-intent keyword extraction
+        logger.info(f"Extracting keywords from {len(texts)} texts")
+
+        keyword_data = await extract_keywords_async(
+            texts,
+            top_n=20,  # More keywords per doc for better cross-doc frequency
+            ngram_range=(1, 2),  # 1-2 word phrases only (better frequency)
+            context_summary=query,
+            use_gpt=True  # GPT filtering with 15s timeout, falls back to heuristics
+        )
+
+        logger.info(f"Extracted {len(keyword_data)} unique keywords")
 
         if not keyword_data:
             return KeywordAnalyticsResponse(
@@ -166,15 +176,16 @@ class KeywordAnalytics:
 
         # Build KeywordStats
         keywords: List[KeywordStat] = []
-        for keyword, (frequency, avg_relevance) in keyword_data.items():
+        for keyword, (frequency, combined_score) in keyword_data.items():
             keyword_lower = keyword.lower()
 
             # Count in time windows
             current_count = sum(1 for text in current_docs if keyword_lower in text)
             previous_count = sum(1 for text in previous_docs if keyword_lower in text)
 
-            # Scale relevance to 0-100
-            relevance_score = int(avg_relevance * 100)
+            # combined_score is already 0-1 (balances frequency, relevance, intent)
+            # Scale to 0-100 for display
+            relevance_score = int(combined_score * 100)
 
             keywords.append(KeywordStat(
                 id=self._slugify(keyword),
