@@ -1,14 +1,15 @@
 """
-Keyword Analytics using KeyBERT
+Hybrid Deterministic Keyword Analytics.
 
-Simple keyword extraction leveraging BERT embeddings for semantic relevance.
+Uses KeyBERT + TF-IDF + exact counts for metric-accurate keyword extraction.
+All metrics are deterministic and mathematically precise.
 """
 from __future__ import annotations
 
 import logging
 import re
 from datetime import datetime, timedelta, timezone
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional
 
 from app.models.analytics import KeywordStat, KeywordAnalyticsResponse
 from app.models.search import NormalizedResult
@@ -20,59 +21,74 @@ _WORD_BOUNDARY = re.compile(r"\b[a-z0-9][a-z0-9\-]{2,}\b", re.IGNORECASE)
 
 
 def _safe_text(result: NormalizedResult) -> str:
+    """Extract searchable text from result (title + content)."""
     return f"{result.title} {result.content}".strip()
 
 
 def _time_window_days(time_range: Optional[str]) -> int:
-    if time_range == "day":
-        return 1
-    if time_range == "week":
-        return 7
-    if time_range == "month":
-        return 30
-    if time_range == "3months":
-        return 90
-    if time_range == "6months":
-        return 180
-    if time_range == "year":
-        return 365
-    return 30
+    """Convert time range string to days."""
+    mapping = {
+        "day": 1,
+        "week": 7,
+        "month": 30,
+        "3months": 90,
+        "6months": 180,
+        "year": 365,
+    }
+    return mapping.get(time_range, 30)
 
 
 def _categorize_keyword(term: str) -> str:
-    """Simple rule-based categorization."""
+    """
+    Rule-based keyword categorization.
+
+    Categories:
+    - pain: Problems, bugs, complaints
+    - feature: Feature requests, capabilities
+    - competitor: Comparisons, alternatives
+    - general: Everything else
+    """
     term_lower = term.lower()
 
-    pain_keywords = [
+    pain_indicators = [
         "bug", "slow", "crash", "error", "issue", "problem", "broken",
         "expensive", "pricing", "price", "support", "confus", "hard",
         "difficult", "annoy", "hate", "doesn't", "cannot", "can't",
+        "frustrat", "fail", "missing", "lack", "poor", "terrible",
     ]
-    feature_keywords = [
+    feature_indicators = [
         "feature", "add", "support", "integrat", "api", "export", "import",
         "dark mode", "sync", "notification", "mobile", "offline", "custom",
         "dashboard", "report", "automation", "workflow", "template",
+        "plugin", "extension", "shortcut", "setting", "option",
     ]
-    competitor_keywords = [
-        "alternative", "vs", "versus", "compare", "instead", "switch", "migrate",
+    competitor_indicators = [
+        "alternative", "vs", "versus", "compare", "instead", "switch",
+        "migrate", "competitor", "replacement", "better than",
     ]
 
-    if any(k in term_lower for k in competitor_keywords):
+    if any(k in term_lower for k in competitor_indicators):
         return "competitor"
-    if any(k in term_lower for k in pain_keywords):
+    if any(k in term_lower for k in pain_indicators):
         return "pain"
-    if any(k in term_lower for k in feature_keywords):
+    if any(k in term_lower for k in feature_indicators):
         return "feature"
     return "general"
 
 
-def _trend_from_counts(current_count: int, previous_count: int) -> str:
+def _compute_trend(current_count: int, previous_count: int) -> str:
+    """
+    Compute trend direction from counts in two time windows.
+
+    Returns: "up", "down", or "stable"
+    """
     if previous_count == 0 and current_count == 0:
         return "stable"
     if previous_count == 0 and current_count > 0:
         return "up"
     if current_count == 0 and previous_count > 0:
         return "down"
+
     change = (current_count - previous_count) / max(previous_count, 1)
     if change > 0.15:
         return "up"
@@ -81,87 +97,94 @@ def _trend_from_counts(current_count: int, previous_count: int) -> str:
     return "stable"
 
 
+def _slugify(text: str) -> str:
+    """Create URL-safe slug from text."""
+    words = _WORD_BOUNDARY.findall(text.lower())
+    return "-".join(words)[:60] or "keyword"
+
+
 class KeywordAnalytics:
     """
-    KeyBERT-based keyword extraction.
+    Hybrid deterministic keyword extraction and analytics.
 
-    Extracts semantically relevant keywords (1-3 word phrases) and scores by:
-    - Frequency: How many documents contain the keyword
-    - Relevance: KeyBERT's semantic similarity score (0-100)
-    - Trend: Change over time window
-    - Category: Rule-based (pain/feature/competitor/general)
+    Metrics:
+    - Frequency: Exact integer count (regex word boundaries)
+    - Relevance: 0-100 score (semantic + TF-IDF + position weighted)
+    - Trend: Direction based on time window comparison
+    - Category: Rule-based classification
     """
-
-    def __init__(self):
-        pass
 
     async def analyze(
         self,
         results: List[NormalizedResult],
         query: str,
         time_range: Optional[str] = None,
-        limit: int = 50,  # Increased to show more keywords
+        limit: int = 50,
     ) -> KeywordAnalyticsResponse:
         """
-        Extract keywords using KeyBERT.
+        Extract and analyze keywords from search results.
 
         Args:
             results: Search results to analyze
-            query: User's search query (unused in KeyBERT, but kept for API compat)
+            query: User's search query (for context, not used in extraction)
             time_range: Time window for trend analysis
-            limit: Max keywords to return
+            limit: Maximum keywords to return
 
         Returns:
-            KeywordAnalyticsResponse with ranked keywords
+            KeywordAnalyticsResponse with ranked, categorized keywords
         """
         if not results:
             return KeywordAnalyticsResponse(
                 keywords=[],
                 window_days=_time_window_days(time_range),
-                note="No results."
+                note="No results to analyze."
             )
 
-        texts = [_safe_text(r) for r in results if _safe_text(r)]
+        # Extract text from results
+        texts = [_safe_text(r) for r in results]
+        texts = [t for t in texts if t and len(t.strip()) > 10]
+
         if not texts:
             return KeywordAnalyticsResponse(
                 keywords=[],
                 window_days=_time_window_days(time_range),
-                note="No text content."
+                note="No text content to analyze."
             )
 
         window_days = _time_window_days(time_range)
         note = ""
         if time_range in (None, "all"):
-            note = "Trend window uses recent 30 days for stability."
+            note = "Trend analysis uses 30-day window for stability."
 
-        # Extract keywords: keyword → (frequency, combined_score)
-        # Uses KeyBERT + GPT for high-intent keyword extraction
-        logger.info(f"Extracting keywords from {len(texts)} texts")
+        logger.info("Extracting keywords from %d documents", len(texts))
 
-        keyword_data = await extract_keywords_async(
+        # Extract keywords using hybrid deterministic method
+        keyword_items = await extract_keywords_async(
             texts,
-            top_n=20,  # More keywords per doc for better cross-doc frequency
-            ngram_range=(1, 2),  # 1-2 word phrases only (better frequency)
-            context_summary=query,
-            use_gpt=True  # GPT filtering with 15s timeout, falls back to heuristics
+            top_n=0,  # Use max_keywords instead
+            ngram_range=(1, 2),
+            max_texts=100,
+            max_keywords=max(limit * 2, 100),  # Get more for filtering
         )
 
-        logger.info(f"Extracted {len(keyword_data)} unique keywords")
+        logger.info("Extracted %d candidate keywords", len(keyword_items))
 
-        if not keyword_data:
+        if not keyword_items:
             return KeywordAnalyticsResponse(
                 keywords=[],
                 window_days=window_days,
-                note="No keywords extracted."
+                note="No keywords extracted from content."
             )
 
-        # Compute trends
+        # Compute time windows for trend analysis
         now = datetime.now(timezone.utc)
         current_start = now - timedelta(days=window_days)
         previous_start = current_start - timedelta(days=window_days)
 
-        current_docs = []
-        previous_docs = []
+        # Split documents into time windows
+        current_docs: List[str] = []
+        previous_docs: List[str] = []
+
         for r in results:
             text = _safe_text(r).lower()
             if not text:
@@ -174,50 +197,63 @@ class KeywordAnalytics:
             elif previous_start <= dt < current_start:
                 previous_docs.append(text)
 
-        # Build KeywordStats
+        # Build KeywordStat objects
         keywords: List[KeywordStat] = []
-        for keyword, (frequency, combined_score) in keyword_data.items():
+
+        for item in keyword_items:
+            keyword = str(item.get("keyword", "")).strip()
+            if not keyword:
+                continue
+
             keyword_lower = keyword.lower()
 
-            # Count in time windows
+            # Extract metrics from extractor output
+            doc_frequency = int(item.get("doc_frequency", 0))
+            total_occurrences = int(item.get("total_occurrences", 0))
+            relevance_score_raw = float(item.get("relevance_score", 0.0))
+
+            # Scale relevance to 0-100 for UI display
+            relevance_score = int(round(relevance_score_raw * 100))
+
+            # Count in time windows for trend
             current_count = sum(1 for text in current_docs if keyword_lower in text)
             previous_count = sum(1 for text in previous_docs if keyword_lower in text)
 
-            # combined_score is already 0-1 (balances frequency, relevance, intent)
-            # Scale to 0-100 for display
-            relevance_score = int(combined_score * 100)
-
             keywords.append(KeywordStat(
-                id=self._slugify(keyword),
+                id=_slugify(keyword),
                 word=keyword,
-                count=frequency,
+                count=doc_frequency,  # Unique documents containing keyword
                 relevance=relevance_score,
-                trend=_trend_from_counts(current_count, previous_count),
+                trend=_compute_trend(current_count, previous_count),
                 category=_categorize_keyword(keyword),
+                total_occurrences=total_occurrences,  # Total mentions for tooltip
             ))
 
-        # Sort by frequency then relevance
+        # Sort by frequency (primary), relevance (secondary)
         keywords.sort(key=lambda k: (k.count, k.relevance), reverse=True)
 
+        # Apply limit
+        keywords = keywords[:limit]
+
         logger.info(
-            f"Extracted {len(keywords)} keywords from {len(texts)} documents"
+            "Keyword analysis complete: %d keywords from %d documents",
+            len(keywords),
+            len(texts),
         )
 
         return KeywordAnalyticsResponse(
-            keywords=keywords[:limit],
+            keywords=keywords,
             window_days=window_days,
             note=note,
         )
 
-    def _slugify(self, text: str) -> str:
-        words = _WORD_BOUNDARY.findall(text.lower())
-        return "-".join(words)[:60] or "keyword"
 
-
+# Singleton instance
 _keyword_analytics: Optional[KeywordAnalytics] = None
 
 
 def get_keyword_analytics() -> KeywordAnalytics:
+    """Get singleton KeywordAnalytics instance."""
     global _keyword_analytics
     if _keyword_analytics is None:
         _keyword_analytics = KeywordAnalytics()
