@@ -1,7 +1,10 @@
 <script setup lang="ts">
 /**
  * KeywordsTab - Container for keyword-related visualizations
- * Amber accent, creative chart types (bubble, radial, treemap)
+ *
+ * Keywords are extracted ONCE per search from the ORIGINAL (unfiltered) results.
+ * The keyword map shows distribution for the entire search, not filtered results.
+ * When a keyword is selected, only the visual highlight changes - no recomputation.
  */
 import { ref, computed, inject, type Ref } from 'vue'
 import KeywordBubbleChart from '@/components/charts/KeywordBubbleChart.vue'
@@ -15,14 +18,17 @@ import type { NormalizedResult } from '@/types/search'
 
 const filterStore = useCanvasFilters()
 
-// Inject search data from parent
-const filteredResults = inject<Ref<NormalizedResult[]>>('filteredResults', ref([]))
+// Inject ORIGINAL unfiltered search results (not affected by canvas filters)
+// Keywords should represent the entire search, not a filtered subset
+const keywordSourceResults = inject<Ref<NormalizedResult[]>>('keywordSourceResults', ref([]))
 const searchQuery = inject<Ref<string>>('searchQuery', ref(''))
+const searchCompletionId = inject<Ref<number>>('searchCompletionId', ref(0))
 
-// Fetch keywords from API using KeyBERT
+// Fetch keywords from API using KeyBERT - ONCE per search
 const { keywords: keywordsData, loading: keywordsLoading, error: keywordsError } = useKeywordsAnalytics({
-  results: filteredResults,
+  results: keywordSourceResults,
   query: searchQuery,
+  searchCompletionId: searchCompletionId,
 })
 
 // Feature requests (still using mocks for now - TODO: implement backend)
@@ -31,9 +37,9 @@ const featureRequestsData = ref<FeatureRequest[]>(generateFeatureRequests())
 // Totals
 const totals = computed(() => calculateKeywordTotals(keywordsData.value))
 
-// Handle keyword toggle
-function handleKeywordToggled(keywordId: string) {
-  filterStore.toggleKeyword(keywordId)
+// Handle keyword toggle - receives both id and word from chart
+function handleKeywordToggled(keywordId: string, keywordWord: string) {
+  filterStore.toggleKeyword(keywordId, keywordWord)
 }
 
 // Handle feature toggle
@@ -43,7 +49,7 @@ function handleFeatureToggled(featureId: string) {
 
 // Reset keyword filters
 function resetKeywordFilters() {
-  filterStore.keywords = []
+  filterStore.clearKeywords()
   filterStore.featureClusters = []
 }
 
