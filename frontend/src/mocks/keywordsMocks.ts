@@ -10,10 +10,11 @@
 export interface Keyword {
     id: string
     word: string
-    count: number
+    count: number  // Document frequency: unique documents containing keyword
     relevance: number // 0-100 relevance score
     trend: 'up' | 'down' | 'stable'
     category: 'feature' | 'pain' | 'general' | 'competitor'
+    total_occurrences?: number  // Total mentions across all documents (for tooltip)
 }
 
 export interface FeatureRequest {

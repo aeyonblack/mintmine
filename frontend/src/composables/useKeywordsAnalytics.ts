@@ -83,10 +83,11 @@ export function useKeywordsAnalytics(options: KeywordsAnalyticsOptions) {
       keywords.value = (data.keywords || []).map((kw: any) => ({
         id: kw.id,
         word: kw.word,
-        count: kw.count,
+        count: kw.count,  // Document frequency (unique docs)
         relevance: Math.round(kw.relevance),
         trend: kw.trend || 'stable',
         category: kw.category || 'general',
+        total_occurrences: kw.total_occurrences || 0,  // Total mentions
       }))
     } catch (err) {
       error.value = err instanceof Error ? err.message : 'Unknown error'
