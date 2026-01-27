@@ -116,6 +116,26 @@ export function filterByEngagementRange(
 }
 
 /**
+ * Filter results by keyword words
+ * If no keywords selected, return all results (no filter)
+ * Searches in title and content (case-insensitive)
+ */
+export function filterByKeywords(
+  results: NormalizedResult[],
+  keywordWords: string[]
+): NormalizedResult[] {
+  if (keywordWords.length === 0) return results
+
+  return results.filter((result) => {
+    const searchText = `${result.title} ${result.content}`.toLowerCase()
+    // Result must contain at least one selected keyword
+    return keywordWords.some((keyword) =>
+      searchText.includes(keyword.toLowerCase())
+    )
+  })
+}
+
+/**
  * Apply all filters in composition (order matters for performance)
  * Filters compose: each filter operates on output of previous filter
  */
@@ -128,6 +148,7 @@ export function applyFilters(
     appStoreRatings: number[]
     googlePlayRatings: number[]
     engagementRange: { min: number; max: number } | null
+    keywordWords?: string[]
   }
 ): NormalizedResult[] {
   let filtered = results
@@ -148,6 +169,11 @@ export function applyFilters(
   // Apply engagement range filter
   filtered = filterByEngagementRange(filtered, filters.engagementRange)
 
+  // Apply keyword filter
+  if (filters.keywordWords) {
+    filtered = filterByKeywords(filtered, filters.keywordWords)
+  }
+
   return filtered
 }
 
@@ -163,6 +189,7 @@ export interface ResultsFilterOptions {
   appStoreRatings?: Ref<number[]>
   googlePlayRatings?: Ref<number[]>
   engagementRange?: Ref<{ min: number; max: number } | null>
+  keywordWords?: Ref<string[]>
 }
 
 /**
@@ -187,6 +214,7 @@ export function useResultsFilter(options: ResultsFilterOptions) {
     appStoreRatings = computed(() => []),
     googlePlayRatings = computed(() => []),
     engagementRange = computed(() => null),
+    keywordWords = computed(() => []),
   } = options
 
   // Reactively compute filtered results
@@ -198,6 +226,7 @@ export function useResultsFilter(options: ResultsFilterOptions) {
       appStoreRatings: appStoreRatings.value,
       googlePlayRatings: googlePlayRatings.value,
       engagementRange: engagementRange.value,
+      keywordWords: keywordWords.value,
     })
   })
 
@@ -264,6 +293,15 @@ export function useResultsFilter(options: ResultsFilterOptions) {
       })
     }
 
+    if (keywordWords.value.length > 0) {
+      keywordWords.value.forEach((keyword) => {
+        active.push({
+          type: 'keyword',
+          label: keyword,
+        })
+      })
+    }
+
     return active
   })
 
@@ -277,6 +315,7 @@ export function useResultsFilter(options: ResultsFilterOptions) {
     count += appStoreRatings.value.length
     count += googlePlayRatings.value.length
     if (engagementRange.value) count++
+    count += keywordWords.value.length
     return count
   })
 
