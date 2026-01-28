@@ -9,6 +9,7 @@
 import { ref, computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import KeywordBubbleChart from '@/components/charts/KeywordBubbleChart.vue'
+import KeywordTimelineChart from '@/components/charts/KeywordTimelineChart.vue'
 import FeatureRadialChart from '@/components/charts/FeatureRadialChart.vue'
 import CanvasFilterPill from '@/components/canvas/CanvasFilterPill.vue'
 import HeartbeatTypewriter from '@/components/ui/HeartbeatTypewriter.vue'
@@ -80,9 +81,21 @@ const filterCount = computed(() => {
       </section>
 
       <!-- Divider -->
-      <div class="h-px bg-gradient-to-r from-transparent via-strata-700 to-transparent"></div>
+      <div class="h-px bg-gradient-to-r from-transparent via-strata-700 to-transparent my-8"></div>
 
-      <!-- Section 2: Feature Requests -->
+      <!-- Section 2: Keyword Timeline Chart -->
+      <section>
+        <KeywordTimelineChart
+          :data="keywordsData"
+          :selected-keywords="filterStore.keywords"
+          @keyword-toggled="handleKeywordToggled"
+        />
+      </section>
+
+      <!-- Divider -->
+      <div class="h-px bg-gradient-to-r from-transparent via-strata-700 to-transparent my-8"></div>
+
+      <!-- Section 3: Feature Requests -->
       <section>
         <FeatureRadialChart
           :data="featureRequestsData"

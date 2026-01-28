@@ -7,6 +7,11 @@
  * - Pain point themes with severity
  */
 
+export interface TimelinePoint {
+    date: string
+    count: number
+}
+
 export interface Keyword {
     id: string
     word: string
@@ -15,6 +20,7 @@ export interface Keyword {
     trend: 'up' | 'down' | 'stable'
     category: 'feature' | 'pain' | 'general' | 'competitor'
     total_occurrences?: number  // Total mentions across all documents (for tooltip)
+    timeline?: TimelinePoint[]  // Weekly trend data
 }
 
 export interface FeatureRequest {
