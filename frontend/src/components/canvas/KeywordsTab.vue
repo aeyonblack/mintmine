@@ -6,27 +6,64 @@
  * This tab is a read-only consumer of the cached analysis.
  * When a keyword is selected, only the visual highlight changes - no recomputation.
  */
-import { ref, computed } from 'vue'
+import { computed, inject, ref, watch, type Ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import KeywordBubbleChart from '@/components/charts/KeywordBubbleChart.vue'
-import KeywordTimelineChart from '@/components/charts/KeywordTimelineChart.vue'
-import FeatureRadialChart from '@/components/charts/FeatureRadialChart.vue'
+import KeywordTrendsTimeline from '@/components/charts/KeywordTrendsTimeline.vue'
 import CanvasFilterPill from '@/components/canvas/CanvasFilterPill.vue'
 import HeartbeatTypewriter from '@/components/ui/HeartbeatTypewriter.vue'
 import { useCanvasFilters } from '@/stores/canvasFilters'
 import { useKeywordAnalytics } from '@/stores/keywordAnalytics'
-import { generateFeatureRequests, calculateKeywordTotals, type FeatureRequest } from '@/mocks/keywordsMocks'
+import type { TimeRange } from '@/types/search'
+import type { KeywordTrendRange } from '@/types/analytics'
 
 
 const filterStore = useCanvasFilters()
 const keywordStore = useKeywordAnalytics()
-const { keywords: keywordsData, loading: keywordsLoading, error: keywordsError } = storeToRefs(keywordStore)
+const { keywords: keywordsData, loading: keywordsLoading, error: keywordsError, keywordTrends, trendRange } = storeToRefs(keywordStore)
+const { setTrendRange } = keywordStore
+const searchTimeRange = inject<Ref<TimeRange>>('searchTimeRange', ref('month' as TimeRange))
 
-// Feature requests (still using mocks for now - TODO: implement backend)
-const featureRequestsData = ref<FeatureRequest[]>(generateFeatureRequests())
 
-// Totals
-const totals = computed(() => calculateKeywordTotals(keywordsData.value))
+const maxRangeDays = computed(() => {
+  const mapping: Record<TimeRange, number> = {
+    day: 1,
+    week: 7,
+    month: 30,
+    '3months': 90,
+    '6months': 180,
+    year: 365,
+    all: 365,
+  }
+  return mapping[searchTimeRange.value] ?? 30
+})
+
+const trendRangeOptions = computed(() => {
+  const options: Array<{ id: KeywordTrendRange; label: string; days?: number }> = [
+    { id: 'week', label: 'Past Week', days: 7 },
+    { id: '2weeks', label: 'Past 2 Weeks', days: 14 },
+    { id: 'month', label: 'Past Month', days: 30 },
+    { id: 'max', label: 'Max' },
+  ]
+  return options.filter((opt) => !opt.days || opt.days <= maxRangeDays.value || opt.id === 'max')
+})
+
+watch(trendRangeOptions, (options) => {
+  if (!options.find((opt) => opt.id === trendRange.value)) {
+    setTrendRange('max')
+  }
+})
+
+const trendSeries = computed(() => {
+  const trendData = keywordTrends.value
+  const orderedKeywords = keywordsData.value.map((k) => k.word)
+  const keywords = orderedKeywords.filter((word) => trendData[word])
+  const fallback = keywords.length > 0 ? keywords : Object.keys(trendData)
+  return fallback.slice(0, 10).map((keyword) => ({
+    keyword,
+    points: trendData[keyword] ?? [],
+  }))
+})
 
 // Handle keyword toggle - receives both id and word from chart
 function handleKeywordToggled(keywordId: string, keywordWord: string) {
@@ -34,22 +71,14 @@ function handleKeywordToggled(keywordId: string, keywordWord: string) {
 }
 
 // Handle feature toggle
-function handleFeatureToggled(featureId: string) {
-  filterStore.toggleFeatureCluster(featureId)
-}
-
 // Reset keyword filters
 function resetKeywordFilters() {
   filterStore.clearKeywords()
-  filterStore.featureClusters = []
 }
 
 // Filter count
 const filterCount = computed(() => {
-  return (
-    filterStore.keywords.length +
-    filterStore.featureClusters.length
-  )
+  return filterStore.keywords.length
 })
 </script>
 
@@ -83,24 +112,13 @@ const filterCount = computed(() => {
       <!-- Divider -->
       <div class="h-px bg-gradient-to-r from-transparent via-strata-700 to-transparent my-8"></div>
 
-      <!-- Section 2: Keyword Timeline Chart -->
+      <!-- Section 2: Keyword Trends Timeline -->
       <section>
-        <KeywordTimelineChart
-          :data="keywordsData"
-          :selected-keywords="filterStore.keywords"
-          @keyword-toggled="handleKeywordToggled"
-        />
-      </section>
-
-      <!-- Divider -->
-      <div class="h-px bg-gradient-to-r from-transparent via-strata-700 to-transparent my-8"></div>
-
-      <!-- Section 3: Feature Requests -->
-      <section>
-        <FeatureRadialChart
-          :data="featureRequestsData"
-          :selected-features="filterStore.featureClusters"
-          @feature-toggled="handleFeatureToggled"
+        <KeywordTrendsTimeline
+          :series="trendSeries"
+          :trend-range="trendRange"
+          :range-options="trendRangeOptions"
+          @update:trendRange="setTrendRange"
         />
       </section>
 

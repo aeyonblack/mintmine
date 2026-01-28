@@ -3,8 +3,8 @@ Analytics Models
 
 Structured outputs for keyword maps and feature category insights.
 """
-from datetime import date
-from typing import List, Literal, Optional
+from datetime import date, datetime
+from typing import Dict, List, Literal, Optional
 from pydantic import BaseModel, Field
 from app.models.search import NormalizedResult
 
@@ -17,6 +17,12 @@ class TimelinePoint(BaseModel):
     """Single point in keyword timeline."""
     date: date
     count: int  # Document frequency for this time period
+
+
+class KeywordTrendPoint(BaseModel):
+    """Single point in keyword trend timeline (date or datetime)."""
+    date: datetime
+    count: int
 
 
 class KeywordStat(BaseModel):
@@ -55,6 +61,7 @@ class KeywordAnalyticsResponse(BaseModel):
     keywords: List[KeywordStat]
     window_days: int
     note: str = ""
+    keyword_trends: Dict[str, List[KeywordTrendPoint]] = Field(default_factory=dict)
 
 
 class FeatureAnalyticsResponse(BaseModel):

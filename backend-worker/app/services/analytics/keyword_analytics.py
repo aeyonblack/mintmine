@@ -9,12 +9,12 @@ from __future__ import annotations
 import logging
 import re
 from datetime import datetime, timedelta, timezone
-from typing import Dict, List, Optional
+from typing import List, Optional
 
-from app.models.analytics import KeywordStat, KeywordAnalyticsResponse, TimelinePoint
+from app.models.analytics import KeywordStat, KeywordAnalyticsResponse
 from app.models.search import NormalizedResult
 from app.services.analytics.keybert_extractor import extract_keywords_async
-from collections import defaultdict
+from app.services.analytics.keyword_trend_service import aggregate_keyword_trends
 
 logger = logging.getLogger(__name__)
 
@@ -102,85 +102,6 @@ def _slugify(text: str) -> str:
     """Create URL-safe slug from text."""
     words = _WORD_BOUNDARY.findall(text.lower())
     return "-".join(words)[:60] or "keyword"
-
-
-def _compute_keyword_timelines(
-    keywords: List[str],
-    results: List[NormalizedResult],
-    num_weeks: int = 8
-) -> Dict[str, List[TimelinePoint]]:
-    """
-    Compute weekly timeline for top keywords.
-
-    Args:
-        keywords: List of keyword strings to track
-        results: Search results with dates
-        num_weeks: Number of weekly buckets (default 8 weeks)
-
-    Returns:
-        Dict mapping keyword -> list of TimelinePoint objects
-    """
-    if not results or not keywords:
-        return {}
-
-    # Find date range
-    dates = [r.date if r.date.tzinfo else r.date.replace(tzinfo=timezone.utc) for r in results]
-    if not dates:
-        return {}
-
-    min_date = min(dates)
-    max_date = max(dates)
-
-    # Create weekly buckets (start of each week)
-    buckets: List[datetime] = []
-    current = min_date
-    while current <= max_date:
-        buckets.append(current)
-        current += timedelta(days=7)
-
-    if len(buckets) > num_weeks:
-        # Keep most recent N weeks
-        buckets = buckets[-num_weeks:]
-
-    # Group results by bucket
-    bucket_results: Dict[int, List[str]] = defaultdict(list)
-    for r in results:
-        text = _safe_text(r).lower()
-        if not text:
-            continue
-
-        dt = r.date if r.date.tzinfo else r.date.replace(tzinfo=timezone.utc)
-
-        # Find which bucket this result belongs to
-        bucket_idx = None
-        for i, bucket_start in enumerate(buckets):
-            bucket_end = bucket_start + timedelta(days=7)
-            if bucket_start <= dt < bucket_end:
-                bucket_idx = i
-                break
-
-        if bucket_idx is not None:
-            bucket_results[bucket_idx].append(text)
-
-    # Count keyword occurrences in each bucket
-    timelines: Dict[str, List[TimelinePoint]] = {}
-
-    for keyword in keywords:
-        keyword_lower = keyword.lower()
-        timeline: List[TimelinePoint] = []
-
-        for idx, bucket_start in enumerate(buckets):
-            texts = bucket_results.get(idx, [])
-            count = sum(1 for text in texts if keyword_lower in text)
-
-            timeline.append(TimelinePoint(
-                date=bucket_start.date(),
-                count=count
-            ))
-
-        timelines[keyword] = timeline
-
-    return timelines
 
 
 class KeywordAnalytics:
@@ -277,10 +198,6 @@ class KeywordAnalytics:
             elif previous_start <= dt < current_start:
                 previous_docs.append(text)
 
-        # Compute timelines for top keywords (limit to top 20 for performance)
-        top_keywords = [str(item.get("keyword", "")) for item in keyword_items[:20]]
-        timelines = _compute_keyword_timelines(top_keywords, results, num_weeks=8)
-
         # Build KeywordStat objects
         keywords: List[KeywordStat] = []
 
@@ -303,9 +220,6 @@ class KeywordAnalytics:
             current_count = sum(1 for text in current_docs if keyword_lower in text)
             previous_count = sum(1 for text in previous_docs if keyword_lower in text)
 
-            # Get timeline data (if available)
-            timeline_data = timelines.get(keyword, [])
-
             keywords.append(KeywordStat(
                 id=_slugify(keyword),
                 word=keyword,
@@ -314,7 +228,7 @@ class KeywordAnalytics:
                 trend=_compute_trend(current_count, previous_count),
                 category=_categorize_keyword(keyword),
                 total_occurrences=total_occurrences,  # Total mentions for tooltip
-                timeline=timeline_data,  # Weekly trend data
+                timeline=[],
             ))
 
         # Sort by frequency (primary), relevance (secondary)
@@ -329,10 +243,14 @@ class KeywordAnalytics:
             len(texts),
         )
 
+        top_trend_keywords = [k.word for k in keywords[:10]]
+        keyword_trends = aggregate_keyword_trends(top_trend_keywords, results)
+
         return KeywordAnalyticsResponse(
             keywords=keywords,
             window_days=window_days,
             note=note,
+            keyword_trends=keyword_trends,
         )
 
 

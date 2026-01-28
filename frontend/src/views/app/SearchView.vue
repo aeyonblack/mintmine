@@ -208,6 +208,7 @@ provide('totalResults', computed(() => activeResults.value.length))
 
 // Provide search query for analytics
 provide('searchQuery', searchQuery)
+provide('searchTimeRange', selectedTimeRange)
 
 // Canvas filters store
 const canvasFilterStore = useCanvasFilters()
@@ -252,7 +253,12 @@ watch(searchResults, (newResults) => {
     return
   }
   keywordAnalysisId.value += 1
-  keywordAnalyticsStore.analyzeKeywords(newResults, searchQuery.value, keywordAnalysisId.value)
+  keywordAnalyticsStore.analyzeKeywords(
+    newResults,
+    searchQuery.value,
+    keywordAnalysisId.value,
+    selectedTimeRange.value
+  )
 })
 
 // Canvas panel state

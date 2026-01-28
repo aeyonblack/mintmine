@@ -9,14 +9,18 @@
  */
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import type { NormalizedResult } from '@/types/search'
+import type { NormalizedResult, TimeRange } from '@/types/search'
 import type { Keyword } from '@/mocks/keywordsMocks'
+import type { KeywordFilterType, KeywordTrendRange, KeywordTrends } from '@/types/analytics'
 
 export const useKeywordAnalytics = defineStore('keywordAnalytics', () => {
   // State
   const keywords = ref<Keyword[]>([])
+  const keywordTrends = ref<KeywordTrends>({})
   const loading = ref(false)
   const error = ref<string | null>(null)
+  const keywordFilter = ref<KeywordFilterType>('all')
+  const trendRange = ref<KeywordTrendRange>('max')
 
   // Track which search has been analyzed to prevent redundant fetches
   let lastAnalyzedSearchId = -1
@@ -43,11 +47,13 @@ export const useKeywordAnalytics = defineStore('keywordAnalytics', () => {
   async function analyzeKeywords(
     results: NormalizedResult[],
     query: string,
-    searchId: number
+    searchId: number,
+    timeRange?: TimeRange
   ): Promise<void> {
     // Skip if no results
     if (results.length === 0) {
       keywords.value = []
+      keywordTrends.value = {}
       return
     }
 
@@ -72,7 +78,7 @@ export const useKeywordAnalytics = defineStore('keywordAnalytics', () => {
         body: JSON.stringify({
           results,
           query,
-          time_range: null,
+          time_range: timeRange ?? null,
         }),
       })
 
@@ -94,10 +100,13 @@ export const useKeywordAnalytics = defineStore('keywordAnalytics', () => {
         trend: kw.trend || 'stable',
         category: kw.category || 'general',
         total_occurrences: kw.total_occurrences || 0, // Total mentions
+        timeline: kw.timeline || [], // Weekly trend data
       }))
+      keywordTrends.value = data.keyword_trends || {}
     } catch (err) {
       error.value = err instanceof Error ? err.message : 'Unknown error'
       keywords.value = []
+      keywordTrends.value = {}
     } finally {
       loading.value = false
     }
@@ -109,9 +118,12 @@ export const useKeywordAnalytics = defineStore('keywordAnalytics', () => {
    */
   function reset() {
     keywords.value = []
+    keywordTrends.value = {}
     loading.value = false
     error.value = null
     lastAnalyzedSearchId = -1
+    trendRange.value = 'max'
+    keywordFilter.value = 'all'
   }
 
   /**
@@ -122,11 +134,22 @@ export const useKeywordAnalytics = defineStore('keywordAnalytics', () => {
     return searchId > lastAnalyzedSearchId
   }
 
+  function setKeywordFilter(value: KeywordFilterType) {
+    keywordFilter.value = value
+  }
+
+  function setTrendRange(value: KeywordTrendRange) {
+    trendRange.value = value
+  }
+
   return {
     // State (read-only for consumers)
     keywords,
+    keywordTrends,
     loading,
     error,
+    keywordFilter,
+    trendRange,
 
     // Computed getters
     hasKeywords,
@@ -138,5 +161,7 @@ export const useKeywordAnalytics = defineStore('keywordAnalytics', () => {
     analyzeKeywords,
     reset,
     needsAnalysis,
+    setKeywordFilter,
+    setTrendRange,
   }
 })

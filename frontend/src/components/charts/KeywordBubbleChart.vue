@@ -16,10 +16,7 @@
 import { ref, computed } from 'vue'
 import BaseChart from './BaseChart.vue'
 import ChartHelpPanel from './ChartHelpPanel.vue'
-import {
-  chartColors,
-  getBaseChartOptions,
-} from '@/composables/useChartConfig'
+import { chartColors, getBaseChartOptions } from '@/composables/useChartConfig'
 import type { Keyword } from '@/mocks/keywordsMocks'
 import type { EChartsOption } from 'echarts'
 import { HelpCircle } from 'lucide-vue-next'
@@ -259,9 +256,12 @@ const chartOption = computed<EChartsOption>(() => {
         if (!keyword) return ''
 
         const trendIcon = keyword.trend === 'up' ? '↑' : keyword.trend === 'down' ? '↓' : '→'
-        const trendColor = keyword.trend === 'up' ? '#10b981' : keyword.trend === 'down' ? '#f43f5e' : '#64748b'
+        const trendColor =
+          keyword.trend === 'up' ? '#10b981' : keyword.trend === 'down' ? '#f43f5e' : '#64748b'
         const selected = isSelected(keyword.id)
-        const selectedBadge = selected ? '<span style="color: #f59e0b; font-size: 10px;">● Selected</span>' : ''
+        const selectedBadge = selected
+          ? '<span style="color: #f59e0b; font-size: 10px;">● Selected</span>'
+          : ''
         const totalOccurrences = keyword.total_occurrences || keyword.count
         const wordCount = getWordCount(keyword.word)
         const typeLabel = wordCount === 1 ? 'Single word' : `${wordCount}-word phrase`
@@ -306,7 +306,7 @@ const chartOption = computed<EChartsOption>(() => {
         data: staticKeywordLayout.value.map((k) => {
           const selected = isSelected(k.id)
           return {
-            value: [k.relevance, k.count+1],
+            value: [k.relevance, k.count + 1],
             keyword: k,
             itemStyle: {
               color: selected ? accentColor : categoryColors[k.category] || accentColorRgba,
@@ -353,30 +353,31 @@ function handleChartClick(params: unknown) {
 <template>
   <div class="keyword-bubble-chart">
     <!-- Header -->
-    <div class="flex items-center gap-2 mb-4">
-      <h3 class="text-sm font-semibold text-primary uppercase tracking-wide">
-        Keyword Map
-      </h3>
-      <button
-        @click="showHelp = true"
-        class="w-5 h-5 rounded-full flex items-center justify-center text-tertiary hover:text-secondary hover:bg-strata-800 transition-all"
-        aria-label="Learn more about this chart"
-      >
-        <HelpCircle :size="14" />
-      </button>
+    <div>
+      <div class="flex items-center gap-2">
+        <h3 class="text-sm font-semibold text-primary uppercase tracking-wide">Keyword Map</h3>
+        <button
+          @click="showHelp = true"
+          class="w-5 h-5 rounded-full flex items-center justify-center text-tertiary hover:text-secondary hover:bg-strata-800 transition-all"
+          aria-label="Learn more about this chart"
+        >
+          <HelpCircle :size="14" />
+        </button>
+      </div>
+      <p class="text-xs text-tertiary mt-1">High intent keywords from search results</p>
     </div>
 
     <!-- Chart -->
-    <BaseChart
-      :option="chartOption"
-      height="320px"
-      @click="handleChartClick"
-    />
+    <BaseChart :option="chartOption" height="320px" @click="handleChartClick" />
 
     <!-- Category Legend - Centered below chart -->
     <div class="flex justify-center mt-3">
       <div class="flex items-center gap-4">
-        <div v-for="(color, category) in categoryColors" :key="category" class="flex items-center gap-1.5">
+        <div
+          v-for="(color, category) in categoryColors"
+          :key="category"
+          class="flex items-center gap-1.5"
+        >
           <div class="w-2 h-2 rounded-full" :style="{ backgroundColor: color }" />
           <span class="text-[10px] text-tertiary capitalize">{{ category }}</span>
         </div>

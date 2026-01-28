@@ -4,12 +4,13 @@
  *
  * FEATURES:
  * - Shows top 10 keywords with timeline data
+ * - Configurable time period (week, 2 weeks, month, 3 months)
  * - Smooth line charts with gradient fills
  * - Interactive: hover to see values, click to toggle keywords
  * - Category-colored lines matching bubble chart
  * - Zoom and pan support
  */
-import { ref, computed } from 'vue'
+import { ref, computed, inject, type Ref } from 'vue'
 import BaseChart from './BaseChart.vue'
 import ChartHelpPanel from './ChartHelpPanel.vue'
 import {
@@ -17,6 +18,7 @@ import {
   getBaseChartOptions,
 } from '@/composables/useChartConfig'
 import type { Keyword } from '@/mocks/keywordsMocks'
+import type { NormalizedResult } from '@/types/search'
 import type { EChartsOption } from 'echarts'
 import { HelpCircle } from 'lucide-vue-next'
 
@@ -29,8 +31,15 @@ const emit = defineEmits<{
   (e: 'keywordToggled', keywordId: string, keywordWord: string): void
 }>()
 
+// Inject search results to calculate date range
+const searchResults = inject<Ref<NormalizedResult[]>>('searchResults', ref([]))
+
 // Help panel state
 const showHelp = ref(false)
+
+// Time period options
+type TimePeriod = 'week' | '2weeks' | 'month' | '3months'
+const selectedPeriod = ref<TimePeriod>('month')
 
 // Category colors (matching bubble chart)
 const categoryColors: Record<string, string> = {
@@ -40,10 +49,76 @@ const categoryColors: Record<string, string> = {
   competitor: '#8b5cf6', // Violet
 }
 
-// Filter keywords with timeline data
-const keywordsWithTimeline = computed(() => {
+// Calculate date range of search results
+const searchDateRange = computed(() => {
+  if (!searchResults.value || searchResults.value.length === 0) {
+    return null
+  }
+
+  const dates = searchResults.value.map(r => new Date(r.date).getTime())
+  const minDate = new Date(Math.min(...dates))
+  const maxDate = new Date(Math.max(...dates))
+  const daysDiff = Math.ceil((maxDate.getTime() - minDate.getTime()) / (1000 * 60 * 60 * 24))
+
+  return { minDate, maxDate, daysDiff }
+})
+
+// Available time periods based on search results range
+const availablePeriods = computed(() => {
+  const range = searchDateRange.value
+  if (!range) return []
+
+  const periods: { value: TimePeriod; label: string; days: number }[] = []
+
+  if (range.daysDiff >= 7) {
+    periods.push({ value: 'week', label: 'Past Week', days: 7 })
+  }
+  if (range.daysDiff >= 14) {
+    periods.push({ value: '2weeks', label: 'Past 2 Weeks', days: 14 })
+  }
+  if (range.daysDiff >= 30) {
+    periods.push({ value: 'month', label: 'Past Month', days: 30 })
+  }
+  if (range.daysDiff >= 90) {
+    periods.push({ value: '3months', label: 'Past 3 Months', days: 90 })
+  }
+
+  return periods
+})
+
+// Auto-select appropriate default period
+if (availablePeriods.value.length > 0) {
+  // Default to month if available, otherwise longest available period
+  const monthPeriod = availablePeriods.value.find(p => p.value === 'month')
+  if (monthPeriod) {
+    selectedPeriod.value = 'month'
+  } else {
+    selectedPeriod.value = availablePeriods.value[availablePeriods.value.length - 1]!.value
+  }
+}
+
+// Get days to look back based on selected period
+const daysToLookBack = computed(() => {
+  const period = availablePeriods.value.find(p => p.value === selectedPeriod.value)
+  return period?.days || 30
+})
+
+// Filter timeline data based on selected period
+const filteredTimelineData = computed(() => {
+  const lookbackDays = daysToLookBack.value
+  const cutoffDate = new Date()
+  cutoffDate.setDate(cutoffDate.getDate() - lookbackDays)
+
   return props.data
     .filter(k => k.timeline && k.timeline.length > 0)
+    .map(keyword => ({
+      ...keyword,
+      timeline: keyword.timeline!.filter(t => {
+        const pointDate = new Date(t.date)
+        return pointDate >= cutoffDate
+      })
+    }))
+    .filter(k => k.timeline.length > 0) // Only include if has data in range
     .slice(0, 10) // Top 10 keywords
 })
 
@@ -56,7 +131,11 @@ function isSelected(keywordId: string): boolean {
 const chartOption = computed<EChartsOption>(() => {
   const baseOptions = getBaseChartOptions()
 
-  if (keywordsWithTimeline.value.length === 0) {
+  if (filteredTimelineData.value.length === 0) {
+    const message = availablePeriods.value.length === 0
+      ? 'Not enough search result history for timeline analysis'
+      : 'No timeline data available for selected period'
+
     return {
       ...baseOptions,
       graphic: {
@@ -64,7 +143,7 @@ const chartOption = computed<EChartsOption>(() => {
         left: 'center',
         top: 'center',
         style: {
-          text: 'No timeline data available',
+          text: message,
           fill: chartColors.textMuted,
           fontSize: 14,
         },
@@ -75,10 +154,10 @@ const chartOption = computed<EChartsOption>(() => {
   const hasSelection = props.selectedKeywords.length > 0
 
   // Extract dates from first keyword (all have same buckets)
-  const dates = keywordsWithTimeline.value[0]?.timeline.map(t => t.date) || []
+  const dates = filteredTimelineData.value[0]?.timeline.map(t => t.date) || []
 
   // Create series for each keyword
-  const series = keywordsWithTimeline.value.map((keyword) => {
+  const series = filteredTimelineData.value.map((keyword) => {
     const selected = isSelected(keyword.id)
     const color = categoryColors[keyword.category] || '#64748b'
 
