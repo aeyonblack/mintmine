@@ -23,22 +23,28 @@ import {
 import type { Keyword } from '@/mocks/keywordsMocks'
 import type { EChartsOption } from 'echarts'
 import { HelpCircle, ZoomIn } from 'lucide-vue-next'
+import type { KeywordFilterType } from '@/types/analytics'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   data: Keyword[]
   selectedKeywords: string[]
-}>()
+  keywordFilter?: KeywordFilterType
+}>(), {
+  keywordFilter: 'all',
+})
 
 const emit = defineEmits<{
   (e: 'keywordToggled', keywordId: string, keywordWord: string): void
+  (e: 'update:keywordFilter', value: KeywordFilterType): void
 }>()
 
 // Help panel state
 const showHelp = ref(false)
 
-// Keyword filter toggle: 'all' | 'single' | 'phrases'
-type KeywordFilterType = 'all' | 'single' | 'phrases'
-const keywordFilter = ref<KeywordFilterType>('all')
+const keywordFilter = computed<KeywordFilterType>({
+  get: () => props.keywordFilter ?? 'all',
+  set: (value) => emit('update:keywordFilter', value),
+})
 
 // Accent color for Keywords tab - warm amber
 const accentColor = '#f59e0b'
