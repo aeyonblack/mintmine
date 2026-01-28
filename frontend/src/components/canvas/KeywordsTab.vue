@@ -19,8 +19,7 @@ import { generateFeatureRequests, calculateKeywordTotals, type FeatureRequest } 
 
 const filterStore = useCanvasFilters()
 const keywordStore = useKeywordAnalytics()
-const { keywords: keywordsData, loading: keywordsLoading, error: keywordsError, keywordFilter } = storeToRefs(keywordStore)
-const { setKeywordFilter } = keywordStore
+const { keywords: keywordsData, loading: keywordsLoading, error: keywordsError } = storeToRefs(keywordStore)
 
 // Feature requests (still using mocks for now - TODO: implement backend)
 const featureRequestsData = ref<FeatureRequest[]>(generateFeatureRequests())
@@ -76,8 +75,6 @@ const filterCount = computed(() => {
         <KeywordBubbleChart
           :data="keywordsData"
           :selected-keywords="filterStore.keywords"
-          :keyword-filter="keywordFilter"
-          @update:keywordFilter="setKeywordFilter"
           @keyword-toggled="handleKeywordToggled"
         />
       </section>

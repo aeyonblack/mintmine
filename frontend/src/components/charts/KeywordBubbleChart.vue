@@ -1,17 +1,17 @@
 <script setup lang="ts">
 /**
- * KeywordBubbleChart - Scatter/bubble chart showing keywords by frequency and relevance
+ * KeywordBubbleChart - Scatter/bubble chart showing 2-word keyword phrases
  *
  * OPTIMIZATIONS:
- * - Keyword positions and labels are computed ONCE when data/filter changes
+ * - Keyword positions and labels are computed ONCE when data changes
  * - Selection changes only update visual styling (colors, opacity)
  * - No recomputation of the map structure when clicking bubbles
  *
  * FEATURES:
- * - Toggle: Switch between All/Single Words/Phrases views
+ * - Displays only 2-word phrases for actionable insights
  * - Zoom: Scroll wheel or pinch to zoom
  * - Pan: Click and drag to pan when zoomed
- * - Double-click to reset zoom
+ * - Interactive: Click bubbles to filter results
  */
 import { ref, computed } from 'vue'
 import BaseChart from './BaseChart.vue'
@@ -22,29 +22,19 @@ import {
 } from '@/composables/useChartConfig'
 import type { Keyword } from '@/mocks/keywordsMocks'
 import type { EChartsOption } from 'echarts'
-import { HelpCircle, ZoomIn } from 'lucide-vue-next'
-import type { KeywordFilterType } from '@/types/analytics'
+import { HelpCircle } from 'lucide-vue-next'
 
-const props = withDefaults(defineProps<{
+const props = defineProps<{
   data: Keyword[]
   selectedKeywords: string[]
-  keywordFilter?: KeywordFilterType
-}>(), {
-  keywordFilter: 'all',
-})
+}>()
 
 const emit = defineEmits<{
   (e: 'keywordToggled', keywordId: string, keywordWord: string): void
-  (e: 'update:keywordFilter', value: KeywordFilterType): void
 }>()
 
 // Help panel state
 const showHelp = ref(false)
-
-const keywordFilter = computed<KeywordFilterType>({
-  get: () => props.keywordFilter ?? 'all',
-  set: (value) => emit('update:keywordFilter', value),
-})
 
 // Accent color for Keywords tab - warm amber
 const accentColor = '#f59e0b'
@@ -59,41 +49,11 @@ const categoryColors: Record<string, string> = {
 }
 
 /**
- * Count words in a keyword phrase
+ * Count words in a keyword phrase (used in tooltip)
  */
 function getWordCount(word: string): number {
   return word.trim().split(/\s+/).length
 }
-
-/**
- * Check if keyword is a single word
- */
-function isSingleWord(keyword: Keyword): boolean {
-  return getWordCount(keyword.word) === 1
-}
-
-/**
- * Check if keyword is a phrase (2+ words)
- */
-function isPhrase(keyword: Keyword): boolean {
-  return getWordCount(keyword.word) >= 2
-}
-
-/**
- * Filter data based on current toggle selection
- */
-const filteredData = computed(() => {
-  if (!props.data || props.data.length === 0) return []
-
-  switch (keywordFilter.value) {
-    case 'single':
-      return props.data.filter(isSingleWord)
-    case 'phrases':
-      return props.data.filter(isPhrase)
-    default:
-      return props.data
-  }
-})
 
 // Check if keyword is selected
 function isSelected(keywordId: string): boolean {
@@ -107,21 +67,21 @@ function truncateKeyword(word: string, maxLen: number = 12): string {
 }
 
 /**
- * STATIC keyword layout - computed when filteredData changes
+ * STATIC keyword layout - computed when data changes
  * This determines positions and label visibility (expensive computation)
  * Selection changes do NOT trigger this recomputation
  */
 const staticKeywordLayout = computed(() => {
-  if (filteredData.value.length === 0) return []
+  if (props.data.length === 0) return []
 
   // Sort by combined score to prioritize important keywords for label visibility
-  const sorted = [...filteredData.value].sort((a, b) => {
+  const sorted = [...props.data].sort((a, b) => {
     const scoreA = a.count * (a.relevance / 100)
     const scoreB = b.count * (b.relevance / 100)
     return scoreB - scoreA
   })
 
-  const maxCount = Math.max(...filteredData.value.map((d) => d.count), 1)
+  const maxCount = Math.max(...props.data.map((d) => d.count), 1)
   const maxRelevance = 100
 
   // Track occupied zones for smart label placement
@@ -154,10 +114,10 @@ const staticKeywordLayout = computed(() => {
   })
 })
 
-// Max count for sizing (based on filtered data for proper scaling)
+// Max count for sizing (based on data for proper scaling)
 const maxCount = computed(() => {
-  if (filteredData.value.length === 0) return 1
-  return Math.max(...filteredData.value.map((d) => d.count), 1)
+  if (props.data.length === 0) return 1
+  return Math.max(...props.data.map((d) => d.count), 1)
 })
 
 /**
@@ -168,13 +128,7 @@ const chartOption = computed<EChartsOption>(() => {
   const baseOptions = getBaseChartOptions()
 
   // Handle empty data
-  if (filteredData.value.length === 0) {
-    const emptyMessage = keywordFilter.value === 'phrases'
-      ? 'No keyword phrases found'
-      : keywordFilter.value === 'single'
-        ? 'No single-word keywords found'
-        : 'No keywords found'
-
+  if (props.data.length === 0) {
     return {
       ...baseOptions,
       graphic: {
@@ -182,7 +136,7 @@ const chartOption = computed<EChartsOption>(() => {
         left: 'center',
         top: 'center',
         style: {
-          text: emptyMessage,
+          text: 'No keywords found',
           fill: chartColors.textMuted,
           fontSize: 14,
         },
@@ -394,49 +348,22 @@ function handleChartClick(params: unknown) {
     emit('keywordToggled', p.data.keyword.id, p.data.keyword.word)
   }
 }
-
-// Stats - computed from original data (shows totals)
-const stats = computed(() => {
-  const trendingUp = props.data.filter((k) => k.trend === 'up').length
-  const total = props.data.length
-  const singleCount = props.data.filter(isSingleWord).length
-  const phraseCount = props.data.filter(isPhrase).length
-  const filteredCount = filteredData.value.length
-  return { trendingUp, total, singleCount, phraseCount, filteredCount }
-})
-
-// Filter toggle options
-const filterOptions: { value: KeywordFilterType; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'single', label: 'Single Words' },
-  { value: 'phrases', label: 'Phrases' },
-]
 </script>
 
 <template>
   <div class="keyword-bubble-chart">
     <!-- Header -->
-    <div class="flex items-center justify-between mb-4">
-      <div class="flex items-center gap-2">
-        <h3 class="text-sm font-semibold text-primary uppercase tracking-wide">
-          Keyword Map
-        </h3>
-        <button
-          @click="showHelp = true"
-          class="w-5 h-5 rounded-full flex items-center justify-center text-tertiary hover:text-secondary hover:bg-strata-800 transition-all"
-          aria-label="Learn more about this chart"
-        >
-          <HelpCircle :size="14" />
-        </button>
-      </div>
-
-      <!-- Category Legend -->
-      <div class="flex items-center gap-4">
-        <div v-for="(color, category) in categoryColors" :key="category" class="flex items-center gap-1.5">
-          <div class="w-2 h-2 rounded-full" :style="{ backgroundColor: color }" />
-          <span class="text-[10px] text-tertiary capitalize">{{ category }}</span>
-        </div>
-      </div>
+    <div class="flex items-center gap-2 mb-4">
+      <h3 class="text-sm font-semibold text-primary uppercase tracking-wide">
+        Keyword Map
+      </h3>
+      <button
+        @click="showHelp = true"
+        class="w-5 h-5 rounded-full flex items-center justify-center text-tertiary hover:text-secondary hover:bg-strata-800 transition-all"
+        aria-label="Learn more about this chart"
+      >
+        <HelpCircle :size="14" />
+      </button>
     </div>
 
     <!-- Chart -->
@@ -446,22 +373,13 @@ const filterOptions: { value: KeywordFilterType; label: string }[] = [
       @click="handleChartClick"
     />
 
-    <!-- Filter Toggle - Centered below chart -->
+    <!-- Category Legend - Centered below chart -->
     <div class="flex justify-center mt-3">
-      <div class="inline-flex items-center gap-1 px-1 py-0.5 rounded-full border border-strata-700/50 bg-strata-900/30">
-        <button
-          v-for="option in filterOptions"
-          :key="option.value"
-          @click="keywordFilter = option.value"
-          :class="[
-            'px-3 py-0.5 text-[14px] rounded-full transition-colors',
-            keywordFilter === option.value
-              ? 'text-amber-400 bg-amber-500/15'
-              : ' hover:scale-105'
-          ]"
-        >
-          {{ option.label }}
-        </button>
+      <div class="flex items-center gap-4">
+        <div v-for="(color, category) in categoryColors" :key="category" class="flex items-center gap-1.5">
+          <div class="w-2 h-2 rounded-full" :style="{ backgroundColor: color }" />
+          <span class="text-[10px] text-tertiary capitalize">{{ category }}</span>
+        </div>
       </div>
     </div>
 
@@ -469,17 +387,16 @@ const filterOptions: { value: KeywordFilterType; label: string }[] = [
     <ChartHelpPanel
       :open="showHelp"
       title="Keyword Map"
-      description="This bubble chart shows keywords extracted from ALL search results, plotted by relevance (x-axis) and document frequency (y-axis). Bubble size indicates how many documents mention the keyword."
+      description="This bubble chart shows 2-word keyword phrases extracted from ALL search results, plotted by relevance (x-axis) and document frequency (y-axis). Bubble size indicates how many documents mention the phrase."
       :how-to-use="[
-        'Toggle between All, Single Words, or Phrases using the filter buttons',
-        'Single words are often broader terms; Phrases are more specific and actionable',
-        'Each view scales bubble sizes independently for better visibility',
+        'All keywords are 2-word phrases for actionable insights',
         'Scroll wheel to zoom into clustered areas',
         'Drag the slider below to pan horizontally',
-        'Click any bubble to filter results by that keyword',
-        'Hover to see full details including total mentions',
+        'Click any bubble to filter results by that keyword phrase',
+        'Hover to see full details including total mentions and trend',
+        'Color indicates category: pain points, features, competitors, or general',
       ]"
-      data-source="Keywords are extracted using NLP analysis of post content and weighted by semantic relevance to the corpus."
+      data-source="Keywords are extracted using hybrid NLP analysis combining statistical (TF-IDF) and semantic (KeyBERT) signals for comprehensive coverage."
       @close="showHelp = false"
     />
   </div>

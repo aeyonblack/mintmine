@@ -10,7 +10,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { NormalizedResult } from '@/types/search'
-import type { KeywordFilterType } from '@/types/analytics'
 import type { Keyword } from '@/mocks/keywordsMocks'
 
 export const useKeywordAnalytics = defineStore('keywordAnalytics', () => {
@@ -18,7 +17,6 @@ export const useKeywordAnalytics = defineStore('keywordAnalytics', () => {
   const keywords = ref<Keyword[]>([])
   const loading = ref(false)
   const error = ref<string | null>(null)
-  const keywordFilter = ref<KeywordFilterType>('all')
 
   // Track which search has been analyzed to prevent redundant fetches
   let lastAnalyzedSearchId = -1
@@ -116,10 +114,6 @@ export const useKeywordAnalytics = defineStore('keywordAnalytics', () => {
     lastAnalyzedSearchId = -1
   }
 
-  function setKeywordFilter(value: KeywordFilterType) {
-    keywordFilter.value = value
-  }
-
   /**
    * Check if analysis is needed for a given search ID.
    * Useful for conditional triggering.
@@ -133,7 +127,6 @@ export const useKeywordAnalytics = defineStore('keywordAnalytics', () => {
     keywords,
     loading,
     error,
-    keywordFilter,
 
     // Computed getters
     hasKeywords,
@@ -145,6 +138,5 @@ export const useKeywordAnalytics = defineStore('keywordAnalytics', () => {
     analyzeKeywords,
     reset,
     needsAnalysis,
-    setKeywordFilter,
   }
 })
