@@ -6,6 +6,7 @@
 
 export type KeywordCategory = 'feature' | 'pain' | 'general' | 'competitor'
 export type TrendDirection = 'up' | 'down' | 'stable'
+export type KeywordFilterType = 'all' | 'single' | 'phrases'
 
 export interface KeywordStat {
   id: string
