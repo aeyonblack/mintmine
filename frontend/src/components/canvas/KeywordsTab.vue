@@ -2,34 +2,25 @@
 /**
  * KeywordsTab - Container for keyword-related visualizations
  *
- * Keywords are extracted ONCE per search from the ORIGINAL (unfiltered) results.
- * The keyword map shows distribution for the entire search, not filtered results.
+ * Keywords are analyzed ONCE per search in the store (triggered by search results).
+ * This tab is a read-only consumer of the cached analysis.
  * When a keyword is selected, only the visual highlight changes - no recomputation.
  */
-import { ref, computed, inject, type Ref } from 'vue'
+import { ref, computed } from 'vue'
+import { storeToRefs } from 'pinia'
 import KeywordBubbleChart from '@/components/charts/KeywordBubbleChart.vue'
 import FeatureRadialChart from '@/components/charts/FeatureRadialChart.vue'
 import CanvasFilterPill from '@/components/canvas/CanvasFilterPill.vue'
+import HeartbeatTypewriter from '@/components/ui/HeartbeatTypewriter.vue'
 import { useCanvasFilters } from '@/stores/canvasFilters'
-import { useKeywordsAnalytics } from '@/composables/useKeywordsAnalytics'
+import { useKeywordAnalytics } from '@/stores/keywordAnalytics'
 import { generateFeatureRequests, calculateKeywordTotals, type FeatureRequest } from '@/mocks/keywordsMocks'
-import type { NormalizedResult } from '@/types/search'
 
 
 const filterStore = useCanvasFilters()
-
-// Inject ORIGINAL unfiltered search results (not affected by canvas filters)
-// Keywords should represent the entire search, not a filtered subset
-const keywordSourceResults = inject<Ref<NormalizedResult[]>>('keywordSourceResults', ref([]))
-const searchQuery = inject<Ref<string>>('searchQuery', ref(''))
-const searchCompletionId = inject<Ref<number>>('searchCompletionId', ref(0))
-
-// Fetch keywords from API using KeyBERT - ONCE per search
-const { keywords: keywordsData, loading: keywordsLoading, error: keywordsError } = useKeywordsAnalytics({
-  results: keywordSourceResults,
-  query: searchQuery,
-  searchCompletionId: searchCompletionId,
-})
+const keywordStore = useKeywordAnalytics()
+const { keywords: keywordsData, loading: keywordsLoading, error: keywordsError, keywordFilter } = storeToRefs(keywordStore)
+const { setKeywordFilter } = keywordStore
 
 // Feature requests (still using mocks for now - TODO: implement backend)
 const featureRequestsData = ref<FeatureRequest[]>(generateFeatureRequests())
@@ -66,9 +57,8 @@ const filterCount = computed(() => {
   <div class="keywords-tab space-y-8">
     <!-- Loading state -->
     <div v-if="keywordsLoading" class="flex items-center justify-center py-12">
-      <div class="flex items-center gap-2 text-secondary">
-        <div class="w-5 h-5 border-2 border-mint border-t-transparent rounded-full animate-spin"></div>
-        <span class="text-sm">Analyzing keywords...</span>
+      <div class="text-center">
+        <HeartbeatTypewriter />
       </div>
     </div>
 
@@ -86,6 +76,8 @@ const filterCount = computed(() => {
         <KeywordBubbleChart
           :data="keywordsData"
           :selected-keywords="filterStore.keywords"
+          :keyword-filter="keywordFilter"
+          @update:keywordFilter="setKeywordFilter"
           @keyword-toggled="handleKeywordToggled"
         />
       </section>
