@@ -12,6 +12,7 @@ import { useSearch } from '@/composables/useSearch'
 import { useReviewPagination } from '@/composables/useReviewPagination'
 import { useResultsFilter } from '@/composables/useResultsFilter'
 import { useCanvasFilters } from '@/stores/canvasFilters'
+import { useKeywordAnalytics } from '@/stores/keywordAnalytics'
 import { sortResults, SORT_OPTIONS } from '@/utils/sortResults'
 import type { SourceId, SearchMode, TimeRange, SearchReach } from '@/types/search'
 import { ChevronRight, Feather, Hash, ArrowUp, Star } from 'lucide-vue-next'
@@ -233,22 +234,25 @@ provide('filteredResults', filteredResults)
 // useTrendsAggregation will handle date range filtering visually
 provide('trendResults', activeResults)
 
-// Provide original unfiltered results for keyword extraction (static per search)
-// Keywords should be extracted once from the full result set, not re-extracted on filter changes
-provide('keywordSourceResults', activeResults)
-
-// Track search completion - increments each time a search finishes
-// This allows keyword extraction to trigger only once per search
-const searchCompletionId = ref(0)
-provide('searchCompletionId', searchCompletionId)
+// Keyword analytics store (single source of truth)
+const keywordAnalyticsStore = useKeywordAnalytics()
+const keywordAnalysisId = ref(0)
 
 // Watch for search completion
 watch(isSearching, (searching, wasSearching) => {
   if (wasSearching && !searching && searchResults.value.length > 0) {
     showResults.value = true
-    // Trigger keyword extraction (only happens once per search)
-    searchCompletionId.value++
   }
+})
+
+// Trigger keyword analysis ONLY when fresh search results arrive
+watch(searchResults, (newResults) => {
+  if (newResults.length === 0) {
+    keywordAnalyticsStore.reset()
+    return
+  }
+  keywordAnalysisId.value += 1
+  keywordAnalyticsStore.analyzeKeywords(newResults, searchQuery.value, keywordAnalysisId.value)
 })
 
 // Canvas panel state
