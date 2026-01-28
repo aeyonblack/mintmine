@@ -352,7 +352,7 @@ const chartOption = computed<EChartsOption>(() => {
         data: staticKeywordLayout.value.map((k) => {
           const selected = isSelected(k.id)
           return {
-            value: [k.relevance, k.count],
+            value: [k.relevance, k.count+1],
             keyword: k,
             itemStyle: {
               color: selected ? accentColor : categoryColors[k.category] || accentColorRgba,
