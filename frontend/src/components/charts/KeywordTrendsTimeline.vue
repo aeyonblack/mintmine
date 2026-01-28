@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
- * KeywordTrendsTimeline - Multi-line time-series chart for top keyword mentions.
+ * KeywordTrendsTimeline - Multi-line time-series chart for keyword mentions.
  * Minimal, interactive, and consistent with Trends/Sources visual language.
  */
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import BaseChart from './BaseChart.vue'
 import ChartHelpPanel from './ChartHelpPanel.vue'
 import {
@@ -25,16 +25,44 @@ const props = defineProps<{
   series: KeywordTrendSeries[]
   trendRange: KeywordTrendRange
   rangeOptions: Array<{ id: KeywordTrendRange; label: string; days?: number }>
+  visibleKeywords: string[]
+  showAllKeywords: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'update:trendRange', value: KeywordTrendRange): void
+  (e: 'update:visibleKeywords', value: string[]): void
+  (e: 'update:showAllKeywords', value: boolean): void
 }>()
 
 const showHelp = ref(false)
-const visibleKeywords = ref<string[]>([])
+const maxSelectable = 10
 
-const activeKeywords = computed(() => visibleKeywords.value)
+const activeKeywords = computed(() => props.visibleKeywords)
+
+const collapsedKeywords = computed(() => {
+  const selected = [...activeKeywords.value]
+  const selectedSet = new Set(selected)
+  const ordered = props.series.map((s) => s.keyword)
+  const result: string[] = [...selected]
+
+  for (const keyword of ordered) {
+    if (result.length >= maxSelectable) break
+    if (!selectedSet.has(keyword)) {
+      result.push(keyword)
+    }
+  }
+
+  return result.slice(0, maxSelectable)
+})
+
+const displayedSeries = computed(() => {
+  if (props.showAllKeywords) return props.series
+  const seriesMap = new Map(props.series.map((s) => [s.keyword, s]))
+  return collapsedKeywords.value
+    .map((keyword) => seriesMap.get(keyword))
+    .filter(Boolean) as KeywordTrendSeries[]
+})
 
 const colorPalette = [
   chartColors.mint,
@@ -58,23 +86,19 @@ const keywordColors = computed(() => {
 })
 
 function toggleKeyword(keyword: string) {
-  const idx = visibleKeywords.value.indexOf(keyword)
+  const current = props.visibleKeywords
+  const idx = current.indexOf(keyword)
   if (idx > -1) {
-    visibleKeywords.value.splice(idx, 1)
+    const next = current.filter((item) => item !== keyword)
+    emit('update:visibleKeywords', next)
+    return
   } else {
-    visibleKeywords.value.push(keyword)
+    if (current.length >= maxSelectable) {
+      return
+    }
+    emit('update:visibleKeywords', [...current, keyword])
   }
 }
-
-const seriesSignature = computed(() => props.series.map((s) => s.keyword).join('|'))
-
-watch(
-  seriesSignature,
-  () => {
-    visibleKeywords.value = props.series.map((s) => s.keyword)
-  },
-  { immediate: true },
-)
 
 const allDates = computed(() => {
   if (props.series.length === 0) return []
@@ -130,24 +154,25 @@ const chartOption = computed<EChartsOption>(() => {
 
   const hasActiveLines = activeKeywords.value.length > 0
   const showMessage = dates.length === 0 || !hasActiveLines
-  const message = props.series.length === 0
-    ? 'No keyword trend data available'
-    : 'Select keywords to display trend lines'
+  const message =
+    props.series.length === 0
+      ? 'No keyword trend data available'
+      : 'Select keywords to display trend lines'
 
   return {
     ...baseOptions,
     graphic: showMessage
       ? {
-        type: 'text',
-        left: 'center',
-        top: 'center',
-        style: {
-          text: message,
-          fill: chartColors.textMuted,
-          fontSize: 12,
-        },
-      }
-      : undefined,
+          type: 'text',
+          left: 'center',
+          top: 'center',
+          style: {
+            text: message,
+            fill: chartColors.textMuted,
+            fontSize: 12,
+          },
+        }
+      : [],
     grid: {
       left: 18,
       right: 18,
@@ -252,7 +277,7 @@ const chartOption = computed<EChartsOption>(() => {
             <HelpCircle :size="14" />
           </button>
         </div>
-        <p class="text-xs text-tertiary mt-1">Top keywords tracked over time</p>
+        <p class="text-xs text-tertiary mt-1">Track keyword mentions over time</p>
       </div>
 
       <div
@@ -274,17 +299,36 @@ const chartOption = computed<EChartsOption>(() => {
 
     <BaseChart :option="chartOption" height="260px" />
 
-    <div class="flex flex-wrap gap-2 mt-4">
+    <div class="flex items-center justify-between mt-4 border-b pb-2 border-strata-700/50">
+      <div class="text-[14px] text-[#94a3b8]">
+        Showing {{ activeKeywords.length }} of {{ props.series.length }} keywords
+      </div>
       <button
-        v-for="series in props.series"
+        v-if="props.series.length > maxSelectable"
+        @click="emit('update:showAllKeywords', !props.showAllKeywords)"
+        class="text-[14px] hover:text-white transition-colors"
+      >
+        {{ props.showAllKeywords ? 'Collapse list' : 'Show all keywords' }}
+      </button>
+    </div>
+
+    <div class="flex flex-wrap gap-2 mt-3">
+      <button
+        v-for="series in displayedSeries"
         :key="series.keyword"
         @click="toggleKeyword(series.keyword)"
+        :disabled="
+          !activeKeywords.includes(series.keyword) && activeKeywords.length >= maxSelectable
+        "
         class="flex items-center gap-2 px-2.5 py-1 rounded-full border text-[11px] transition-all"
-        :class="
+        :class="[
           activeKeywords.includes(series.keyword)
             ? 'border-strata-700 text-primary bg-strata-800/40'
-            : 'border-strata-800 text-tertiary opacity-60'
-        "
+            : 'border-strata-800 text-tertiary opacity-60',
+          !activeKeywords.includes(series.keyword) && activeKeywords.length >= maxSelectable
+            ? 'cursor-not-allowed opacity-40'
+            : 'hover:border-strata-600',
+        ]"
       >
         <span
           class="w-2 h-2 rounded-full"
@@ -297,10 +341,10 @@ const chartOption = computed<EChartsOption>(() => {
     <ChartHelpPanel
       :open="showHelp"
       title="Keyword Trends"
-      description="Track how frequently the top keywords appear over time."
+      description="Track how frequently selected keywords appear over time."
       :how-to-use="[
         'Use the range selector to zoom into recent activity',
-        'Click a keyword pill to isolate or compare lines',
+        'Click keyword pills to toggle lines (up to 10 at a time)',
         'Hover on the chart for exact counts by day',
       ]"
       data-source="Keywords are extracted from search results and aggregated into time buckets."

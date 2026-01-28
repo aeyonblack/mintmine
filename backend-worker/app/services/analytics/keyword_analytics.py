@@ -243,8 +243,8 @@ class KeywordAnalytics:
             len(texts),
         )
 
-        top_trend_keywords = [k.word for k in keywords[:10]]
-        keyword_trends = aggregate_keyword_trends(top_trend_keywords, results)
+        trend_keywords = [k.word for k in keywords]
+        keyword_trends = aggregate_keyword_trends(trend_keywords, results)
 
         return KeywordAnalyticsResponse(
             keywords=keywords,

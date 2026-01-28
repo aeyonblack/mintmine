@@ -101,8 +101,11 @@ watch(
   () => props.option,
   (newOption) => {
     if (chart.value) {
+      const hasGraphic = Object.prototype.hasOwnProperty.call(newOption, 'graphic')
       chart.value.setOption(newOption, {
-        notMerge: false,  // Merge with existing option to preserve state
+        // When we render overlay graphics (empty state messaging), we need a full reset
+        // so stale graphics don't persist after selection changes.
+        notMerge: hasGraphic ? true : false,
         lazyUpdate: false // Apply immediately for responsive feel
       })
     }

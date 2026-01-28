@@ -21,6 +21,9 @@ export const useKeywordAnalytics = defineStore('keywordAnalytics', () => {
   const error = ref<string | null>(null)
   const keywordFilter = ref<KeywordFilterType>('all')
   const trendRange = ref<KeywordTrendRange>('max')
+  const trendVisibleKeywords = ref<string[]>([])
+  const trendShowAllKeywords = ref(false)
+  const trendUiSignature = ref<string | null>(null)
 
   // Track which search has been analyzed to prevent redundant fetches
   let lastAnalyzedSearchId = -1
@@ -124,6 +127,9 @@ export const useKeywordAnalytics = defineStore('keywordAnalytics', () => {
     lastAnalyzedSearchId = -1
     trendRange.value = 'max'
     keywordFilter.value = 'all'
+    trendVisibleKeywords.value = []
+    trendShowAllKeywords.value = false
+    trendUiSignature.value = null
   }
 
   /**
@@ -142,6 +148,31 @@ export const useKeywordAnalytics = defineStore('keywordAnalytics', () => {
     trendRange.value = value
   }
 
+  function initTrendUi(signature: string, availableKeywords: string[], defaults: string[]) {
+    if (!signature || availableKeywords.length === 0) return
+
+    if (trendUiSignature.value !== signature) {
+      trendUiSignature.value = signature
+      trendVisibleKeywords.value = defaults
+      trendShowAllKeywords.value = false
+      return
+    }
+
+    const availableSet = new Set(availableKeywords)
+    const filtered = trendVisibleKeywords.value.filter((keyword) => availableSet.has(keyword))
+    if (filtered.length !== trendVisibleKeywords.value.length) {
+      trendVisibleKeywords.value = filtered
+    }
+  }
+
+  function setTrendVisibleKeywords(value: string[]) {
+    trendVisibleKeywords.value = value
+  }
+
+  function setTrendShowAllKeywords(value: boolean) {
+    trendShowAllKeywords.value = value
+  }
+
   return {
     // State (read-only for consumers)
     keywords,
@@ -150,6 +181,8 @@ export const useKeywordAnalytics = defineStore('keywordAnalytics', () => {
     error,
     keywordFilter,
     trendRange,
+    trendVisibleKeywords,
+    trendShowAllKeywords,
 
     // Computed getters
     hasKeywords,
@@ -163,5 +196,8 @@ export const useKeywordAnalytics = defineStore('keywordAnalytics', () => {
     needsAnalysis,
     setKeywordFilter,
     setTrendRange,
+    initTrendUi,
+    setTrendVisibleKeywords,
+    setTrendShowAllKeywords,
   }
 })

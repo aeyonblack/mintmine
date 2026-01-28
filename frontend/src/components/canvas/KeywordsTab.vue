@@ -20,8 +20,16 @@ import type { KeywordTrendRange } from '@/types/analytics'
 
 const filterStore = useCanvasFilters()
 const keywordStore = useKeywordAnalytics()
-const { keywords: keywordsData, loading: keywordsLoading, error: keywordsError, keywordTrends, trendRange } = storeToRefs(keywordStore)
-const { setTrendRange } = keywordStore
+const {
+  keywords: keywordsData,
+  loading: keywordsLoading,
+  error: keywordsError,
+  keywordTrends,
+  trendRange,
+  trendVisibleKeywords,
+  trendShowAllKeywords,
+} = storeToRefs(keywordStore)
+const { setTrendRange, initTrendUi, setTrendVisibleKeywords, setTrendShowAllKeywords } = keywordStore
 const searchTimeRange = inject<Ref<TimeRange>>('searchTimeRange', ref('month' as TimeRange))
 
 
@@ -59,11 +67,25 @@ const trendSeries = computed(() => {
   const orderedKeywords = keywordsData.value.map((k) => k.word)
   const keywords = orderedKeywords.filter((word) => trendData[word])
   const fallback = keywords.length > 0 ? keywords : Object.keys(trendData)
-  return fallback.slice(0, 10).map((keyword) => ({
+  return fallback.map((keyword) => ({
     keyword,
     points: trendData[keyword] ?? [],
   }))
 })
+
+const trendSeriesSignature = computed(() => trendSeries.value.map((series) => series.keyword).join('|'))
+const maxSelectable = 10
+
+watch(
+  trendSeriesSignature,
+  (signature) => {
+    const available = trendSeries.value.map((series) => series.keyword)
+    if (available.length === 0) return
+    const defaults = available.slice(0, maxSelectable)
+    initTrendUi(signature, available, defaults)
+  },
+  { immediate: true },
+)
 
 // Handle keyword toggle - receives both id and word from chart
 function handleKeywordToggled(keywordId: string, keywordWord: string) {
@@ -118,7 +140,11 @@ const filterCount = computed(() => {
           :series="trendSeries"
           :trend-range="trendRange"
           :range-options="trendRangeOptions"
+          :visible-keywords="trendVisibleKeywords"
+          :show-all-keywords="trendShowAllKeywords"
           @update:trendRange="setTrendRange"
+          @update:visibleKeywords="setTrendVisibleKeywords"
+          @update:showAllKeywords="setTrendShowAllKeywords"
         />
       </section>
 
