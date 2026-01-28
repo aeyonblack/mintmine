@@ -64,23 +64,14 @@ function toggleKeyword(keyword: string) {
   } else {
     visibleKeywords.value.push(keyword)
   }
-  if (visibleKeywords.value.length === 0) {
-    visibleKeywords.value = props.series.map((s) => s.keyword)
-  }
 }
 
+const seriesSignature = computed(() => props.series.map((s) => s.keyword).join('|'))
+
 watch(
-  () => props.series,
-  (series) => {
-    const keys = series.map((s) => s.keyword)
-    if (visibleKeywords.value.length === 0) {
-      visibleKeywords.value = keys
-      return
-    }
-    visibleKeywords.value = visibleKeywords.value.filter((key) => keys.includes(key))
-    if (visibleKeywords.value.length === 0) {
-      visibleKeywords.value = keys
-    }
+  seriesSignature,
+  () => {
+    visibleKeywords.value = props.series.map((s) => s.keyword)
   },
   { immediate: true },
 )
@@ -103,18 +94,18 @@ const filteredDates = computed(() => {
   return dates.filter((d) => new Date(d) >= start)
 })
 
-const filteredSeries = computed(() => {
+const seriesData = computed(() => {
   const dates = filteredDates.value
   if (dates.length === 0) return []
-  return props.series
-    .filter((s) => activeKeywords.value.includes(s.keyword))
-    .map((series) => {
-      const pointsMap = new Map(series.points.map((p) => [p.date, p.count]))
-      return {
-        keyword: series.keyword,
-        data: dates.map((date) => pointsMap.get(date) ?? 0),
-      }
-    })
+  return props.series.map((series) => {
+    const pointsMap = new Map(series.points.map((p) => [p.date, p.count]))
+    const isActive = activeKeywords.value.includes(series.keyword)
+    return {
+      keyword: series.keyword,
+      data: isActive ? dates.map((date) => pointsMap.get(date) ?? 0) : [],
+      isActive,
+    }
+  })
 })
 
 const hasHourlyBuckets = computed(() => {
@@ -137,24 +128,26 @@ const chartOption = computed<EChartsOption>(() => {
   const axisOptions = getAxisOptions()
   const dates = filteredDates.value
 
-  if (dates.length === 0 || filteredSeries.value.length === 0) {
-    return {
-      ...baseOptions,
-      graphic: {
+  const hasActiveLines = activeKeywords.value.length > 0
+  const showMessage = dates.length === 0 || !hasActiveLines
+  const message = props.series.length === 0
+    ? 'No keyword trend data available'
+    : 'Select keywords to display trend lines'
+
+  return {
+    ...baseOptions,
+    graphic: showMessage
+      ? {
         type: 'text',
         left: 'center',
         top: 'center',
         style: {
-          text: 'No keyword trend data available',
+          text: message,
           fill: chartColors.textMuted,
           fontSize: 12,
         },
-      },
-    }
-  }
-
-  return {
-    ...baseOptions,
+      }
+      : undefined,
     grid: {
       left: 18,
       right: 18,
@@ -219,7 +212,7 @@ const chartOption = computed<EChartsOption>(() => {
         return html
       },
     },
-    series: filteredSeries.value.map((series) => ({
+    series: seriesData.value.map((series) => ({
       name: series.keyword,
       type: 'line',
       data: series.data,
@@ -228,9 +221,11 @@ const chartOption = computed<EChartsOption>(() => {
       lineStyle: {
         width: 2,
         color: keywordColors.value.get(series.keyword),
+        opacity: series.isActive ? 1 : 0,
       },
       itemStyle: {
         color: keywordColors.value.get(series.keyword),
+        opacity: series.isActive ? 1 : 0,
       },
       emphasis: {
         focus: 'series',
