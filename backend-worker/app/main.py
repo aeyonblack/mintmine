@@ -6,7 +6,7 @@ Mine conversations and reviews from Reddit, Shopify, and more.
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routers import shopify, reddit, google_play, apple_app_store, hackernews, producthunt, chrome_web_store, search, apps, reviews, analytics
+from app.routers import shopify, reddit, google_play, apple_app_store, hackernews, producthunt, chrome_web_store, search, apps, reviews, analytics, threads
 
 # Create FastAPI app
 app = FastAPI(
@@ -36,6 +36,7 @@ app.include_router(chrome_web_store.router)
 app.include_router(hackernews.router)
 app.include_router(producthunt.router)
 app.include_router(apps.router)  # App lookup for Search -> Select -> Scrape
+app.include_router(threads.router)  # Thread detail for deep-dive view
 
 
 
