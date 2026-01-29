@@ -410,6 +410,101 @@ class RedditMiner:
         print(f"[RedditMiner] Found {len(comments)} total comments (including nested)")
         return comments
 
+    def get_post_with_comments(
+        self,
+        post_id: str,
+        comment_limit: int = 100,
+        comment_depth: int = 10
+    ) -> dict:
+        """
+        Get a post and its comments together.
+
+        Args:
+            post_id: Reddit post ID
+            comment_limit: Max top-level comments to fetch
+            comment_depth: Not used directly (Reddit returns all nested)
+
+        Returns:
+            Dictionary with 'post' and 'comments' keys
+        """
+        print(f"[RedditMiner] Fetching post with comments: {post_id}")
+
+        url = f"{self.base_url}/comments/{post_id}.json"
+
+        response = self._request_with_retry(url, params={"limit": comment_limit})
+        response.raise_for_status()
+
+        data = response.json()
+
+        result = {"post": None, "comments": []}
+
+        # data[0] contains the post
+        if len(data) > 0:
+            post_data = data[0]["data"]["children"][0]["data"]
+            result["post"] = {
+                "id": post_data.get("id", ""),
+                "title": post_data.get("title", ""),
+                "body": post_data.get("selftext", ""),
+                "author": post_data.get("author", "unknown"),
+                "subreddit": post_data.get("subreddit", ""),
+                "score": post_data.get("score", 0),
+                "num_comments": post_data.get("num_comments", 0),
+                "url": post_data.get("url", ""),
+                "created_utc": post_data.get("created_utc", 0),
+                "permalink": post_data.get("permalink", ""),
+                "is_self": post_data.get("is_self", True),
+                "upvote_ratio": post_data.get("upvote_ratio", 1.0),
+            }
+
+        # data[1] contains comments
+        if len(data) > 1:
+            children = data[1]["data"]["children"]
+            comments = self._extract_comments_with_parent_ids(children, post_id)
+            result["comments"] = comments
+
+        print(f"[RedditMiner] Loaded post + {len(result['comments'])} comments")
+        return result
+
+    def _extract_comments_with_parent_ids(
+        self,
+        children: list,
+        post_id: str
+    ) -> list:
+        """
+        Extract comments preserving parent IDs for tree building.
+        """
+        comments = []
+
+        for child in children:
+            if child["kind"] != "t1":  # t1 = comment
+                continue
+
+            data = child["data"]
+            if data.get("author") == "[deleted]":
+                continue
+
+            comment = {
+                "id": data.get("id", ""),
+                "body": data.get("body", ""),
+                "author": data.get("author", "unknown"),
+                "score": data.get("score", 0),
+                "created_utc": data.get("created_utc", 0),
+                "permalink": data.get("permalink", ""),
+                "parent_id": data.get("parent_id", ""),  # t3_xxx or t1_xxx
+            }
+            comments.append(comment)
+
+            # Recurse into replies
+            replies = data.get("replies", "")
+            if isinstance(replies, dict) and "data" in replies:
+                nested = self._extract_comments_with_parent_ids(
+                    replies["data"]["children"],
+                    post_id
+                )
+                comments.extend(nested)
+
+        return comments
+
     def search_subreddit_posts(
         self,
         subreddit: str,
