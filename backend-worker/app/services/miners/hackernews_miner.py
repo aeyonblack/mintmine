@@ -105,7 +105,7 @@ class HackerNewsMiner:
         tags: Optional[List[str]] = None,
         sort_by_date: bool = False,
         page: int = 0,
-        hits_per_page: int = 20,
+        hits_per_page: int = 100,  # Increased from 20 to 100
         created_after_timestamp: Optional[int] = None
     ) -> dict:
         """

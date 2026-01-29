@@ -5,7 +5,7 @@ Mine conversations about anything using Reddit's API.
 
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Optional, Literal
 
 import httpx
@@ -237,6 +237,89 @@ class RedditMiner:
 
         return posts
 
+    def search_paginated(
+        self,
+        query: str,
+        subreddit: str = "all",
+        time_filter: Literal["hour", "day", "week", "month", "year", "all"] = "month",
+        sort: Literal["relevance", "hot", "top", "new", "comments"] = "relevance",
+        pages: int = 1,
+        per_page: int = 100,
+        high_intent_only: bool = False
+    ) -> List[RedditPost]:
+        """
+        Search Reddit with pagination support.
+        
+        Fetches multiple pages of results using Reddit's 'after' token.
+        Stops early if no more results are available.
+
+        Args:
+            query: Search terms
+            subreddit: Subreddit to search (default: "all")
+            time_filter: Time period to search
+            sort: How to sort results
+            pages: Number of pages to fetch (each page = per_page results)
+            per_page: Results per page (max 100)
+            high_intent_only: Only return high-intent posts
+
+        Returns:
+            List of RedditPost objects from all pages
+        """
+        print(f"[RedditMiner] Paginated search r/{subreddit} for: '{query}'")
+        print(f"[RedditMiner] Filters: time={time_filter}, sort={sort}, pages={pages}, per_page={per_page}")
+
+        url = f"{self.base_url}/r/{subreddit}/search.json"
+        per_page = min(per_page, 100)  # Reddit API max is 100
+        
+        all_posts: List[RedditPost] = []
+        after_token = None
+        
+        for page_num in range(pages):
+            params = {
+                "q": query,
+                "sort": sort,
+                "t": time_filter,
+                "limit": per_page,
+                "restrict_sr": "on"
+            }
+            
+            if after_token:
+                params["after"] = after_token
+            
+            try:
+                response = self._request_with_retry(url, params)
+                data = response.json()
+            except Exception as e:
+                print(f"[RedditMiner] Page {page_num + 1}/{pages} failed: {e}")
+                break
+            
+            # Parse posts from this page
+            page_posts = []
+            for child in data["data"]["children"]:
+                post_data = child["data"]
+                post = self._parse_json_post(post_data)
+                
+                if high_intent_only and not post.is_high_intent:
+                    continue
+                
+                page_posts.append(post)
+            
+            all_posts.extend(page_posts)
+            
+            # Get next page token
+            after_token = data["data"].get("after")
+            
+            print(f"[RedditMiner] Page {page_num + 1}/{pages}: {len(page_posts)} posts (total: {len(all_posts)})")
+            
+            # Stop early if no more results
+            if not after_token:
+                print(f"[RedditMiner] No more results available, stopped at page {page_num + 1}")
+                break
+        
+        print(f"[RedditMiner] Paginated search complete: {len(all_posts)} total posts")
+        return all_posts
+
+
     def _extract_nested_comments(
         self,
         children: List[dict],
@@ -380,7 +463,7 @@ class RedditMiner:
             score=data.get("score", 0),
             num_comments=data.get("num_comments", 0),
             url=data.get("url", ""),
-            created_utc=datetime.fromtimestamp(data.get("created_utc", 0)).isoformat(),
+            created_utc=datetime.fromtimestamp(data.get("created_utc", 0), tz=timezone.utc).isoformat(),
             permalink=data.get("permalink", ""),
             is_high_intent=is_high_intent,
             sentiment=sentiment
@@ -396,7 +479,7 @@ class RedditMiner:
             body=body,
             author=data.get("author", "[deleted]"),
             score=data.get("score", 0),
-            created_utc=datetime.fromtimestamp(data.get("created_utc", 0)).isoformat(),
+            created_utc=datetime.fromtimestamp(data.get("created_utc", 0), tz=timezone.utc).isoformat(),
             permalink=data.get("permalink", ""),
             is_high_intent=is_high_intent,
             parent_id=parent_id,

@@ -360,7 +360,10 @@ class HybridPipeline(SearchPipeline):
             per_query_limit = min(per_query_limit, max_source_cap)
             
             # Create adjusted filters for query expansion using Pydantic's model_copy
-            adjusted_filters = filters.model_copy(update={"limit_per_source": per_query_limit})
+            adjusted_filters = filters.model_copy(update={
+                "limit_per_source": per_query_limit,
+                "num_expanded_queries": num_queries
+            })
             
             logger.info(f"Query expansion: {num_queries} queries, per-query limit: {per_query_limit} (user limit: {filters.limit_per_source})")
             

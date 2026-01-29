@@ -50,6 +50,11 @@ class SearchFilters(BaseModel):
     time_range: Literal["day", "week", "month", "3months", "6months", "year", "all"] = "week"
     sort: Literal["relevance", "date", "engagement"] = "relevance"
     limit_per_source: int = Field(default=100, ge=1, le=500)
+    num_expanded_queries: int = Field(
+        default=1, 
+        ge=1,
+        description="Number of query variations (used for overfetch budget calculation)"
+    )
 
 
 class AppMetadata(BaseModel):

@@ -8,13 +8,15 @@ Hybrid search approach for maximum relevance:
 
 Uses curated subreddits when none specified.
 """
-
-from datetime import datetime
+import math
+from datetime import datetime, timezone, timedelta
 from typing import Dict, List, Set
 from app.services.adapters.base import SourceAdapter
 from app.services.miners.reddit_scraper import RedditMiner
 from app.services.google_serp_reddit import GoogleRedditDiscovery
 from app.models.search import NormalizedResult, SearchFilters, Engagement
+from app.lib.pagination import TimeRangePaginationStrategy, PaginationConfig
+from app.lib.yield_validator import YieldValidator
 
 
 # Curated subreddits for business/tech/product discovery
@@ -65,10 +67,28 @@ class RedditAdapter(SourceAdapter):
         # Step 2: Reddit native search (comprehensive)
         native_results = self._reddit_native_search(query, subreddits, filters)
         
-        # Step 3: Merge and score results
+        # Step 3: Post-filter native results by time (for 3months/6months)
+        native_results_filtered = self._post_filter_by_time(
+            native_results, 
+            filters.time_range,
+            filters.limit_per_source
+        )
+        
+        # Step 4: Validate yield
+        yield_validator = YieldValidator(threshold=0.9)
+        yield_result = yield_validator.validate_with_metrics(
+            pre_filter_count=len(native_results),
+            post_filter_count=len(native_results_filtered),
+            requested=filters.limit_per_source,
+            context=f"{filters.time_range} filter"
+        )
+        if yield_result.warning:
+            print(f"[RedditAdapter] {yield_result.warning}")
+        
+        # Step 5: Merge and score results
         results = self._merge_and_score(
             google_results=google_results,
-            native_results=native_results,
+            native_results=native_results_filtered,
             google_post_ids=google_post_ids,
             limit=filters.limit_per_source
         )
@@ -100,7 +120,7 @@ class RedditAdapter(SourceAdapter):
         subreddits: List[str], 
         filters: SearchFilters
     ) -> List:
-        """Search Reddit using native API."""
+        """Search Reddit using native API with pagination for reliable results."""
         miner = RedditMiner()
         
         time_filter_map = {
@@ -109,15 +129,124 @@ class RedditAdapter(SourceAdapter):
             "year": "year", "all": "all"
         }
         
-        posts = miner.search(
+        # Calculate pagination plan using the strategy
+        pagination_plan = self._calculate_pagination_plan(filters)
+        
+        # Get pages for this specific query (distributed across expanded queries)
+        # In single-query mode, use all pages; in multi-query mode, use distributed count
+        query_index = 0  # Each query gets its allocated pages
+        pages_for_this_query = pagination_plan.pages_per_query[query_index] if query_index < len(pagination_plan.pages_per_query) else 1
+        
+        print(f"[RedditAdapter] Pagination: {pages_for_this_query} pages (plan: {pagination_plan.pages_per_query}, multiplier: {pagination_plan.overfetch_multiplier}x)")
+        
+        posts = miner.search_paginated(
             query=query,
             subreddit="+".join(subreddits),
             time_filter=time_filter_map.get(filters.time_range, "month"),
             sort="relevance",
-            limit=filters.limit_per_source
+            pages=pages_for_this_query,
+            per_page=100
         )
         
         return posts
+    
+    def _calculate_pagination_plan(self, filters: SearchFilters):
+        """
+        Calculate pagination plan using the strategy pattern.
+        """
+        strategy = TimeRangePaginationStrategy()
+        config = PaginationConfig(
+            requested_limit=filters.limit_per_source,
+            page_size=100,
+            time_range=filters.time_range,
+            num_parallel_queries=filters.num_expanded_queries,
+            max_pages=5
+        )
+        return strategy.calculate(config)
+    
+    def _calculate_overfetch_limit(
+        self, 
+        requested_limit: int, 
+        time_range: str,
+        num_queries: int = 1
+    ) -> int:
+        """
+        Calculate per-query overfetch limit.
+        
+        Args:
+            requested_limit: User's limit_per_source setting
+            time_range: Time range filter (3months, 6months, etc.)
+            num_queries: Number of expanded queries (1 for keyword mode, 4 for conversation)
+        
+        Returns:
+            Per-query fetch limit (capped at 100)
+        """
+        overfetch_factors = {
+            "3months": 2.0,
+            "6months": 1.5,
+        }
+        
+        factor = overfetch_factors.get(time_range, 1.0)
+        total_budget = math.ceil(requested_limit * factor)
+        per_query_limit = math.ceil(total_budget / num_queries)
+        
+        # Reddit API hard cap
+        return min(per_query_limit, 100)
+    
+    def _post_filter_by_time(
+        self,
+        posts: List,
+        time_range: str,
+        requested_limit: int
+    ) -> List:
+        """
+        Post-filter Reddit posts to strict UTC time windows.
+        Only filters for 3months and 6months ranges.
+        
+        Args:
+            posts: List of RedditPost objects from native search
+            time_range: Time range filter
+            requested_limit: Original user-requested limit (for warning threshold)
+        
+        Returns:
+            Filtered list of posts within the time window
+        """
+        if time_range not in ["3months", "6months"]:
+            return posts
+        
+        # Calculate UTC cutoff
+        now_utc = datetime.now(timezone.utc)
+        days = 90 if time_range == "3months" else 180
+        cutoff = now_utc - timedelta(days=days)
+        
+        pre_filter_count = len(posts)
+        filtered = []
+        
+        for post in posts:
+            post_dict = post.to_dict()
+            # Parse UTC timestamp (format: ISO 8601 from reddit_scraper)
+            post_time = datetime.fromisoformat(post_dict['created_utc'])
+            
+            # Ensure timezone-aware comparison
+            if post_time.tzinfo is None:
+                # Assume UTC if no timezone info (defensive)
+                post_time = post_time.replace(tzinfo=timezone.utc)
+            
+            if post_time >= cutoff:
+                filtered.append(post)
+        
+        post_filter_count = len(filtered)
+        
+        # Log filtering statistics
+        print(f"[RedditAdapter] Time filter {time_range}: {pre_filter_count} -> {post_filter_count} posts")
+        
+        # Check if post-filtering yielded too few results
+        threshold = 0.6  # 60% threshold
+        if post_filter_count < (requested_limit * threshold):
+            print(f"[RedditAdapter] Warning: Post-filter yielded {post_filter_count}/{requested_limit} "
+                  f"results for {time_range} range (pre-filter: {pre_filter_count})")
+        
+        return filtered
     
     def _merge_and_score(
         self,

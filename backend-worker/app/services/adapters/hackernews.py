@@ -9,6 +9,7 @@ from typing import List
 from app.services.adapters.base import SourceAdapter
 from app.services.miners.hackernews_miner import HackerNewsMiner
 from app.models.search import NormalizedResult, SearchFilters, Engagement
+from app.lib.yield_validator import YieldValidator
 
 
 class HackerNewsAdapter(SourceAdapter):
@@ -53,7 +54,20 @@ class HackerNewsAdapter(SourceAdapter):
             )
             
             hits = result.get("hits", [])
-            return [self._to_normalized(hit) for hit in hits]
+            normalized = [self._to_normalized(hit) for hit in hits]
+            
+            # Validate yield with lower threshold than Reddit (HN has inherently lower volume)
+            yield_validator = YieldValidator(threshold=0.6)  # 60% vs Reddit's 90%
+            yield_result = yield_validator.validate(
+                results=normalized,
+                requested=filters.limit_per_source,
+                context=f"HackerNews ({filters.time_range})"
+            )
+            
+            if yield_result.warning:
+                print(f"[HackerNewsAdapter] {yield_result.warning}")
+            
+            return normalized
         finally:
             miner.close()
     
