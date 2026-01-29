@@ -14,6 +14,7 @@ interface Props {
 const props = defineProps<Props>()
 const emit = defineEmits<{
   save: [id: string]
+  click: [result: any]
 }>()
 
 // Source configuration
@@ -53,17 +54,21 @@ const sourceConfig = {
 const sourceInfo = computed(() => sourceConfig[props.result.source as keyof typeof sourceConfig])
 
 // Get context-aware snippet around keyword match
-const getContextSnippet = (text: string, keyword: string, contextChars: number = 80): { snippet: string; matchIndex: number } | null => {
+const getContextSnippet = (
+  text: string,
+  keyword: string,
+  contextChars: number = 80,
+): { snippet: string; matchIndex: number } | null => {
   const lowerText = text.toLowerCase()
   const lowerKeyword = keyword.toLowerCase()
   const matchIndex = lowerText.indexOf(lowerKeyword)
-  
+
   if (matchIndex === -1) return null
-  
+
   // Calculate start/end positions for context
   let start = Math.max(0, matchIndex - contextChars)
   let end = Math.min(text.length, matchIndex + keyword.length + contextChars)
-  
+
   // Adjust to word boundaries
   if (start > 0) {
     const spaceIndex = text.indexOf(' ', start)
@@ -77,25 +82,25 @@ const getContextSnippet = (text: string, keyword: string, contextChars: number =
       end = spaceIndex
     }
   }
-  
+
   let snippet = text.substring(start, end)
   if (start > 0) snippet = '...' + snippet
   if (end < text.length) snippet = snippet + '...'
-  
+
   return { snippet, matchIndex: matchIndex - start + (start > 0 ? 3 : 0) }
 }
 
 // Highlight keywords in text
 const highlightKeywords = (text: string, keywordsList: string[]): string => {
   if (!keywordsList || keywordsList.length === 0) return text
-  
+
   let result = text
   keywordsList.forEach((keyword) => {
     if (keyword.length < 2) return
     const regex = new RegExp(`(${keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi')
     result = result.replace(regex, '<mark class="keyword-highlight">$1</mark>')
   })
-  
+
   return result
 }
 
@@ -106,7 +111,7 @@ const highlightedContent = computed(() => {
     // Conversation mode: return plain text (no highlighting)
     return text
   }
-  
+
   // Keyword mode: find first matching keyword and extract context snippet
   for (const keyword of props.keywords) {
     if (keyword.length < 2) continue
@@ -116,7 +121,7 @@ const highlightedContent = computed(() => {
       return highlightKeywords(contextResult.snippet, props.keywords)
     }
   }
-  
+
   // No keyword match found in content - return first part of text with highlighting
   const truncated = text.length > 250 ? text.substring(0, 250) + '...' : text
   return highlightKeywords(truncated, props.keywords)
@@ -157,7 +162,8 @@ const formatNumber = (num: number | undefined | null) => {
 
 <template>
   <div
-    class="py-5 group border-b border-subtle transition-all duration-200 hover:bg-elevated/30"
+    class="py-5 group border-b border-subtle transition-all duration-200 hover:bg-elevated/30 cursor-pointer"
+    @click="emit('click', result)"
   >
     <!-- Header: Source + Save -->
     <div class="flex items-start justify-between gap-3 mb-3">
@@ -264,7 +270,12 @@ const formatNumber = (num: number | undefined | null) => {
           <span>Verified</span>
         </span>
         <span class="text-tertiary flex items-center gap-1.5">
-          <img v-if="result.metadata?.app_icon" :src="result.metadata.app_icon" alt="App icon" class="w-4 h-4 rounded" />
+          <img
+            v-if="result.metadata?.app_icon"
+            :src="result.metadata.app_icon"
+            alt="App icon"
+            class="w-4 h-4 rounded"
+          />
           {{ result.metadata?.appName || result.metadata?.app_name || '' }}
         </span>
         <span>by {{ result.author || 'unknown' }}</span>
@@ -282,7 +293,12 @@ const formatNumber = (num: number | undefined | null) => {
           <span>Verified</span>
         </span>
         <span class="text-tertiary flex items-center gap-1.5">
-          <img v-if="result.metadata?.app_icon" :src="result.metadata.app_icon" alt="App icon" class="w-4 h-4 rounded" />
+          <img
+            v-if="result.metadata?.app_icon"
+            :src="result.metadata.app_icon"
+            alt="App icon"
+            class="w-4 h-4 rounded"
+          />
           {{ result.metadata?.appName || result.metadata?.app_name || '' }}
         </span>
         <span>by {{ result.author || 'unknown' }}</span>
