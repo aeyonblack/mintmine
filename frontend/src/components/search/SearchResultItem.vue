@@ -122,6 +122,14 @@ const highlightedContent = computed(() => {
   return highlightKeywords(truncated, props.keywords)
 })
 
+const highlightedTitle = computed(() => {
+  const title = props.result.title || ''
+  if (!props.keywords || props.keywords.length === 0) {
+    return title
+  }
+  return highlightKeywords(title, props.keywords)
+})
+
 // Format date
 const formatDate = (dateString: string) => {
   const date = new Date(dateString)
@@ -188,9 +196,10 @@ const formatNumber = (num: number | undefined | null) => {
     </div>
 
     <!-- Title -->
-    <h3 class="text-base font-semibold text-primary mb-2 line-clamp-2 leading-snug">
-      {{ result.title }}
-    </h3>
+    <h3
+      class="text-base font-semibold text-primary mb-2 line-clamp-2 leading-snug"
+      v-html="highlightedTitle"
+    />
 
     <!-- Content with keyword highlighting -->
     <div
