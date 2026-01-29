@@ -5,10 +5,12 @@ const props = defineProps<{
   results: any[]
   hasSearched: boolean
   keywords: string[]
+  activeResultId?: string | null
 }>()
 
 const emit = defineEmits<{
   (e: 'save', id: string): void
+  (e: 'resultClick', result: any): void
 }>()
 </script>
 
@@ -26,6 +28,7 @@ const emit = defineEmits<{
         :result="result"
         :keywords="props.keywords"
         @save="(id: string) => emit('save', id)"
+        @click="emit('resultClick', result)"
       />
     </div>
   </Transition>
@@ -38,9 +41,7 @@ const emit = defineEmits<{
     leave-to-class="opacity-0 scale-95"
   >
     <div v-if="props.hasSearched && props.results.length === 0" class="mt-20 text-center">
-      <div
-        class="w-16 h-16 mx-auto mb-4 rounded-full bg-elevated flex items-center justify-center"
-      >
+      <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-elevated flex items-center justify-center">
         <svg
           xmlns="http://www.w3.org/2000/svg"
           width="32"
@@ -70,9 +71,7 @@ const emit = defineEmits<{
     leave-to-class="opacity-0 scale-95"
   >
     <div v-if="!props.hasSearched && props.results.length === 0" class="mt-20 text-center">
-      <div
-        class="w-16 h-16 mx-auto mb-4 rounded-full bg-elevated flex items-center justify-center"
-      >
+      <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-elevated flex items-center justify-center">
         <svg
           xmlns="http://www.w3.org/2000/svg"
           width="32"
