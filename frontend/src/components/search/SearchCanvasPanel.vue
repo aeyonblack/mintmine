@@ -11,7 +11,7 @@ const props = defineProps<{
   windowWidth: number
   canvasWidth: number
   tabs: Array<{ id: string; label: string }>
-  searchSources?: string[]  // Sources selected in search dropdown
+  searchSources?: string[] // Sources selected in search dropdown
 }>()
 
 const emit = defineEmits<{
@@ -45,7 +45,9 @@ const activeLabel = computed(() => {
           class="bg-strata-900 rounded-3xl shadow-2xl shadow-black/20 h-full flex flex-col border border-base"
         >
           <!-- Canvas Header -->
-          <div class="border-b border-subtle px-6 py-4 flex items-center justify-between flex-shrink-0">
+          <div
+            class="border-b border-subtle px-6 py-4 flex items-center justify-between flex-shrink-0"
+          >
             <h2 class="text-lg font-medium text-primary">Analysis</h2>
             <div class="flex items-center gap-2">
               <button
@@ -74,7 +76,9 @@ const activeLabel = computed(() => {
 
           <!-- Canvas Content -->
           <div class="overflow-y-auto flex-1 scrollbar-thin">
-            <div class="sticky top-0 bg-strata-900 border-b border-subtle pb-4 pt-6 px-6 z-10 -mb-1">
+            <div
+              class="sticky top-0 bg-strata-900 border-b border-subtle pb-4 pt-6 px-6 z-10 -mb-1"
+            >
               <div class="flex items-center justify-center gap-2 overflow-x-auto scrollbar-hide">
                 <button
                   v-for="tab in props.tabs"
@@ -82,9 +86,7 @@ const activeLabel = computed(() => {
                   @click="activeTab = tab.id"
                   class="relative px-3 pt-1 pb-2 text-[9px] font-semibold transition-all whitespace-nowrap"
                   :class="
-                    activeTab === tab.id
-                      ? 'text-primary'
-                      : 'text-secondary hover:text-primary'
+                    activeTab === tab.id ? 'text-primary' : 'text-secondary hover:text-primary'
                   "
                 >
                   {{ tab.label }}
@@ -102,7 +104,7 @@ const activeLabel = computed(() => {
 
               <SourcesTab v-else-if="activeTab === 'sources'" :search-sources="searchSources" />
 
-              <AudienceTab v-else-if="activeTab === 'audience'" />
+              <!-- <AudienceTab v-else-if="activeTab === 'audience'" /> -->
 
               <KeywordsTab v-else-if="activeTab === 'keywords'" />
             </div>
@@ -123,7 +125,9 @@ const activeLabel = computed(() => {
         class="fixed inset-0 z-50 bg-strata-900 flex flex-col"
       >
         <!-- Canvas Header -->
-        <div class="border-b border-subtle px-4 py-3 flex items-center justify-between flex-shrink-0 safe-top">
+        <div
+          class="border-b border-subtle px-4 py-3 flex items-center justify-between flex-shrink-0 safe-top"
+        >
           <div class="flex items-center gap-2">
             <h2 class="text-base font-medium text-primary">Analysis</h2>
           </div>
@@ -161,11 +165,7 @@ const activeLabel = computed(() => {
                 :key="tab.id"
                 @click="activeTab = tab.id"
                 class="relative px-3 pt-1 pb-2 text-[9px] font-semibold transition-all whitespace-nowrap"
-                :class="
-                  activeTab === tab.id
-                    ? 'text-primary'
-                    : 'text-secondary hover:text-primary'
-                "
+                :class="activeTab === tab.id ? 'text-primary' : 'text-secondary hover:text-primary'"
               >
                 {{ tab.label }}
                 <span
@@ -182,7 +182,7 @@ const activeLabel = computed(() => {
 
             <SourcesTab v-else-if="activeTab === 'sources'" />
 
-            <AudienceTab v-else-if="activeTab === 'audience'" />
+            <!-- <AudienceTab v-else-if="activeTab === 'audience'" /> -->
 
             <KeywordsTab v-else-if="activeTab === 'keywords'" />
           </div>

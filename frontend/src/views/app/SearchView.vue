@@ -204,7 +204,10 @@ const activeResults = computed(() => {
 provide('searchResults', activeResults)
 
 // Provide total results count for display in tabs
-provide('totalResults', computed(() => activeResults.value.length))
+provide(
+  'totalResults',
+  computed(() => activeResults.value.length),
+)
 
 // Provide search query for analytics
 provide('searchQuery', searchQuery)
@@ -257,7 +260,7 @@ watch(searchResults, (newResults) => {
     newResults,
     searchQuery.value,
     keywordAnalysisId.value,
-    selectedTimeRange.value
+    selectedTimeRange.value,
   )
 })
 
@@ -268,7 +271,7 @@ const canvasWidth = 50 // Fixed 50% width
 const canvasTabs = [
   { id: 'trends', label: 'Trends' },
   { id: 'sources', label: 'Sources' },
-  { id: 'audience', label: 'Audience' },
+  // { id: 'audience', label: 'Audience' },
   { id: 'keywords', label: 'Keywords' },
 ]
 const activeCanvasTab = ref(canvasTabs[0]?.id ?? 'trends')
@@ -377,7 +380,8 @@ const handleSearch = async () => {
     query,
     sources: selectedSources.value as SourceId[],
     mode: selectedMode.value as SearchMode,
-    targets: Object.keys(selectedAppTargets.value).length > 0 ? selectedAppTargets.value : undefined,
+    targets:
+      Object.keys(selectedAppTargets.value).length > 0 ? selectedAppTargets.value : undefined,
     filters: {
       subreddits: selectedSubreddits.value,
       time_range: selectedTimeRange.value,
@@ -434,8 +438,6 @@ const handleAppSelectorClose = () => {
 
 // handleLoadComplete is now handled by watching isSearching
 
-
-
 // Action handlers
 const handleTrackKeywords = (tracking: boolean) => {
   isTracking.value = tracking
@@ -488,7 +490,6 @@ const scrollToTop = () => {
     mainElement.scrollTo({ top: 0, behavior: 'smooth' })
   }
 }
-
 
 onMounted(() => {
   window.addEventListener('resize', handleWindowResize)
@@ -661,7 +662,9 @@ watch(selectedMode, (newMode) => {
           <SearchLoader
             :is-loading="isLoadingResults"
             :source-progress="loaderSourceProgress"
-            :status-message="usingPagination ? (isPaginationLoading ? 'Loading reviews...' : '') : statusMessage"
+            :status-message="
+              usingPagination ? (isPaginationLoading ? 'Loading reviews...' : '') : statusMessage
+            "
           />
 
           <!-- Results -->
@@ -679,13 +682,12 @@ watch(selectedMode, (newMode) => {
           </Transition>
 
           <!-- Infinite Scroll Trigger (Review Mining Mode Only) -->
-          <div
-            v-if="usingPagination && showResults"
-            class="flex flex-col items-center gap-4 py-8"
-          >
+          <div v-if="usingPagination && showResults" class="flex flex-col items-center gap-4 py-8">
             <!-- Loading indicator -->
             <div v-if="isPaginationLoading" class="flex items-center gap-3 text-sm text-secondary">
-              <div class="w-4 h-4 border-2 border-info border-t-transparent rounded-full animate-spin" />
+              <div
+                class="w-4 h-4 border-2 border-info border-t-transparent rounded-full animate-spin"
+              />
               <span>Loading more reviews...</span>
             </div>
 
@@ -744,7 +746,10 @@ watch(selectedMode, (newMode) => {
           class="fixed bottom-8 right-8 z-40 flex items-center gap-2 px-4 py-2.5 bg-elevated border border-strata-700 rounded-full shadow-2xl hover:bg-strata-700 hover:border-strata-600 transition-all group"
         >
           <ArrowUp :size="16" class="text-secondary group-hover:text-primary transition-colors" />
-          <span class="text-sm font-medium text-secondary group-hover:text-primary transition-colors">Back to top</span>
+          <span
+            class="text-sm font-medium text-secondary group-hover:text-primary transition-colors"
+            >Back to top</span
+          >
         </button>
       </Transition>
     </AppLayout>
