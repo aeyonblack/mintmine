@@ -132,12 +132,11 @@ class RedditAdapter(SourceAdapter):
         # Calculate pagination plan using the strategy
         pagination_plan = self._calculate_pagination_plan(filters)
         
-        # Get pages for this specific query (distributed across expanded queries)
-        # In single-query mode, use all pages; in multi-query mode, use distributed count
-        query_index = 0  # Each query gets its allocated pages
-        pages_for_this_query = pagination_plan.pages_per_query[query_index] if query_index < len(pagination_plan.pages_per_query) else 1
+        # Since pipeline distributes limit across queries, this adapter call handles exactly 1 query
+        # Use the first (and only) page count from the plan
+        pages_for_this_query = pagination_plan.pages_per_query[0] if pagination_plan.pages_per_query else 1
         
-        print(f"[RedditAdapter] Pagination: {pages_for_this_query} pages (plan: {pagination_plan.pages_per_query}, multiplier: {pagination_plan.overfetch_multiplier}x)")
+        print(f"[RedditAdapter] Pagination: {pages_for_this_query} pages (multiplier: {pagination_plan.overfetch_multiplier}x)")
         
         posts = miner.search_paginated(
             query=query,
@@ -152,17 +151,22 @@ class RedditAdapter(SourceAdapter):
     
     def _calculate_pagination_plan(self, filters: SearchFilters):
         """
-        Calculate pagination plan using the strategy pattern.
+        Calculate pagination plan using TimeRangePaginationStrategy.
+        
+        IMPORTANT: Pipeline already distributes limit_per_source across expanded queries.
+        Each adapter call handles ONE query, so num_parallel_queries=1.
+        Do NOT use filters.num_expanded_queries here - that causes double distribution.
         """
         strategy = TimeRangePaginationStrategy()
         config = PaginationConfig(
-            requested_limit=filters.limit_per_source,
+            requested_limit=filters.limit_per_source,  # Already distributed by pipeline
             page_size=100,
             time_range=filters.time_range,
-            num_parallel_queries=filters.num_expanded_queries,
+            num_parallel_queries=1,  # This adapter call = 1 query (not filters.num_expanded_queries!)
             max_pages=5
         )
-        return strategy.calculate(config)
+        plan = strategy.calculate(config)
+        return plan
     
     def _calculate_overfetch_limit(
         self, 

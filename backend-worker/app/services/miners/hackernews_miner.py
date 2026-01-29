@@ -155,6 +155,75 @@ class HackerNewsMiner:
             print(f"[HackerNewsMiner] Search error: {e}")
             return {"hits": [], "nbHits": 0, "page": 0, "nbPages": 0}
 
+    def search_paginated(
+        self,
+        query: str,
+        tags: Optional[List[str]] = None,
+        sort_by_date: bool = False,
+        pages: int = 1,
+        hits_per_page: int = 100,
+        created_after_timestamp: Optional[int] = None
+    ) -> List[dict]:
+        """
+        Search HackerNews with pagination support.
+        
+        Fetches multiple pages of results using Algolia's page parameter.
+        
+        Args:
+            query: Search query string
+            tags: Filter by tags
+            sort_by_date: Sort by date instead of relevance
+            pages: Number of pages to fetch
+            hits_per_page: Results per page (max 1000)
+            created_after_timestamp: Unix timestamp filter
+            
+        Returns:
+            List of all hits from all pages
+        """
+        print(f"[HackerNewsMiner] Paginated search for: '{query}'")
+        print(f"[HackerNewsMiner] Pages: {pages}, hits_per_page: {hits_per_page}")
+        
+        endpoint = "search_by_date" if sort_by_date else "search"
+        url = f"{ALGOLIA_API_BASE}/{endpoint}"
+        
+        all_hits = []
+        
+        for page_num in range(pages):
+            params = {
+                "query": query,
+                "page": page_num,
+                "hitsPerPage": hits_per_page
+            }
+            
+            if tags:
+                params["tags"] = ",".join(tags)
+            
+            if created_after_timestamp:
+                params["numericFilters"] = f"created_at_i>{created_after_timestamp}"
+            
+            try:
+                response = self.client.get(url, params=params)
+                response.raise_for_status()
+                data = response.json()
+                
+                page_hits = data.get("hits", [])
+                all_hits.extend(page_hits)
+                
+                print(f"[HackerNewsMiner] Page {page_num + 1}/{pages}: {len(page_hits)} hits (total: {len(all_hits)})")
+                
+                # Stop if no more results
+                if not page_hits or page_num >= data.get("nbPages", 0) - 1:
+                    print(f"[HackerNewsMiner] No more results, stopped at page {page_num + 1}")
+                    break
+                    
+            except Exception as e:
+                print(f"[HackerNewsMiner] Page {page_num + 1} failed: {e}")
+                break
+        
+        print(f"[HackerNewsMiner] Paginated search complete: {len(all_hits)} total hits")
+        return all_hits
+
+
     def get_story(self, story_id: int) -> Optional[HackerNewsStory]:
         """
         Get a specific story by ID using Firebase API.
