@@ -5,7 +5,7 @@
  */
 import { ref, watch, onMounted, onBeforeUnmount, shallowRef } from 'vue'
 import * as echarts from 'echarts/core'
-import { LineChart, BarChart } from 'echarts/charts'
+import { LineChart, BarChart, ScatterChart } from 'echarts/charts'
 import {
   TitleComponent,
   TooltipComponent,
@@ -14,6 +14,7 @@ import {
   DataZoomComponent,
   BrushComponent,
   ToolboxComponent,
+  GraphicComponent,
 } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 import type { EChartsOption } from 'echarts'
@@ -22,6 +23,7 @@ import type { EChartsOption } from 'echarts'
 echarts.use([
   LineChart,
   BarChart,
+  ScatterChart,
   TitleComponent,
   TooltipComponent,
   GridComponent,
@@ -29,6 +31,7 @@ echarts.use([
   DataZoomComponent,
   BrushComponent,
   ToolboxComponent,
+  GraphicComponent,
   CanvasRenderer,
 ])
 
