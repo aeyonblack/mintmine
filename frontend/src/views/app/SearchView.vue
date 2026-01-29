@@ -15,6 +15,7 @@ import { useCanvasFilters } from '@/stores/canvasFilters'
 import { useKeywordAnalytics } from '@/stores/keywordAnalytics'
 import { sortResults, SORT_OPTIONS } from '@/utils/sortResults'
 import type { SourceId, SearchMode, TimeRange, SearchReach } from '@/types/search'
+import type { ThreadSource } from '@/types/thread'
 import { ChevronRight, Feather, Hash, ArrowUp, Star } from 'lucide-vue-next'
 import RedditIcon from '@/assets/reddit-color-svgrepo-com.svg'
 import AppStoreIcon from '@/assets/apple-app-store-svgrepo-com.svg'
@@ -176,6 +177,19 @@ const {
   reset: resetSearch,
 } = useSearch()
 
+// Thread detail composable
+import { useThreadDetail } from '@/composables/useThreadDetail'
+const {
+  threadDetail,
+  isLoading: isThreadLoading,
+  error: threadError,
+  activeResultId,
+  isThreadViewActive,
+  selectResult,
+  closeThreadView,
+  retry: retryThreadFetch,
+} = useThreadDetail()
+
 // Review pagination composable (for review mining mode)
 const {
   reviews: paginatedReviews,
@@ -241,6 +255,12 @@ provide('trendResults', activeResults)
 // Keyword analytics store (single source of truth)
 const keywordAnalyticsStore = useKeywordAnalytics()
 const keywordAnalysisId = ref(0)
+
+// Provide thread state for canvas panel
+provide('threadDetail', threadDetail)
+provide('isThreadViewActive', isThreadViewActive)
+provide('isThreadLoading', isThreadLoading)
+provide('threadError', threadError)
 
 // Watch for search completion
 watch(isSearching, (searching, wasSearching) => {
@@ -456,6 +476,29 @@ const closeCanvas = () => {
 const handleSaveResult = (resultId: string) => {
   console.log('Save result:', resultId)
   // TODO: Implement save to library
+}
+
+// Handle result click - open thread detail view
+const handleResultClick = async (result: any) => {
+  // Only open for sources that support thread view
+  const threadSources: ThreadSource[] = ['reddit', 'hackernews', 'producthunt']
+  if (!threadSources.includes(result.source)) {
+    return
+  }
+
+  // Open canvas if not already open
+  if (!canvasOpen.value) {
+    canvasOpen.value = true
+  }
+
+  // Use source_id (original ID) not id (which is prefixed with source)
+  const itemId = result.source_id || result.id
+  await selectResult(itemId, result.source as ThreadSource)
+}
+
+// Handle back from thread view
+const handleThreadBack = () => {
+  closeThreadView()
 }
 
 // Canvas filter handlers
@@ -677,7 +720,9 @@ watch(selectedMode, (newMode) => {
               :results="sortedResults"
               :has-searched="hasSearched"
               :keywords="searchKeywords"
+              :active-result-id="activeResultId"
               @save="handleSaveResult"
+              @result-click="handleResultClick"
             />
           </Transition>
 
@@ -721,7 +766,14 @@ watch(selectedMode, (newMode) => {
         :canvas-width="canvasWidth"
         :tabs="canvasTabs"
         :search-sources="selectedSources"
+        :search-keywords="searchKeywords"
+        :thread-detail="threadDetail"
+        :is-thread-view-active="isThreadViewActive"
+        :is-thread-loading="isThreadLoading"
+        :thread-error="threadError"
         @close="closeCanvas"
+        @thread-back="handleThreadBack"
+        @thread-retry="retryThreadFetch"
       />
 
       <!-- App Selector Modal -->
