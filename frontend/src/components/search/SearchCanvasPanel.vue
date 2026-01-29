@@ -1,30 +1,46 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { Bookmark, Palette, Share2, X } from 'lucide-vue-next'
+/**
+ * SearchCanvasPanel
+ *
+ * Side panel for search analysis and thread detail.
+ * Switches between Analysis tabs and Thread detail view.
+ */
+import { computed, provide } from 'vue'
+import { X } from 'lucide-vue-next'
+import CanvasTabs from '@/components/ui/CanvasTabs.vue'
 import TrendsTab from '@/components/canvas/TrendsTab.vue'
 import SourcesTab from '@/components/canvas/SourcesTab.vue'
-import AudienceTab from '@/components/canvas/AudienceTab.vue'
 import KeywordsTab from '@/components/canvas/KeywordsTab.vue'
+import ThreadDetailView from '@/components/thread/ThreadDetailView.vue'
+import type { ThreadDetail } from '@/types/thread'
 
 const props = defineProps<{
   open: boolean
   windowWidth: number
   canvasWidth: number
   tabs: Array<{ id: string; label: string }>
-  searchSources?: string[] // Sources selected in search dropdown
+  searchSources?: string[]
+  searchKeywords?: string[]
+  // Thread detail props
+  threadDetail?: ThreadDetail | null
+  isThreadViewActive?: boolean
+  isThreadLoading?: boolean
+  threadError?: string | null
 }>()
 
 const emit = defineEmits<{
   (e: 'close'): void
-  (e: 'save'): void
-  (e: 'share'): void
+  (e: 'threadBack'): void
+  (e: 'threadRetry'): void
 }>()
 
 const activeTab = defineModel<string>('activeTab', { required: true })
 
-const activeLabel = computed(() => {
-  return props.tabs.find((tab) => tab.id === activeTab.value)?.label ?? ''
-})
+// Provide keywords for thread view highlighting
+provide(
+  'searchKeywords',
+  computed(() => props.searchKeywords || []),
+)
 </script>
 
 <template>
@@ -42,73 +58,49 @@ const activeLabel = computed(() => {
         :style="{ width: `${props.canvasWidth}vw` }"
       >
         <div
-          class="bg-strata-900 rounded-3xl shadow-2xl shadow-black/20 h-full flex flex-col border border-base"
+          class="bg-strata-900 rounded-3xl shadow-2xl shadow-black/20 h-full flex flex-col border border-strata-800 overflow-hidden"
         >
-          <!-- Canvas Header -->
-          <div
-            class="border-b border-subtle px-6 py-4 flex items-center justify-between flex-shrink-0"
-          >
-            <h2 class="text-lg font-medium text-primary">Analysis</h2>
-            <div class="flex items-center gap-2">
-              <button
-                @click="emit('save')"
-                class="w-8 h-8 rounded-lg hover:bg-strata-800 flex items-center justify-center transition-all text-secondary hover:text-primary"
-                aria-label="Save canvas"
-              >
-                <Bookmark :size="16" />
-              </button>
-              <button
-                @click="emit('share')"
-                class="w-8 h-8 rounded-lg hover:bg-strata-800 flex items-center justify-center transition-all text-secondary hover:text-primary"
-                aria-label="Share canvas"
-              >
-                <Share2 :size="16" />
-              </button>
+          <!-- Thread Detail View (when active) -->
+          <ThreadDetailView
+            v-if="props.isThreadViewActive"
+            :thread="props.threadDetail ?? null"
+            :is-loading="props.isThreadLoading ?? false"
+            :error="props.threadError ?? null"
+            @back="emit('threadBack')"
+            @retry="emit('threadRetry')"
+            @close="emit('close')"
+          />
+
+          <!-- Analysis View (default) -->
+          <template v-else>
+            <!-- Canvas Header -->
+            <header
+              class="border-b border-strata-800 px-5 py-4 flex items-center justify-between flex-shrink-0"
+            >
+              <h2 class="text-sm font-semibold text-primary">Analysis</h2>
               <button
                 @click="emit('close')"
-                class="w-8 h-8 rounded-lg hover:bg-strata-800 flex items-center justify-center transition-all text-secondary hover:text-primary"
+                class="w-8 h-8 rounded-lg hover:bg-strata-800 flex items-center justify-center transition-colors text-tertiary hover:text-primary"
                 aria-label="Close canvas"
               >
                 <X :size="18" />
               </button>
-            </div>
-          </div>
+            </header>
 
-          <!-- Canvas Content -->
-          <div class="overflow-y-auto flex-1 scrollbar-thin">
-            <div
-              class="sticky top-0 bg-strata-900 border-b border-subtle pb-4 pt-6 px-6 z-10 -mb-1"
-            >
-              <div class="flex items-center justify-center gap-2 overflow-x-auto scrollbar-hide">
-                <button
-                  v-for="tab in props.tabs"
-                  :key="tab.id"
-                  @click="activeTab = tab.id"
-                  class="relative px-3 pt-1 pb-2 text-[9px] font-semibold transition-all whitespace-nowrap"
-                  :class="
-                    activeTab === tab.id ? 'text-primary' : 'text-secondary hover:text-primary'
-                  "
-                >
-                  {{ tab.label }}
-                  <span
-                    v-if="activeTab === tab.id"
-                    class="absolute bottom-0 left-1/2 h-0.5 w-5 -translate-x-1/2 rounded-full bg-mint"
-                  ></span>
-                </button>
-              </div>
+            <!-- Tabs -->
+            <div class="border-b border-strata-800 px-5 py-3 flex-shrink-0">
+              <CanvasTabs v-model="activeTab" :tabs="props.tabs" />
             </div>
 
             <!-- Tab Content -->
-            <div class="px-6 pt-6 pb-6">
-              <TrendsTab v-if="activeTab === 'trends'" />
-
-              <SourcesTab v-else-if="activeTab === 'sources'" :search-sources="searchSources" />
-
-              <!-- <AudienceTab v-else-if="activeTab === 'audience'" /> -->
-
-              <KeywordsTab v-else-if="activeTab === 'keywords'" />
+            <div class="overflow-y-auto flex-1 scrollbar-thin">
+              <div class="px-5 py-5">
+                <TrendsTab v-if="activeTab === 'trends'" />
+                <SourcesTab v-else-if="activeTab === 'sources'" :search-sources="searchSources" />
+                <KeywordsTab v-else-if="activeTab === 'keywords'" />
+              </div>
             </div>
-          </div>
+          </template>
         </div>
       </div>
     </Transition>
@@ -124,69 +116,47 @@ const activeLabel = computed(() => {
         v-if="props.open && props.windowWidth < 1280"
         class="fixed inset-0 z-50 bg-strata-900 flex flex-col"
       >
-        <!-- Canvas Header -->
-        <div
-          class="border-b border-subtle px-4 py-3 flex items-center justify-between flex-shrink-0 safe-top"
-        >
-          <div class="flex items-center gap-2">
-            <h2 class="text-base font-medium text-primary">Analysis</h2>
-          </div>
-          <div class="flex items-center gap-2">
-            <button
-              @click="emit('save')"
-              class="w-10 h-10 rounded-lg hover:bg-strata-800 flex items-center justify-center transition-all text-secondary hover:text-primary active:scale-95"
-              aria-label="Save canvas"
-            >
-              <Bookmark :size="18" />
-            </button>
-            <button
-              @click="emit('share')"
-              class="w-10 h-10 rounded-lg hover:bg-strata-800 flex items-center justify-center transition-all text-secondary hover:text-primary active:scale-95"
-              aria-label="Share canvas"
-            >
-              <Share2 :size="18" />
-            </button>
+        <!-- Thread Detail View (when active) -->
+        <ThreadDetailView
+          v-if="props.isThreadViewActive"
+          :thread="props.threadDetail ?? null"
+          :is-loading="props.isThreadLoading ?? false"
+          :error="props.threadError ?? null"
+          @back="emit('threadBack')"
+          @retry="emit('threadRetry')"
+          @close="emit('close')"
+        />
+
+        <!-- Analysis View (default) -->
+        <template v-else>
+          <!-- Canvas Header -->
+          <header
+            class="border-b border-strata-800 px-4 py-3 flex items-center justify-between flex-shrink-0 safe-top"
+          >
+            <h2 class="text-sm font-semibold text-primary">Analysis</h2>
             <button
               @click="emit('close')"
-              class="w-10 h-10 rounded-lg hover:bg-strata-800 flex items-center justify-center transition-all text-secondary hover:text-primary active:scale-95"
+              class="w-10 h-10 rounded-lg hover:bg-strata-800 flex items-center justify-center transition-colors text-tertiary hover:text-primary active:scale-95"
               aria-label="Close canvas"
             >
               <X :size="20" />
             </button>
-          </div>
-        </div>
+          </header>
 
-        <!-- Canvas Content -->
-        <div class="overflow-y-auto flex-1 safe-bottom scrollbar-thin">
-          <div class="sticky top-0 bg-strata-900 border-b border-subtle pb-4 pt-4 px-4 z-10 -mb-1">
-            <div class="flex items-center justify-center gap-2 overflow-x-auto scrollbar-hide">
-              <button
-                v-for="tab in props.tabs"
-                :key="tab.id"
-                @click="activeTab = tab.id"
-                class="relative px-3 pt-1 pb-2 text-[9px] font-semibold transition-all whitespace-nowrap"
-                :class="activeTab === tab.id ? 'text-primary' : 'text-secondary hover:text-primary'"
-              >
-                {{ tab.label }}
-                <span
-                  v-if="activeTab === tab.id"
-                  class="absolute bottom-0 left-1/2 h-0.5 w-5 -translate-x-1/2 rounded-full bg-mint"
-                ></span>
-              </button>
-            </div>
+          <!-- Tabs -->
+          <div class="border-b border-strata-800 px-4 py-3 flex-shrink-0">
+            <CanvasTabs v-model="activeTab" :tabs="props.tabs" />
           </div>
 
           <!-- Tab Content -->
-          <div class="px-4 pt-6 pb-6">
-            <TrendsTab v-if="activeTab === 'trends'" />
-
-            <SourcesTab v-else-if="activeTab === 'sources'" />
-
-            <!-- <AudienceTab v-else-if="activeTab === 'audience'" /> -->
-
-            <KeywordsTab v-else-if="activeTab === 'keywords'" />
+          <div class="overflow-y-auto flex-1 safe-bottom scrollbar-thin">
+            <div class="px-4 py-5">
+              <TrendsTab v-if="activeTab === 'trends'" />
+              <SourcesTab v-else-if="activeTab === 'sources'" />
+              <KeywordsTab v-else-if="activeTab === 'keywords'" />
+            </div>
           </div>
-        </div>
+        </template>
       </div>
     </Transition>
   </Teleport>
