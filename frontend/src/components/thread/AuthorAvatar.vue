@@ -2,15 +2,16 @@
 /**
  * AuthorAvatar
  *
- * Deterministic avatar based on author name.
- * Generates consistent colors per author.
+ * Deterministic avatar using DiceBear API for stylized SVG faces.
+ * Falls back to initials if image fails to load.
  */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 const props = defineProps<{
   author: string
   size?: 'sm' | 'md' | 'lg'
   isOp?: boolean
+  source?: string // reddit, hackernews, producthunt
 }>()
 
 // Size mappings
@@ -20,22 +21,43 @@ const sizeClasses = {
   lg: 'w-10 h-10 text-sm',
 }
 
-// Generate deterministic color from author name
+// Track if avatar image failed to load
+const imageError = ref(false)
+
+// Generate DiceBear avatar URL
+// Using 'thumbs' style for friendly, unique faces
+const avatarUrl = computed(() => {
+  // Clean the author name for use as seed
+  const seed = encodeURIComponent(props.author.toLowerCase().trim())
+
+  // Choose style based on source for variety
+  const styles = {
+    reddit: 'bottts', // Robot style for Reddit
+    hackernews: 'identicon', // Geometric for HN
+    producthunt: 'thumbs', // Friendly faces for PH
+    default: 'avataaars', // Human avatars
+  }
+
+  const style = styles[props.source as keyof typeof styles] || styles.default
+
+  // DiceBear API v7 URL
+  return `https://api.dicebear.com/7.x/${style}/svg?seed=${seed}&backgroundColor=transparent`
+})
+
+// Fallback: Generate deterministic color from author name
 const avatarStyle = computed(() => {
   const hash = props.author.split('').reduce((acc, char) => {
     return char.charCodeAt(0) + ((acc << 5) - acc)
   }, 0)
 
-  // Generate hue from hash (0-360)
   const hue = Math.abs(hash % 360)
-  // Keep saturation and lightness consistent for dark theme
   return {
     backgroundColor: `hsl(${hue}, 65%, 25%)`,
     color: `hsl(${hue}, 80%, 70%)`,
   }
 })
 
-// Get initials (max 2 chars)
+// Get initials for fallback (max 2 chars)
 const initials = computed(() => {
   const name = props.author.replace(/[[\]]/g, '').trim()
   if (!name || name === 'deleted' || name === 'unknown') return '?'
@@ -46,15 +68,28 @@ const initials = computed(() => {
   }
   return name.slice(0, 2).toUpperCase()
 })
+
+const handleImageError = () => {
+  imageError.value = true
+}
 </script>
 
 <template>
   <div
-    class="rounded-full flex items-center justify-center font-medium flex-shrink-0"
-    :class="[sizeClasses[size || 'md'], isOp ? 'ring-2 ring-mint/50' : '']"
-    :style="avatarStyle"
+    class="rounded-full flex items-center justify-center font-medium flex-shrink-0 overflow-hidden"
+    :class="sizeClasses[size || 'md']"
+    :style="imageError ? avatarStyle : { backgroundColor: 'transparent' }"
     :title="author"
   >
-    {{ initials }}
+    <!-- DiceBear SVG Avatar -->
+    <img
+      v-if="!imageError"
+      :src="avatarUrl"
+      :alt="author"
+      class="w-full h-full object-cover"
+      @error="handleImageError"
+    />
+    <!-- Fallback to initials -->
+    <span v-else>{{ initials }}</span>
   </div>
 </template>
