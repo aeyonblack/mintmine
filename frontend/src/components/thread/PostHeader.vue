@@ -103,7 +103,7 @@ const formattedScore = computed(() => {
 
     <!-- Author Row -->
     <div class="flex items-center gap-3 mb-5">
-      <AuthorAvatar :author="post.author" size="md" />
+      <AuthorAvatar :author="post.author" size="md" :source="source" />
       <div class="min-w-0 flex-1">
         <div class="text-sm font-medium text-secondary">{{ post.author }}</div>
       </div>
