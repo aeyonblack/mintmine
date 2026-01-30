@@ -46,30 +46,37 @@ class ProductHuntThreadAdapter(ThreadAdapter):
             else:
                 result = miner.get_post_with_comments(slug=item_id, comment_limit=max_comments)
             
-            if not result or not result.get("post"):
+            raw_post = result.get("post")
+            
+            if not raw_post:
+                # Return a minimal thread detail indicating not found
                 raise ValueError(f"Product not found: {item_id}")
             
-            raw_post = result["post"]
             post = self._normalize_post(raw_post)
             
-            # PH comments are typically flat, but we normalize anyway
+            # PH comments via Algolia are not available, return empty list
             raw_comments = result.get("comments", [])
-            flat_comments = [self._normalize_comment(c, post.author) for c in raw_comments]
             
-            # PH doesn't have nested comments, so tree will be flat
-            comments = build_comment_tree(
-                flat_comments,
-                id_field="id",
-                parent_field="parent_id",
-                root_parent_value=None
-            )
+            if raw_comments:
+                flat_comments = [self._normalize_comment(c, post.author) for c in raw_comments]
+                comments = build_comment_tree(
+                    flat_comments,
+                    id_field="id",
+                    parent_field="parent_id",
+                    root_parent_value=None
+                )
+            else:
+                comments = []
             
             return ThreadDetail(
-                id=str(raw_post.get("id", item_id)),
+                id=str(raw_post.get("id", raw_post.get("post_id", item_id))),
                 source="producthunt",
                 post=post,
                 comments=comments,
-                total_comments_loaded=len(raw_comments)
+                total_comments_loaded=len(raw_comments),
+                metadata={
+                    "comments_note": "Comments are not available via the Algolia API. Visit the Product Hunt page to see comments."
+                }
             )
             
         finally:
@@ -78,21 +85,47 @@ class ProductHuntThreadAdapter(ThreadAdapter):
     def _normalize_post(self, raw: Dict[str, Any]) -> ThreadPost:
         """Convert PH product to normalized ThreadPost."""
         created_at_str = raw.get("created_at", "")
-        try:
-            created_at = datetime.fromisoformat(created_at_str.replace("Z", "+00:00"))
-        except:
+        created_at = None
+        
+        # Try ISO format first
+        if created_at_str:
+            try:
+                created_at = datetime.fromisoformat(created_at_str.replace("Z", "+00:00"))
+            except:
+                pass
+        
+        # Fallback to timestamp
+        if not created_at and raw.get("posted_timestamp"):
+            try:
+                created_at = datetime.fromtimestamp(raw["posted_timestamp"], tz=timezone.utc)
+            except:
+                pass
+        
+        if not created_at:
             created_at = datetime.now(timezone.utc)
         
         # PH posts have makers (creators)
         makers = raw.get("makers", [])
-        author = makers[0] if makers else "ProductHunt User"
+        author = raw.get("maker_name", "")
+        if not author and makers:
+            author = makers[0] if isinstance(makers[0], str) else makers[0].get("name", "")
+        if not author:
+            author = "ProductHunt User"
+        
+        # Build description from tagline + description
+        content = raw.get("description", "") or raw.get("tagline", "")
+        
+        # Build proper URL
+        url = raw.get("url", "")
+        if not url and raw.get("slug"):
+            url = f"https://www.producthunt.com/posts/{raw['slug']}"
         
         return ThreadPost(
-            id=str(raw.get("id", "")),
+            id=str(raw.get("id", raw.get("post_id", ""))),
             title=raw.get("name", ""),
-            content=sanitize_html(raw.get("description", "") or raw.get("tagline", "")),
+            content=sanitize_html(content),
             author=author,
-            url=raw.get("url", ""),
+            url=url,
             score=raw.get("votes_count", 0),
             comment_count=raw.get("comments_count", 0),
             created_at=created_at,
@@ -102,6 +135,7 @@ class ProductHuntThreadAdapter(ThreadAdapter):
                 "thumbnail_url": raw.get("thumbnail_url", ""),
                 "topics": raw.get("topics", []),
                 "makers": makers,
+                "slug": raw.get("slug", ""),
             }
         )
     
@@ -122,6 +156,6 @@ class ProductHuntThreadAdapter(ThreadAdapter):
             "score": raw.get("votes_count", 0),
             "created_at": created_at,
             "parent_id": None,  # PH comments are typically flat
-            "is_author_op": author.lower() == op_author.lower(),
+            "is_author_op": author.lower() == op_author.lower() if author and op_author else False,
             "is_deleted": False
         }
