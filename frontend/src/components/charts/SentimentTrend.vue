@@ -38,7 +38,7 @@ const sentimentTotals = computed(() => {
       neutral: acc.neutral + d.neutral,
       negative: acc.negative + d.negative,
     }),
-    { positive: 0, neutral: 0, negative: 0 }
+    { positive: 0, neutral: 0, negative: 0 },
   )
   const total = totals.positive + totals.neutral + totals.negative
   return {
@@ -53,9 +53,9 @@ const sentimentTotals = computed(() => {
 const chartOption = computed<EChartsOption>(() => {
   const baseOptions = getBaseChartOptions()
   const axisOptions = getAxisOptions()
-  
+
   const dates = props.data.map((d) => d.date)
-  
+
   return {
     ...baseOptions,
     grid: {
@@ -97,11 +97,16 @@ const chartOption = computed<EChartsOption>(() => {
         fontSize: 12,
       },
       formatter: (params: unknown) => {
-        const p = params as Array<{ axisValue: string; seriesName: string; value: number; color: string }>
+        const p = params as Array<{
+          axisValue: string
+          seriesName: string
+          value: number
+          color: string
+        }>
         if (!Array.isArray(p) || !p[0]) return ''
         const date = formatChartDate(p[0].axisValue)
         const total = p.reduce((sum, item) => sum + (item.value || 0), 0)
-        
+
         let html = `<div style="font-weight: 500; margin-bottom: 8px;">${date}</div>`
         // Reverse order for tooltip (positive first)
         ;[...p].reverse().forEach((item) => {
@@ -136,12 +141,18 @@ const chartOption = computed<EChartsOption>(() => {
             x2: 0,
             y2: 1,
             colorStops: [
-              { offset: 0, color: 'rgba(244, 63, 94, 0.85)' },  // Rose
+              { offset: 0, color: 'rgba(244, 63, 94, 0.85)' }, // Rose
               { offset: 1, color: 'rgba(244, 63, 94, 0.1)' },
             ],
           },
-          opacity: props.selectedSentiments.includes('negative') || props.selectedSentiments.length === 0 ? 1 : 0.25,
-          shadowBlur: props.selectedSentiments.includes('negative') || props.selectedSentiments.length === 0 ? 12 : 0,
+          opacity:
+            props.selectedSentiments.includes('negative') || props.selectedSentiments.length === 0
+              ? 1
+              : 0.25,
+          shadowBlur:
+            props.selectedSentiments.includes('negative') || props.selectedSentiments.length === 0
+              ? 12
+              : 0,
           shadowColor: 'rgba(244, 63, 94, 0.4)',
         },
         itemStyle: {
@@ -166,12 +177,18 @@ const chartOption = computed<EChartsOption>(() => {
             x2: 0,
             y2: 1,
             colorStops: [
-              { offset: 0, color: 'rgba(139, 92, 246, 0.85)' },  // Violet
+              { offset: 0, color: 'rgba(139, 92, 246, 0.85)' }, // Violet
               { offset: 1, color: 'rgba(139, 92, 246, 0.1)' },
             ],
           },
-          opacity: props.selectedSentiments.includes('neutral') || props.selectedSentiments.length === 0 ? 1 : 0.25,
-          shadowBlur: props.selectedSentiments.includes('neutral') || props.selectedSentiments.length === 0 ? 12 : 0,
+          opacity:
+            props.selectedSentiments.includes('neutral') || props.selectedSentiments.length === 0
+              ? 1
+              : 0.25,
+          shadowBlur:
+            props.selectedSentiments.includes('neutral') || props.selectedSentiments.length === 0
+              ? 12
+              : 0,
           shadowColor: 'rgba(139, 92, 246, 0.4)',
         },
         itemStyle: {
@@ -196,12 +213,18 @@ const chartOption = computed<EChartsOption>(() => {
             x2: 0,
             y2: 1,
             colorStops: [
-              { offset: 0, color: 'rgba(16, 185, 129, 0.85)' },  // Emerald
+              { offset: 0, color: 'rgba(16, 185, 129, 0.85)' }, // Emerald
               { offset: 1, color: 'rgba(16, 185, 129, 0.1)' },
             ],
           },
-          opacity: props.selectedSentiments.includes('positive') || props.selectedSentiments.length === 0 ? 1 : 0.25,
-          shadowBlur: props.selectedSentiments.includes('positive') || props.selectedSentiments.length === 0 ? 12 : 0,
+          opacity:
+            props.selectedSentiments.includes('positive') || props.selectedSentiments.length === 0
+              ? 1
+              : 0.25,
+          shadowBlur:
+            props.selectedSentiments.includes('positive') || props.selectedSentiments.length === 0
+              ? 12
+              : 0,
           shadowColor: 'rgba(16, 185, 129, 0.4)',
         },
         itemStyle: {
@@ -219,7 +242,7 @@ const chartOption = computed<EChartsOption>(() => {
     <div class="flex items-center justify-between mb-4">
       <div>
         <div class="flex items-center gap-2">
-          <h3 class="text-sm font-medium text-primary">
+          <h3 class="text-sm font-semibold text-primary uppercase tracking-wide">
             Sentiment Distribution
           </h3>
           <button
@@ -230,12 +253,10 @@ const chartOption = computed<EChartsOption>(() => {
             <HelpCircle :size="14" />
           </button>
         </div>
-        <p class="text-xs text-tertiary mt-1">
-          Emotional tone of results over time
-        </p>
+        <p class="text-xs text-tertiary mt-1">Emotional tone of results over time</p>
       </div>
     </div>
-    
+
     <!-- Sentiment Toggle Pills -->
     <div class="flex items-center gap-3 mb-4">
       <button
@@ -244,10 +265,17 @@ const chartOption = computed<EChartsOption>(() => {
         :class="[
           selectedSentiments.includes('positive')
             ? 'bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-500/50 shadow-lg shadow-emerald-500/20'
-            : 'text-secondary hover:text-primary hover:bg-strata-800'
+            : 'text-secondary hover:text-primary hover:bg-strata-800',
         ]"
       >
-        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500" :style="{ boxShadow: selectedSentiments.includes('positive') ? '0 0 8px rgba(16, 185, 129, 0.6)' : 'none' }"></span>
+        <span
+          class="w-2.5 h-2.5 rounded-full bg-emerald-500"
+          :style="{
+            boxShadow: selectedSentiments.includes('positive')
+              ? '0 0 8px rgba(16, 185, 129, 0.6)'
+              : 'none',
+          }"
+        ></span>
         Positive
         <span class="text-tertiary font-semibold">{{ sentimentTotals.positivePercent }}%</span>
       </button>
@@ -258,10 +286,17 @@ const chartOption = computed<EChartsOption>(() => {
         :class="[
           selectedSentiments.includes('neutral')
             ? 'bg-violet-500/20 text-violet-400 ring-1 ring-violet-500/50 shadow-lg shadow-violet-500/20'
-            : 'text-secondary hover:text-primary hover:bg-strata-800'
+            : 'text-secondary hover:text-primary hover:bg-strata-800',
         ]"
       >
-        <span class="w-2.5 h-2.5 rounded-full bg-violet-500" :style="{ boxShadow: selectedSentiments.includes('neutral') ? '0 0 8px rgba(139, 92, 246, 0.6)' : 'none' }"></span>
+        <span
+          class="w-2.5 h-2.5 rounded-full bg-violet-500"
+          :style="{
+            boxShadow: selectedSentiments.includes('neutral')
+              ? '0 0 8px rgba(139, 92, 246, 0.6)'
+              : 'none',
+          }"
+        ></span>
         Neutral
         <span class="text-tertiary font-semibold">{{ sentimentTotals.neutralPercent }}%</span>
       </button>
@@ -272,21 +307,25 @@ const chartOption = computed<EChartsOption>(() => {
         :class="[
           selectedSentiments.includes('negative')
             ? 'bg-rose-500/20 text-rose-400 ring-1 ring-rose-500/50 shadow-lg shadow-rose-500/20'
-            : 'text-secondary hover:text-primary hover:bg-strata-800'
+            : 'text-secondary hover:text-primary hover:bg-strata-800',
         ]"
       >
-        <span class="w-2.5 h-2.5 rounded-full bg-rose-500" :style="{ boxShadow: selectedSentiments.includes('negative') ? '0 0 8px rgba(244, 63, 94, 0.6)' : 'none' }"></span>
+        <span
+          class="w-2.5 h-2.5 rounded-full bg-rose-500"
+          :style="{
+            boxShadow: selectedSentiments.includes('negative')
+              ? '0 0 8px rgba(244, 63, 94, 0.6)'
+              : 'none',
+          }"
+        ></span>
         Negative
         <span class="text-tertiary font-semibold">{{ sentimentTotals.negativePercent }}%</span>
       </button>
     </div>
-    
+
     <!-- Chart -->
-    <BaseChart
-      :option="chartOption"
-      height="200px"
-    />
-    
+    <BaseChart :option="chartOption" height="200px" />
+
     <!-- Help Panel -->
     <ChartHelpPanel
       :open="showHelp"
@@ -296,7 +335,7 @@ const chartOption = computed<EChartsOption>(() => {
         'Click the sentiment pills above the chart to filter results by that sentiment',
         'Multiple sentiments can be selected at once',
         'Hover over the chart to see exact counts for each day',
-        'Rising negative sentiment often indicates emerging problems worth solving'
+        'Rising negative sentiment often indicates emerging problems worth solving',
       ]"
       data-source="Sentiment is detected using natural language processing on the text content. For app store reviews, star ratings are also factored in (1-2 stars = negative, 3 = neutral, 4-5 = positive)."
       @close="showHelp = false"
