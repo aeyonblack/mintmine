@@ -94,7 +94,7 @@ const activeTab = ref('thread')
       </div>
 
       <!-- Thread Tab Content -->
-      <div v-else-if="thread && activeTab === 'thread'" class="px-5 py-5">
+      <div v-else-if="thread && activeTab === 'thread'" class="px-5 py-5 forum-font">
         <!-- Post Section -->
         <PostHeader :post="thread.post" :source="thread.source" :keywords="searchKeywords" />
 
@@ -120,6 +120,7 @@ const activeTab = ref('thread')
               :comment="comment"
               :max-depth="10"
               :keywords="searchKeywords"
+              :source="thread.source"
             />
           </div>
         </section>
@@ -161,5 +162,12 @@ const activeTab = ref('thread')
 }
 .scrollbar-thin::-webkit-scrollbar-thumb:hover {
   background: var(--color-strata-600);
+}
+
+/* Forum-style monospace font for thread content */
+.forum-font {
+  font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+  font-size: 0.9em;
+  letter-spacing: -0.01em;
 }
 </style>
