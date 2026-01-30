@@ -4,6 +4,7 @@
  *
  * Reusable tab component for canvas panels.
  * Ensures consistent tab styling across canvas and thread views.
+ * Uses mono font for canvas distinction.
  */
 defineProps<{
   tabs: Array<{ id: string; label: string }>
@@ -16,12 +17,12 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="flex items-center justify-center gap-1 overflow-x-auto scrollbar-hide">
+  <div class="flex items-center justify-center gap-1 overflow-x-auto scrollbar-hide canvas-font">
     <button
       v-for="tab in tabs"
       :key="tab.id"
       @click="emit('update:modelValue', tab.id)"
-      class="relative px-3 py-2 text-[12px] font-semibold uppercase tracking-wider transition-all whitespace-nowrap rounded-lg"
+      class="relative px-3 py-2 text-[13px] font-semibold uppercase tracking-wider transition-all whitespace-nowrap rounded-lg"
       :class="
         modelValue === tab.id
           ? 'text-white bg-strata-700/50'
@@ -36,3 +37,10 @@ const emit = defineEmits<{
     </button>
   </div>
 </template>
+
+<style scoped>
+.canvas-font {
+  font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+  letter-spacing: 0.05em;
+}
+</style>
