@@ -30,11 +30,10 @@ class EnrichmentPipeline:
         enriched = pipeline.enrich(results)
     """
 
-    # Sources that should have sentiment analysis
-    SENTIMENT_SOURCES = {"reddit", "hackernews", "producthunt"}
-
-    # Review sources (skip sentiment, already have keyword-based sentiment)
-    REVIEW_SOURCES = {"googleplay", "appstore"}
+    # All sources that should have sentiment analysis
+    # Reviews benefit from sentiment analysis because star rating ≠ text sentiment
+    # A 5-star review can have negative text ("Great app BUT crashes constantly")
+    SENTIMENT_SOURCES = {"reddit", "hackernews", "producthunt", "googleplay", "appstore"}
 
     def __init__(self):
         """Initialize pipeline with analyzer and calculator."""
@@ -75,8 +74,11 @@ class EnrichmentPipeline:
         logger.info(f"Enriching {len(results)} results with sentiment and signal")
 
         try:
-            # Step 1: Add sentiment to discussion content (batch processing)
+            # Step 1: Add sentiment to all content (batch processing)
             self._add_sentiment(results)
+            
+            # Step 1.5: Detect sentiment-rating mismatches for reviews
+            self._detect_sentiment_mismatches(results)
 
             # Step 2: Calculate signal strength for all results
             self._add_signal_strength(results)
@@ -91,10 +93,10 @@ class EnrichmentPipeline:
 
     def _add_sentiment(self, results: List[NormalizedResult]) -> None:
         """
-        Add sentiment analysis to discussion results.
+        Add sentiment analysis to all results.
 
         Batches all analyzable results for efficient processing.
-        Skips app reviews (they already have keyword-based sentiment).
+        Now includes app reviews - star ratings don't capture text sentiment nuance.
         """
         # Separate results by whether they need sentiment analysis
         to_analyze = []
@@ -138,6 +140,51 @@ class EnrichmentPipeline:
             # Set all to neutral as fallback
             for idx in indices:
                 results[idx].metadata["sentiment"] = "neutral"
+
+    def _detect_sentiment_mismatches(self, results: List[NormalizedResult]) -> None:
+        """
+        Detect mismatches between star rating and text sentiment for app reviews.
+        
+        Flags cases like:
+        - 5-star review with negative text ("Great app BUT crashes constantly")
+        - 1-star review with positive text ("Love this! Would be 5 stars if...")
+        
+        Adds metadata flag: sentiment_mismatch = True
+        """
+        review_sources = {"googleplay", "appstore"}
+        mismatch_count = 0
+        
+        for result in results:
+            source = result.source.lower()
+            
+            # Only check review sources
+            if source not in review_sources:
+                continue
+                
+            # Need both rating and sentiment
+            if "rating" not in result.metadata or "sentiment" not in result.metadata:
+                continue
+                
+            rating = result.metadata.get("rating")
+            sentiment = result.metadata.get("sentiment")
+            
+            # Validate rating is a number
+            if not isinstance(rating, (int, float)):
+                continue
+            
+            # Detect mismatches
+            # High rating (4-5 stars) + negative sentiment
+            if rating >= 4 and sentiment == "negative":
+                result.metadata["sentiment_mismatch"] = True
+                mismatch_count += 1
+            # Low rating (1-2 stars) + positive sentiment    
+            elif rating <= 2 and sentiment == "positive":
+                result.metadata["sentiment_mismatch"] = True
+                mismatch_count += 1
+        
+        if mismatch_count > 0:
+            logger.info(f"Detected {mismatch_count} sentiment-rating mismatches in reviews")
+
 
     def _add_signal_strength(self, results: List[NormalizedResult]) -> None:
         """
