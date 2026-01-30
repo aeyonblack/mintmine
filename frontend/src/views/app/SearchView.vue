@@ -80,18 +80,19 @@ const availableSources = [
     icon: ProductHuntIcon,
     iconType: 'image' as const,
   },
-  {
-    id: 'appstore',
-    name: 'App Store',
-    icon: AppStoreIcon,
-    iconType: 'image' as const,
-  },
-  {
-    id: 'googleplay',
-    name: 'Google Play',
-    icon: GooglePlayIcon,
-    iconType: 'image' as const,
-  },
+  // Hidden for now - can be re-enabled for future updates
+  // {
+  //   id: 'appstore',
+  //   name: 'App Store',
+  //   icon: AppStoreIcon,
+  //   iconType: 'image' as const,
+  // },
+  // {
+  //   id: 'googleplay',
+  //   name: 'Google Play',
+  //   icon: GooglePlayIcon,
+  //   iconType: 'image' as const,
+  // },
 ]
 
 // Selected sources (start with Reddit selected)
@@ -130,12 +131,13 @@ const searchModes = [
     description: 'Ask questions in natural language',
     icon: Feather,
   },
-  {
-    id: 'review_mining' as const,
-    name: 'Review Mining',
-    description: 'Analyze app store reviews for insights',
-    icon: Star,
-  },
+  // Hidden for now - can be re-enabled for future updates
+  // {
+  //   id: 'review_mining' as const,
+  //   name: 'Review Mining',
+  //   description: 'Analyze app store reviews for insights',
+  //   icon: Star,
+  // },
 ]
 
 const selectedMode = ref<SearchMode>('keyword')
@@ -282,6 +284,16 @@ watch(searchResults, (newResults) => {
     keywordAnalysisId.value,
     selectedTimeRange.value,
   )
+})
+
+// Trigger keyword re-analysis when paginated reviews update (loading more pages)
+watch(paginatedReviews, (newReviews) => {
+  // Only re-analyze if we're in pagination mode and have reviews
+  if (!usingPagination.value || newReviews.length === 0) {
+    return
+  }
+  // Use forceReanalyze since the searchId hasn't changed
+  keywordAnalyticsStore.forceReanalyze(newReviews, searchQuery.value, selectedTimeRange.value)
 })
 
 // Canvas panel state
@@ -433,6 +445,17 @@ const handleAppSelection = async (selections: Record<string, string>) => {
     if (sourceConfigs.length > 0) {
       await initializePagination(sourceConfigs, 100) // Initial batch: 100 reviews
       showResults.value = true
+
+      // Trigger keyword analysis for the initial paginated reviews
+      if (paginatedReviews.value.length > 0) {
+        keywordAnalysisId.value += 1
+        keywordAnalyticsStore.analyzeKeywords(
+          paginatedReviews.value,
+          searchQuery.value,
+          keywordAnalysisId.value,
+          selectedTimeRange.value,
+        )
+      }
     }
   } else {
     // Standard search for other modes
@@ -681,7 +704,7 @@ watch(selectedMode, (newMode) => {
             <SearchActionBar
               v-model:isTracking="isTracking"
               v-model:currentSort="currentSort"
-              :has-results="searchResults.length > 0"
+              :has-results="showResults"
               :sort-options="sortOptions"
               :canvas-open="canvasOpen"
               :mode="selectedMode"
