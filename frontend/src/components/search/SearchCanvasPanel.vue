@@ -77,7 +77,7 @@ provide(
             <header
               class="border-b border-strata-800 px-5 py-4 flex items-center justify-between flex-shrink-0"
             >
-              <h2 class="text-sm font-semibold text-primary">Analysis</h2>
+              <h2 class="text-sm font-semibold text-primary canvas-font">Analysis</h2>
               <button
                 @click="emit('close')"
                 class="w-8 h-8 rounded-lg hover:bg-strata-800 flex items-center justify-center transition-colors text-tertiary hover:text-primary"
@@ -94,7 +94,7 @@ provide(
 
             <!-- Tab Content -->
             <div class="overflow-y-auto flex-1 scrollbar-thin">
-              <div class="px-5 py-5">
+              <div class="px-5 py-5 canvas-font">
                 <TrendsTab v-if="activeTab === 'trends'" />
                 <SourcesTab v-else-if="activeTab === 'sources'" :search-sources="searchSources" />
                 <KeywordsTab v-else-if="activeTab === 'keywords'" />
@@ -133,7 +133,7 @@ provide(
           <header
             class="border-b border-strata-800 px-4 py-3 flex items-center justify-between flex-shrink-0 safe-top"
           >
-            <h2 class="text-sm font-semibold text-primary">Analysis</h2>
+            <h2 class="text-sm font-semibold text-primary canvas-font">Analysis</h2>
             <button
               @click="emit('close')"
               class="w-10 h-10 rounded-lg hover:bg-strata-800 flex items-center justify-center transition-colors text-tertiary hover:text-primary active:scale-95"
@@ -150,7 +150,7 @@ provide(
 
           <!-- Tab Content -->
           <div class="overflow-y-auto flex-1 safe-bottom scrollbar-thin">
-            <div class="px-4 py-5">
+            <div class="px-4 py-5 canvas-font">
               <TrendsTab v-if="activeTab === 'trends'" />
               <SourcesTab v-else-if="activeTab === 'sources'" />
               <KeywordsTab v-else-if="activeTab === 'keywords'" />
@@ -161,3 +161,11 @@ provide(
     </Transition>
   </Teleport>
 </template>
+
+<style scoped>
+.canvas-font {
+  font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+  font-size: 0.9em;
+  letter-spacing: -0.01em;
+}
+</style>
