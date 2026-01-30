@@ -84,19 +84,45 @@ const timeRangeOptions: { id: TimeRange; label: string; short: string }[] = [
 const reachOptions = computed(() => {
   const depths = props.depthValues || { quick: 50, standard: 100, deep: 500 }
   return [
-    { id: 'quick', name: 'Quick', description: 'Top results from each source', count: `~${depths.quick}`, icon: Rocket },
-    { id: 'standard', name: 'Standard', description: 'Balanced exploration', count: `~${depths.standard}`, icon: Layers },
-    { id: 'deep', name: 'Deep', description: 'Exhaustive semantic search', count: `~${depths.deep}`, icon: Search },
+    {
+      id: 'quick',
+      name: 'Quick',
+      description: 'Top results from each source',
+      count: `~${depths.quick}`,
+      icon: Rocket,
+    },
+    {
+      id: 'standard',
+      name: 'Standard',
+      description: 'Balanced exploration',
+      count: `~${depths.standard}`,
+      icon: Layers,
+    },
+    {
+      id: 'deep',
+      name: 'Deep',
+      description: 'Exhaustive semantic search',
+      count: `~${depths.deep}`,
+      icon: Search,
+    },
   ] as { id: SearchReach; name: string; description: string; count: string; icon: typeof Rocket }[]
 })
 
 // Combined compact label for button display
 const filtersLabelCompact = computed(() => {
   const timeLabels: Record<TimeRange, string> = {
-    day: '24h', week: '1w', month: '1m', '3months': '3m', '6months': '6m', year: '1y', all: 'All',
+    day: '24h',
+    week: '1w',
+    month: '1m',
+    '3months': '3m',
+    '6months': '6m',
+    year: '1y',
+    all: 'All',
   }
   const reachLabels: Record<SearchReach, string> = {
-    quick: 'Quick', standard: 'Std', deep: 'Deep',
+    quick: 'Quick',
+    standard: 'Std',
+    deep: 'Deep',
   }
   return `${timeLabels[selectedTimeRange.value]} · ${reachLabels[selectedReach.value]}`
 })
@@ -164,7 +190,7 @@ const canSearch = computed(() => {
 const toggleSource = (sourceId: string) => {
   // Don't allow toggling disabled sources
   if (!isSourceAllowed(sourceId)) return
-  
+
   const index = selectedSources.value.indexOf(sourceId)
   if (index > -1) {
     selectedSources.value.splice(index, 1)
@@ -262,18 +288,18 @@ const toggleSourcesPopup = () => {
 
 const toggleModePopup = (event: Event) => {
   event.stopPropagation()
-  
+
   if (!modePopupOpen.value && modeButtonRef.value) {
     const rect = modeButtonRef.value.getBoundingClientRect()
     const viewportWidth = window.innerWidth
     const popupWidth = 320
-    
+
     // Position to the right of the button, or left if not enough space
     let left = rect.right + 8
     if (left + popupWidth > viewportWidth - 20) {
       left = rect.left - popupWidth - 8
     }
-    
+
     const availableHeight = window.innerHeight - rect.top - 20
     modePopupPos.value = {
       top: rect.top,
@@ -281,7 +307,7 @@ const toggleModePopup = (event: Event) => {
       maxHeight: Math.min(availableHeight, 400),
     }
   }
-  
+
   modePopupOpen.value = !modePopupOpen.value
 }
 
@@ -319,7 +345,7 @@ const toggleFiltersPopup = () => {
     if (left + popupWidth > viewportWidth - 16) {
       left = viewportWidth - popupWidth - 16
     }
-    
+
     filtersPopupPos.value = {
       top,
       left,
@@ -407,7 +433,7 @@ onBeforeUnmount(() => {
             v-model="currentKeyword"
             type="text"
             class="input-inline w-full flex-1"
-            placeholder="Type keyword and press ;"
+            :placeholder="keywords.length === 0 ? 'Type keyword and press ;' : ''"
             @keydown="handleKeywordInput"
             @keydown.enter.exact.prevent="handleSearch"
           />
@@ -426,10 +452,12 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- Actions Row -->
-      <div class="px-3 md:px-4 pb-3 md:pb-4">
-        <div class="flex items-center justify-between gap-2 md:gap-3">
+      <div class="px-2 md:px-4 pb-3 md:pb-4">
+        <div class="flex items-center justify-between">
           <!-- Left: Sources + Modes + Subreddits -->
-          <div class="flex items-center gap-2 md:gap-3 overflow-x-auto scrollbar-hide flex-1 min-w-0">
+          <div
+            class="flex items-center gap-1 md:gap-1 overflow-x-auto scrollbar-hide flex-1 min-w-0"
+          >
             <!-- Sources Dropdown -->
             <div class="relative dropdown-sources flex-shrink-0">
               <button
@@ -478,9 +506,9 @@ onBeforeUnmount(() => {
                       @click.stop="toggleSource(source.id)"
                       class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all"
                       :class="[
-                        isSourceAllowed(source.id) 
-                          ? 'hover:bg-strata-700 hover:text-primary text-secondary cursor-pointer' 
-                          : 'opacity-40 cursor-not-allowed text-muted'
+                        isSourceAllowed(source.id)
+                          ? 'hover:bg-strata-700 hover:text-primary text-secondary cursor-pointer'
+                          : 'opacity-40 cursor-not-allowed text-muted',
                       ]"
                     >
                       <!-- Source Icon with grayscale for disallowed sources -->
@@ -490,13 +518,17 @@ onBeforeUnmount(() => {
                           :src="source.icon"
                           :alt="source.name"
                           class="w-5 h-5 object-contain transition-all duration-200"
-                          :class="{ 'grayscale': !isSourceAllowed(source.id) }"
+                          :class="{ grayscale: !isSourceAllowed(source.id) }"
                         />
                         <svg
                           v-else-if="source.icon === 'hn'"
                           viewBox="0 0 24 24"
                           class="w-5 h-5 transition-all duration-200"
-                          :class="!isSourceAllowed(source.id) ? 'text-gray-500 grayscale' : 'text-[#FF6600]'"
+                          :class="
+                            !isSourceAllowed(source.id)
+                              ? 'text-gray-500 grayscale'
+                              : 'text-[#FF6600]'
+                          "
                           fill="currentColor"
                         >
                           <path
@@ -509,7 +541,10 @@ onBeforeUnmount(() => {
                       <span class="flex-1 text-sm font-medium">{{ source.name }}</span>
 
                       <!-- Checkbox (show for allowed sources only) -->
-                      <div v-if="isSourceAllowed(source.id)" class="w-5 h-5 shrink-0 flex items-center justify-center">
+                      <div
+                        v-if="isSourceAllowed(source.id)"
+                        class="w-5 h-5 shrink-0 flex items-center justify-center"
+                      >
                         <div
                           v-if="isSourceSelected(source.id)"
                           class="w-5 h-5 rounded-md bg-info flex items-center justify-center"
@@ -543,7 +578,9 @@ onBeforeUnmount(() => {
                         @click.stop="selectMode(mode.id)"
                         class="w-full flex items-start gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary"
                         :class="
-                          selectedMode === mode.id ? 'bg-strata-700/80 text-primary' : 'text-secondary'
+                          selectedMode === mode.id
+                            ? 'bg-strata-700/80 text-primary'
+                            : 'text-secondary'
                         "
                       >
                         <component :is="mode.icon" :size="18" class="text-info shrink-0 mt-0.5" />
@@ -599,10 +636,7 @@ onBeforeUnmount(() => {
               class="hidden xl:flex"
               :class="selectedMode === 'keyword' ? 'badge-mode-keyword' : 'badge-mode-conversation'"
             >
-              <component
-                :is="searchModes.find((m) => m.id === selectedMode)?.icon"
-                :size="14"
-              />
+              <component :is="searchModes.find((m) => m.id === selectedMode)?.icon" :size="14" />
               <span>{{ currentModeName }}</span>
             </div>
 
@@ -713,19 +747,22 @@ onBeforeUnmount(() => {
                 >
                   <!-- Stacked layout: Time on top, Results below -->
                   <div class="p-4 space-y-4 max-h-[70vh] overflow-y-auto">
-                    
                     <!-- Time Period Section -->
                     <div>
-                      <div class="text-[11px] uppercase font-medium text-muted mb-2">Time Period</div>
+                      <div class="text-[11px] uppercase font-medium text-muted mb-2">
+                        Time Period
+                      </div>
                       <div class="grid grid-cols-4 md:grid-cols-7 gap-1.5">
                         <button
                           v-for="option in timeRangeOptions"
                           :key="option.id"
                           @click.stop="selectTimeRange(option.id)"
                           class="px-2.5 py-1.5 rounded-xl text-[11px] font-medium transition-all text-center"
-                          :class="selectedTimeRange === option.id 
-                            ? 'bg-info text-primary' 
-                            : 'bg-strata-800 text-secondary hover:bg-strata-700 hover:text-primary'"
+                          :class="
+                            selectedTimeRange === option.id
+                              ? 'bg-info text-primary'
+                              : 'bg-strata-800 text-secondary hover:bg-strata-700 hover:text-primary'
+                          "
                         >
                           {{ option.label }}
                         </button>
@@ -737,37 +774,47 @@ onBeforeUnmount(() => {
 
                     <!-- Results Section -->
                     <div>
-                      <div class="text-[11px] uppercase font-medium text-muted mb-2">Search Depth</div>
+                      <div class="text-[11px] uppercase font-medium text-muted mb-2">
+                        Search Depth
+                      </div>
                       <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
                         <button
                           v-for="option in reachOptions"
                           :key="option.id"
                           @click.stop="selectReach(option.id)"
                           class="flex flex-col items-start p-2.5 rounded-xl text-left transition-all"
-                          :class="selectedReach === option.id 
-                            ? 'bg-info' 
-                            : 'bg-strata-800 hover:bg-strata-700'"
+                          :class="
+                            selectedReach === option.id
+                              ? 'bg-info'
+                              : 'bg-strata-800 hover:bg-strata-700'
+                          "
                         >
                           <div class="flex items-center gap-2 w-full mb-0.5">
-                            <component 
-                              :is="option.icon" 
-                              :size="14" 
-                              :class="selectedReach === option.id ? 'text-primary' : 'text-secondary'"
+                            <component
+                              :is="option.icon"
+                              :size="14"
+                              :class="
+                                selectedReach === option.id ? 'text-primary' : 'text-secondary'
+                              "
                             />
-                            <span 
+                            <span
                               class="text-[13px] font-semibold"
                               :class="selectedReach === option.id ? 'text-primary' : 'text-primary'"
                             >
                               {{ option.name }}
                             </span>
-                            <span 
+                            <span
                               class="ml-auto text-[10px] font-medium px-1.5 py-0.5 rounded"
-                              :class="selectedReach === option.id ? 'bg-strata-900/20 text-primary' : 'bg-strata-700 text-muted'"
+                              :class="
+                                selectedReach === option.id
+                                  ? 'bg-strata-900/20 text-primary'
+                                  : 'bg-strata-700 text-muted'
+                              "
                             >
                               {{ option.count }}
                             </span>
                           </div>
-                          <p 
+                          <p
                             class="text-[11px] leading-relaxed"
                             :class="selectedReach === option.id ? 'text-secondary' : 'text-muted'"
                           >
@@ -776,7 +823,6 @@ onBeforeUnmount(() => {
                         </button>
                       </div>
                     </div>
-
                   </div>
                 </div>
               </Teleport>
