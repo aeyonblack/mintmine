@@ -77,9 +77,17 @@ const resultsSummary = computed(() => {
 <template>
   <div class="trends-tab">
     <!-- Results Summary (shown when filters from other tabs are active) -->
-    <div v-if="resultsSummary" class="px-1 py-2 bg-strata-900/30 border border-strata-700 rounded text-[11px] text-tertiary mb-4">
-      Showing <span class="font-semibold text-secondary">{{ resultsSummary.filtered.toLocaleString() }}</span> of
-      <span class="font-semibold text-secondary">{{ resultsSummary.total.toLocaleString() }}</span> results
+    <div
+      v-if="resultsSummary"
+      class="px-1 py-2 bg-strata-900/30 border border-strata-700 rounded text-[11px] text-tertiary mb-4"
+    >
+      Showing
+      <span class="font-semibold text-secondary">{{
+        resultsSummary.filtered.toLocaleString()
+      }}</span>
+      of
+      <span class="font-semibold text-secondary">{{ resultsSummary.total.toLocaleString() }}</span>
+      results
       <span class="text-muted">({{ resultsSummary.percentage }}%)</span>
     </div>
 
