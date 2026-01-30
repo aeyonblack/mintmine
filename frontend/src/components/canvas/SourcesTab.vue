@@ -12,16 +12,16 @@ import { ref, computed, inject, type Ref } from 'vue'
 import SourceDistributionChart from '@/components/charts/SourceDistributionChart.vue'
 import EngagementHistogram from '@/components/charts/EngagementHistogram.vue'
 import StoreRatingChart from '@/components/charts/StoreRatingChart.vue'
+import RatingTrendChart from '@/components/charts/RatingTrendChart.vue'
 import CanvasFilterPill from '@/components/canvas/CanvasFilterPill.vue'
 import { useCanvasFilters } from '@/stores/canvasFilters'
 import { useSourcesAggregation } from '@/composables/useSourcesAggregation'
+import { useReviewAggregation } from '@/composables/useReviewAggregation'
 import type { NormalizedResult } from '@/types/search'
 import { calculateSourceTotals } from '@/mocks/sourcesMocks'
-import { Layers } from 'lucide-vue-next'
-
 
 const props = defineProps<{
-  searchSources?: string[]  // Sources enabled in the search dropdown
+  searchSources?: string[] // Sources enabled in the search dropdown
 }>()
 
 const filterStore = useCanvasFilters()
@@ -33,8 +33,18 @@ const totalResults = inject<Ref<number>>('totalResults', ref(0))
 
 // Aggregate from filtered results so all filters compose reactively
 // When user sets date/sentiment in Trends tab, Sources tab automatically updates
-const { sourceDistribution: rawSourceDistribution, engagementHistogram, appStoreRatings, googlePlayRatings } =
-  useSourcesAggregation({
+const {
+  sourceDistribution: rawSourceDistribution,
+  engagementHistogram,
+  appStoreRatings,
+  googlePlayRatings,
+} = useSourcesAggregation({
+  results: filteredResults,
+})
+
+// Review aggregation for rating trends
+const { ratingTrends, hasReviews, hasAppStore, hasGooglePlay, isReviewOnlyMode } =
+  useReviewAggregation({
     results: filteredResults,
   })
 
@@ -50,9 +60,9 @@ const sourceDistribution = computed(() => {
     googleplay: 'Google Play',
   }
 
-  const existing = new Map(rawSourceDistribution.value.map(s => [s.id, s]))
+  const existing = new Map(rawSourceDistribution.value.map((s) => [s.id, s]))
 
-  return allSourceIds.map(id => {
+  return allSourceIds.map((id) => {
     const existing_entry = existing.get(id)
     if (existing_entry) return existing_entry
 
@@ -77,7 +87,7 @@ function isSourceInSearch(sourceId: string): boolean {
 
 // Filter source data to only show sources that are in the search
 const filteredSourceData = computed(() => {
-  return sourceDistribution.value.map(source => ({
+  return sourceDistribution.value.map((source) => ({
     ...source,
     // Zero out count if not in search
     count: isSourceInSearch(source.id) ? source.count : 0,
@@ -91,13 +101,13 @@ const disabledSources = computed(() => {
     return []
   }
   const allSourceIds = ['reddit', 'hackernews', 'producthunt', 'appstore', 'googleplay']
-  return allSourceIds.filter(id => !props.searchSources!.includes(id))
+  return allSourceIds.filter((id) => !props.searchSources!.includes(id))
 })
 
 // Totals (only count enabled sources)
-const totals = computed(() => calculateSourceTotals(
-  sourceDistribution.value.filter(s => isSourceInSearch(s.id))
-))
+const totals = computed(() =>
+  calculateSourceTotals(sourceDistribution.value.filter((s) => isSourceInSearch(s.id))),
+)
 
 // Check if App Store or Google Play is in search sources
 const isAppStoreInSearch = computed(() => isSourceInSearch('appstore'))
@@ -114,7 +124,9 @@ const isGooglePlaySourceFiltered = computed(() => {
 
 // Combined: is source fully active (in search AND not filtered out)
 const isAppStoreActive = computed(() => isAppStoreInSearch.value && isAppStoreSourceFiltered.value)
-const isGooglePlayActive = computed(() => isGooglePlayInSearch.value && isGooglePlaySourceFiltered.value)
+const isGooglePlayActive = computed(
+  () => isGooglePlayInSearch.value && isGooglePlaySourceFiltered.value,
+)
 
 // Disable reason for rating charts
 const appStoreDisableReason = computed(() => {
@@ -129,13 +141,12 @@ const googlePlayDisableReason = computed(() => {
   return null
 })
 
-
 // Handle source toggle - only allow if source is in search
 function handleSourceToggled(sourceId: string) {
   if (!isSourceInSearch(sourceId)) return
-  
+
   filterStore.toggleSource(sourceId)
-  
+
   // Clear rating filters if source is deselected
   if (!filterStore.sources.includes(sourceId)) {
     if (sourceId === 'appstore') {
@@ -209,9 +220,17 @@ const resultsSummary = computed(() => {
 <template>
   <div class="sources-tab space-y-10">
     <!-- Results Summary (shown when filters are active) -->
-    <div v-if="resultsSummary" class="px-1 py-2 bg-strata-900/30 border border-strata-700 rounded text-[11px] text-tertiary">
-      Showing <span class="font-semibold text-secondary">{{ resultsSummary.filtered.toLocaleString() }}</span> of
-      <span class="font-semibold text-secondary">{{ resultsSummary.total.toLocaleString() }}</span> results
+    <div
+      v-if="resultsSummary"
+      class="px-1 py-2 bg-strata-900/30 border border-strata-700 rounded text-[11px] text-tertiary"
+    >
+      Showing
+      <span class="font-semibold text-secondary">{{
+        resultsSummary.filtered.toLocaleString()
+      }}</span>
+      of
+      <span class="font-semibold text-secondary">{{ resultsSummary.total.toLocaleString() }}</span>
+      results
       <span class="text-muted">({{ resultsSummary.percentage }}%)</span>
     </div>
 
@@ -251,9 +270,19 @@ const resultsSummary = computed(() => {
     <!-- Divider -->
     <div class="h-px bg-gradient-to-r from-transparent via-strata-700/50 to-transparent"></div>
 
-    <!-- Section 3: Engagement Distribution (full width) -->
+    <!-- Section 3: Rating Trends (shown in review mode) or Engagement Distribution -->
     <section>
+      <!-- Rating Trend Chart for review-only mode -->
+      <RatingTrendChart
+        v-if="hasReviews"
+        :data="ratingTrends"
+        :has-app-store="hasAppStore"
+        :has-google-play="hasGooglePlay"
+      />
+
+      <!-- Engagement Histogram for discussion mode -->
       <EngagementHistogram
+        v-else
         :data="engagementHistogram"
         :selected-range="selectedEngagementRange"
         @range-selected="handleEngagementRangeSelected"
