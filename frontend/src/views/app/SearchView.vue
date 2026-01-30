@@ -532,6 +532,26 @@ const handleClearFilter = (type: string, label: string) => {
     // Convert label back to sentiment value
     const sentiment = label.toLowerCase() as 'positive' | 'neutral' | 'negative'
     canvasFilterStore.toggleSentiment(sentiment)
+  } else if (type === 'source') {
+    // Extract source ID from label (e.g., "Reddit" -> "reddit")
+    const sourceId = label.toLowerCase().replace(' ', '')
+    canvasFilterStore.toggleSource(sourceId)
+  } else if (type === 'appstoreRating') {
+    // Extract rating number from label (e.g., "4+ stars (App Store)" -> 4)
+    const rating = parseInt(label.match(/(\d+)/)?.[1] || '0')
+    canvasFilterStore.toggleAppStoreRating(rating)
+  } else if (type === 'googleplayRating') {
+    // Extract rating number from label (e.g., "5+ stars (Google Play)" -> 5)
+    const rating = parseInt(label.match(/(\d+)/)?.[1] || '0')
+    canvasFilterStore.toggleGooglePlayRating(rating)
+  } else if (type === 'engagement') {
+    canvasFilterStore.setCommentRange(null)
+  } else if (type === 'keyword') {
+    // Remove keyword from the words array
+    const idx = canvasFilterStore.keywordWords.indexOf(label)
+    if (idx > -1) {
+      canvasFilterStore.keywordWords.splice(idx, 1)
+    }
   }
 }
 
