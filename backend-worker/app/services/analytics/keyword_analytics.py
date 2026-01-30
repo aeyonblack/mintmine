@@ -56,12 +56,19 @@ def _categorize_keyword(term: str) -> str:
         "expensive", "pricing", "price", "support", "confus", "hard",
         "difficult", "annoy", "hate", "doesn't", "cannot", "can't",
         "frustrat", "fail", "missing", "lack", "poor", "terrible",
+        # Review-specific pain points
+        "battery", "drain", "freeze", "lag", "glitch", "won't", "stuck",
+        "uninstall", "waste", "useless", "awful", "worst", "horrible",
+        "refund", "disappointed", "unusable", "unstable",
     ]
     feature_indicators = [
-        "feature", "add", "support", "integrat", "api", "export", "import",
+        " feature", "add", "support", "integrat", "api", "export", "import",
         "dark mode", "sync", "notification", "mobile", "offline", "custom",
         "dashboard", "report", "automation", "workflow", "template",
         "plugin", "extension", "shortcut", "setting", "option",
+        # Review-specific feature requests
+        "widget", "theme", "share", "backup", "restore", "edit", "delete",
+        "search", "filter", "sort", "folder", "tag", "category",
     ]
     competitor_indicators = [
         "alternative", "vs", "versus", "compare", "instead", "switch",
