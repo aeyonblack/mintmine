@@ -140,6 +140,64 @@ export const useKeywordAnalytics = defineStore('keywordAnalytics', () => {
     return searchId > lastAnalyzedSearchId
   }
 
+  /**
+   * Force re-analyze keywords even if same search ID.
+   * Used when pagination loads more results.
+   */
+  async function forceReanalyze(
+    results: NormalizedResult[],
+    query: string,
+    timeRange?: TimeRange
+  ): Promise<void> {
+    // Skip if no results or already loading
+    if (results.length === 0 || loading.value) {
+      return
+    }
+
+    loading.value = true
+    error.value = null
+
+    try {
+      const response = await fetch('/api/analytics/keywords', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          results,
+          query,
+          time_range: timeRange ?? null,
+        }),
+      })
+
+      if (!response.ok) {
+        if (response.status === 504) {
+          throw new Error('Analysis timed out. Try with fewer results.')
+        }
+        throw new Error(`API error: ${response.status}`)
+      }
+
+      const data = await response.json()
+
+      // Transform KeywordStat[] to Keyword[]
+      keywords.value = (data.keywords || []).map((kw: any) => ({
+        id: kw.id,
+        word: kw.word,
+        count: kw.count,
+        relevance: Math.round(kw.relevance),
+        trend: kw.trend || 'stable',
+        category: kw.category || 'general',
+        total_occurrences: kw.total_occurrences || 0,
+        timeline: kw.timeline || [],
+      }))
+      keywordTrends.value = data.keyword_trends || {}
+    } catch (err) {
+      error.value = err instanceof Error ? err.message : 'Unknown error'
+      keywords.value = []
+      keywordTrends.value = {}
+    } finally {
+      loading.value = false
+    }
+  }
+
   function setKeywordFilter(value: KeywordFilterType) {
     keywordFilter.value = value
   }
@@ -192,6 +250,7 @@ export const useKeywordAnalytics = defineStore('keywordAnalytics', () => {
 
     // Actions
     analyzeKeywords,
+    forceReanalyze,
     reset,
     needsAnalysis,
     setKeywordFilter,
