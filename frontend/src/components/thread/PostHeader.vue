@@ -16,16 +16,6 @@ const props = defineProps<{
   keywords?: string[]
 }>()
 
-// Source display names and colors
-const sourceConfig = computed(() => {
-  const configs: Record<ThreadSource, { label: string; class: string }> = {
-    reddit: { label: 'Reddit', class: 'bg-orange-500/15 text-orange-400' },
-    hackernews: { label: 'Hacker News', class: 'bg-amber-500/15 text-amber-400' },
-    producthunt: { label: 'Product Hunt', class: 'bg-rose-500/15 text-rose-400' },
-  }
-  return configs[props.source]
-})
-
 // Source-specific score label
 const scoreLabel = computed(() => {
   if (props.source === 'producthunt') return 'upvotes'
@@ -85,12 +75,31 @@ const formattedScore = computed(() => {
   <article class="post-header">
     <!-- Source & Context Row -->
     <div class="flex items-center gap-2 mb-4">
-      <span
-        class="px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide"
-        :class="sourceConfig.class"
-      >
-        {{ sourceConfig.label }}
-      </span>
+      <!-- Brand Icon -->
+      <div class="w-5 h-5 shrink-0 flex items-center justify-center">
+        <img
+          v-if="source === 'reddit'"
+          src="@/assets/reddit-color-svgrepo-com.svg"
+          alt="Reddit"
+          class="w-5 h-5 object-contain"
+        />
+        <img
+          v-else-if="source === 'producthunt'"
+          src="@/assets/product-hunt-vertical-logo-red.png"
+          alt="Product Hunt"
+          class="w-5 h-5 object-contain"
+        />
+        <svg
+          v-else-if="source === 'hackernews'"
+          viewBox="0 0 24 24"
+          class="w-5 h-5 text-[#FF6600]"
+          fill="currentColor"
+        >
+          <path
+            d="M0 24V0h24v24H0zM6.951 5.896l4.112 7.708v5.064h1.583v-4.972l4.148-7.799h-1.749l-2.457 4.875c-.372.745-.688 1.434-.688 1.434s-.297-.708-.651-1.434L8.831 5.896h-1.88z"
+          />
+        </svg>
+      </div>
       <span v-if="subreddit" class="text-xs text-tertiary font-medium">{{ subreddit }}</span>
       <span class="text-[10px] text-tertiary">·</span>
       <span class="text-[10px] text-tertiary">{{ formattedDate }}</span>
