@@ -287,9 +287,14 @@ export function useResultsFilter(options: ResultsFilterOptions) {
     }
 
     if (engagementRange.value) {
+      const { min, max } = engagementRange.value
+      // Show as "101+" if max is very large (like 999999), otherwise show range
+      const label = max >= 100000 
+        ? `${min}+ engagement`
+        : `${min}-${max} engagement`
       active.push({
         type: 'engagement',
-        label: `${engagementRange.value.min}-${engagementRange.value.max} engagement`,
+        label,
       })
     }
 
