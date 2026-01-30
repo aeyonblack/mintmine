@@ -14,6 +14,7 @@ const props = defineProps<{
   maxDepth?: number
   keywords?: string[]
   isFirst?: boolean
+  source?: string // reddit, hackernews, producthunt
 }>()
 
 // Format relative time
@@ -83,13 +84,15 @@ const scoreDisplay = computed(() => {
     >
       <!-- Author Row -->
       <div class="flex items-center gap-2 mb-2">
-        <AuthorAvatar :author="comment.author" size="sm" :is-op="comment.is_author_op" />
+        <AuthorAvatar
+          :author="comment.author"
+          size="sm"
+          :is-op="comment.is_author_op"
+          :source="source"
+        />
 
         <div class="flex items-center gap-1.5 min-w-0 flex-1">
-          <span
-            class="text-xs font-medium truncate"
-            :class="comment.is_author_op ? 'text-mint' : 'text-secondary'"
-          >
+          <span class="text-xs font-medium truncate text-secondary">
             {{ comment.author }}
           </span>
 
@@ -125,6 +128,7 @@ const scoreDisplay = computed(() => {
         :max-depth="maxDepth"
         :keywords="keywords"
         :is-first="index === 0"
+        :source="source"
       />
     </div>
   </article>
