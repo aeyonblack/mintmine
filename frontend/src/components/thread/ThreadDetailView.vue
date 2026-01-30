@@ -2,15 +2,21 @@
 /**
  * ThreadDetailView
  *
- * Main thread detail view with clean forum-style design.
- * Uses shared CanvasTabs for consistency.
+ * Main thread detail view with 4 tabs:
+ * - Thread: Raw conversation with keyword highlighting
+ * - Overview: Sentiment breakdown, top keywords, AI summary
+ * - Keywords: Keyword bubble map with filtered comments
+ * - Opportunities: Potential leads with buying signals
  */
-import { ref, inject } from 'vue'
+import { ref, inject, computed } from 'vue'
 import { ArrowLeft, Loader2, X } from 'lucide-vue-next'
 import CanvasTabs from '@/components/ui/CanvasTabs.vue'
 import PostHeader from './PostHeader.vue'
 import CommentNode from './CommentNode.vue'
+import ThreadOverviewTab from './ThreadOverviewTab.vue'
+import ThreadKeywordsTab from './ThreadKeywordsTab.vue'
 import type { ThreadDetail } from '@/types/thread'
+import type { ThreadInsights } from '@/types/threadInsights'
 
 const props = defineProps<{
   thread: ThreadDetail | null
@@ -27,12 +33,74 @@ const emit = defineEmits<{
 // Get keywords from parent for highlighting
 const searchKeywords = inject<string[]>('searchKeywords', [])
 
-// Tab configuration
+// Tab configuration - 4 tabs
 const tabs = [
   { id: 'thread', label: 'Thread' },
-  { id: 'insights', label: 'Insights' },
+  { id: 'overview', label: 'Overview' },
+  { id: 'keywords', label: 'Keywords' },
 ]
 const activeTab = ref('thread')
+
+// Mock insights data for Phase 1
+const mockInsights = computed<ThreadInsights>(() => ({
+  sentiment: {
+    positive: 12,
+    neutral: 8,
+    negative: 5,
+  },
+  keywords: [
+    { id: '1', word: 'integration', count: 8, relevance: 95, category: 'feature', trend: 'up' },
+    { id: '2', word: 'pricing', count: 6, relevance: 88, category: 'pain', trend: 'up' },
+    { id: '3', word: 'API', count: 5, relevance: 82, category: 'feature', trend: 'stable' },
+    { id: '4', word: 'competitor', count: 4, relevance: 75, category: 'competitor', trend: 'up' },
+    { id: '5', word: 'automation', count: 4, relevance: 72, category: 'feature', trend: 'up' },
+    { id: '6', word: 'slow', count: 3, relevance: 68, category: 'pain', trend: 'down' },
+    { id: '7', word: 'dashboard', count: 3, relevance: 65, category: 'feature', trend: 'stable' },
+    { id: '8', word: 'startup', count: 2, relevance: 55, category: 'general', trend: 'stable' },
+  ],
+  aiSummary:
+    'This thread discusses challenges with current automation and integration solutions. Key themes include pricing concerns among startups, requests for better API documentation, and comparisons with competitor offerings. Several users expressed interest in dashboard improvements and faster response times. Overall sentiment leans positive with specific pain points around onboarding complexity.',
+  leads: [
+    {
+      id: '1',
+      author: 'startup_founder',
+      commentId: 'c1',
+      commentSnippet:
+        "We're actively looking for a solution that handles our automation needs. Budget is $500/mo if it works well.",
+      painPoint: 'Needs affordable automation for their growing SaaS startup',
+      signalStrength: 9,
+    },
+    {
+      id: '2',
+      author: 'techie_pm',
+      commentId: 'c2',
+      commentSnippet:
+        'Our current tool is too slow for our workflow. Would love to try something better if you have a trial.',
+      painPoint: 'Frustrated with slow performance of current solution',
+      signalStrength: 7,
+    },
+    {
+      id: '3',
+      author: 'dev_ops_sarah',
+      commentId: 'c3',
+      commentSnippet:
+        'Interesting approach. We might consider this for our next project if the API is solid.',
+      painPoint: 'Looking for better API integration options',
+      signalStrength: 5,
+    },
+    {
+      id: '4',
+      author: 'curious_user',
+      commentId: 'c4',
+      commentSnippet: 'Cool idea. Not sure if we need it but bookmarking for later.',
+      painPoint: 'General interest, no immediate need',
+      signalStrength: 2,
+    },
+  ],
+}))
+
+// Comment count for AI summary threshold
+const commentCount = computed(() => props.thread?.total_comments_loaded || 0)
 </script>
 
 <template>
@@ -49,7 +117,7 @@ const activeTab = ref('thread')
       </button>
 
       <!-- Title (truncated) -->
-      <h2 class="text-sm font-medium text-primary truncate flex-1 min-w-0">
+      <h2 class="text-sm font-medium text-primary truncate flex-1 min-w-0 canvas-font">
         {{ thread?.post.title || 'Loading...' }}
       </h2>
 
@@ -126,23 +194,23 @@ const activeTab = ref('thread')
         </section>
       </div>
 
-      <!-- Insights Tab Content -->
-      <div
-        v-else-if="activeTab === 'insights'"
-        class="flex flex-col items-center justify-center py-20 text-center px-6"
-      >
-        <div class="w-12 h-12 rounded-full bg-strata-800 flex items-center justify-center mb-4">
-          <svg class="w-5 h-5 text-tertiary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              stroke-width="2"
-              d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
-            />
-          </svg>
-        </div>
-        <p class="text-sm text-secondary font-medium mb-1">Insights coming soon</p>
-        <p class="text-xs text-tertiary">AI-powered analysis of this thread</p>
+      <!-- Overview Tab Content -->
+      <div v-else-if="thread && activeTab === 'overview'" class="px-5 py-5">
+        <ThreadOverviewTab
+          :sentiment="mockInsights.sentiment"
+          :keywords="mockInsights.keywords"
+          :ai-summary="mockInsights.aiSummary"
+          :comment-count="commentCount"
+        />
+      </div>
+
+      <!-- Keywords Tab Content -->
+      <div v-else-if="thread && activeTab === 'keywords'" class="px-5 py-5">
+        <ThreadKeywordsTab
+          :keywords="mockInsights.keywords"
+          :comments="thread.comments"
+          :source="thread.source"
+        />
       </div>
     </div>
   </div>
@@ -168,6 +236,12 @@ const activeTab = ref('thread')
 .forum-font {
   font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
   font-size: 0.9em;
+  letter-spacing: -0.01em;
+}
+
+/* Canvas-style mono font for header */
+.canvas-font {
+  font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
   letter-spacing: -0.01em;
 }
 </style>
