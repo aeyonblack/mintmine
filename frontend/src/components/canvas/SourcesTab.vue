@@ -218,22 +218,7 @@ const resultsSummary = computed(() => {
 </script>
 
 <template>
-  <div class="sources-tab space-y-10">
-    <!-- Results Summary (shown when filters are active) -->
-    <div
-      v-if="resultsSummary"
-      class="px-1 py-2 bg-strata-900/30 border border-strata-700 rounded text-[11px] text-tertiary"
-    >
-      Showing
-      <span class="font-semibold text-secondary">{{
-        resultsSummary.filtered.toLocaleString()
-      }}</span>
-      of
-      <span class="font-semibold text-secondary">{{ resultsSummary.total.toLocaleString() }}</span>
-      results
-      <span class="text-muted">({{ resultsSummary.percentage }}%)</span>
-    </div>
-
+  <div class="sources-tab space-y-8">
     <!-- Section 1: Source Distribution (full width) -->
     <section>
       <SourceDistributionChart
