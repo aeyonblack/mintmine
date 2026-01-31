@@ -48,14 +48,18 @@ async def root():
         "version": "0.8.0",
         "status": "running",
         "endpoints": {
-            "search": "/api/search (unified)",
+            "search": "/api/search",
+            "analytics": "/api/analytics/*",
+            "threads": "/api/threads/*",
             "reddit": "/api/reddit/*",
-            "shopify": "/shopify/*",
-            "google_play": "/google-play/*",
-            "apple_app_store": "/apple-app-store/*",
+            "hackernews": "/api/hackernews/*",
+            "producthunt": "/api/producthunt/*",
+            "google_play": "/api/google-play/*",
+            "apple_app_store": "/api/apple-app-store/*",
             "chrome_web_store": "/api/chrome-web-store/*",
-            "hackernews": "/hackernews/*",
-            "producthunt": "/producthunt/*"
+            "shopify": "/api/shopify/*",
+            "apps": "/api/apps/*",
+            "reviews": "/api/reviews/*"
         },
         "docs": "/docs"
     }
