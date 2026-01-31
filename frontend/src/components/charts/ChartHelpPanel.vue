@@ -47,7 +47,7 @@ const emit = defineEmits<{
       >
         <!-- Header -->
         <div class="flex items-center justify-between px-6 py-5 border-b border-subtle">
-          <h2 class="text-lg font-semibold text-primary">{{ title }}</h2>
+          <h2 class="text-lg mono-font font-semibold text-primary">{{ title }}</h2>
           <button
             @click="emit('close')"
             class="w-8 h-8 rounded-lg hover:bg-strata-800 flex items-center justify-center text-secondary hover:text-primary transition-colors"
@@ -57,29 +57,31 @@ const emit = defineEmits<{
         </div>
 
         <!-- Content -->
-        <div class="flex-1 overflow-y-auto p-6 space-y-6">
+        <div class="flex-1 overflow-y-auto p-6 space-y-6 mono-font">
           <!-- Description -->
           <div>
-            <h3 class="text-xs font-medium text-tertiary uppercase tracking-wider mb-3">
+            <h3 class="text-sm font-bold text-white uppercase tracking-wider mb-3">
               What This Shows
             </h3>
-            <p class="text-sm text-secondary leading-relaxed">
+            <p class="text-sm leading-relaxed">
               {{ description }}
             </p>
           </div>
 
           <!-- How to Use -->
           <div>
-            <h3 class="text-xs font-medium text-tertiary uppercase tracking-wider mb-3">
+            <h3 class="text-sm font-bold text-white uppercase tracking-wider mb-3">
               How to Interact
             </h3>
             <ul class="space-y-2">
               <li
                 v-for="(tip, index) in howToUse"
                 :key="index"
-                class="flex items-start gap-3 text-sm text-secondary"
+                class="flex items-start gap-3 text-sm"
               >
-                <span class="w-5 h-5 rounded-full bg-mint/10 text-mint text-xs font-medium flex items-center justify-center flex-shrink-0 mt-0.5">
+                <span
+                  class="w-5 h-5 rounded-full bg-sky-500/10 text-sky-400 text-xs font-medium flex items-center justify-center flex-shrink-0 mt-0.5"
+                >
                   {{ index + 1 }}
                 </span>
                 <span>{{ tip }}</span>
@@ -89,10 +91,8 @@ const emit = defineEmits<{
 
           <!-- Data Source -->
           <div>
-            <h3 class="text-xs font-medium text-tertiary uppercase tracking-wider mb-3">
-              Data Source
-            </h3>
-            <p class="text-sm text-secondary leading-relaxed">
+            <h3 class="text-sm font-bold text-white uppercase tracking-wider mb-3">Data Source</h3>
+            <p class="text-sm leading-relaxed">
               {{ dataSource }}
             </p>
           </div>
@@ -101,3 +101,10 @@ const emit = defineEmits<{
     </Transition>
   </Teleport>
 </template>
+
+<style scoped>
+.mono-font {
+  font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+  letter-spacing: -0.01em;
+}
+</style>
