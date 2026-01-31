@@ -6,6 +6,7 @@
  */
 import { ref, computed, readonly } from 'vue'
 import { fetchThreadDetail } from '@/services/threads'
+import { useThreadInsights } from '@/stores/threadInsights'
 import type { ThreadDetail, ThreadSource } from '@/types/thread'
 
 // Reactive state
@@ -78,11 +79,15 @@ export function useThreadDetail() {
             abortController = null
         }
 
-        // Clear state
+        // Clear thread state
         threadDetail.value = null
         activeResultId.value = null
         activeSource.value = null
         error.value = null
+
+        // Reset insights store
+        const insightsStore = useThreadInsights()
+        insightsStore.reset()
     }
 
     /**
