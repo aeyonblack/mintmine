@@ -42,6 +42,14 @@ function aggregateSourceDistribution(
     data.engagement += engagement
   }
 
+const sourceColors: Record<string, string> = {
+  reddit: '#FF4500',
+  hackernews: '#FF6600',
+  producthunt: '#DA552F',
+  appstore: '#0D96F6',
+  googleplay: '#34A853',
+}
+
   // Convert to SourceDistribution format
   const total = results.length
   const distributions: SourceDistribution[] = []
@@ -52,7 +60,8 @@ function aggregateSourceDistribution(
       name: sourceId.charAt(0).toUpperCase() + sourceId.slice(1),
       count: data.count,
       percentage: total > 0 ? Math.round((data.count / total) * 100) : 0,
-      engagement: Math.round(data.engagement / data.count), // Average engagement
+      avgEngagement: Math.round(data.engagement / data.count), // Average engagement
+      color: sourceColors[sourceId] ?? '#6b7280',
     })
   })
 

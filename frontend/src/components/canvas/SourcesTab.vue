@@ -66,13 +66,22 @@ const sourceDistribution = computed(() => {
     const existing_entry = existing.get(id)
     if (existing_entry) return existing_entry
 
+    const colors: Record<string, string> = {
+      reddit: '#FF4500',
+      hackernews: '#FF6600',
+      producthunt: '#DA552F',
+      appstore: '#0D96F6',
+      googleplay: '#34A853',
+    }
+
     // Return 0-count entry for missing source
     return {
       id,
-      name: sourceNames[id],
+      name: sourceNames[id] ?? id,
       count: 0,
       percentage: 0,
-      engagement: 0,
+      avgEngagement: 0,
+      color: colors[id] ?? '#6b7280',
     }
   })
 })
