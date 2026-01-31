@@ -21,6 +21,7 @@ import {
   CreditCard,
 } from 'lucide-vue-next'
 import LogoSvg from '@/assets/logo_mintmine.svg'
+import GeorgeAvatar from '@/assets/avatars/kathy.svg'
 
 /**
  * Main Application Layout
@@ -183,7 +184,10 @@ const handleClickOutside = (event: MouseEvent) => {
   <!-- Main container - Full screen responsive layout -->
   <div class="flex flex-col lg:flex-row h-screen bg-base overflow-hidden">
     <!-- MOBILE - Sidebar overlay -->
-    <div v-show="showMobileSidebar" class="fixed inset-0 bg-surface z-50 lg:hidden overflow-y-auto scrollbar-hide">
+    <div
+      v-show="showMobileSidebar"
+      class="fixed inset-0 bg-surface z-50 lg:hidden overflow-y-auto scrollbar-hide"
+    >
       <!-- Mobile sidebar header -->
       <div class="flex justify-between items-center p-4 border-b border-secondary">
         <div class="flex items-center gap-3">
@@ -347,9 +351,9 @@ const handleClickOutside = (event: MouseEvent) => {
       <div class="absolute bottom-0 left-0 right-0 p-4 border-t border-secondary bg-surface">
         <div class="flex items-center gap-3">
           <div
-            class="w-10 h-10 rounded-full bg-brand flex items-center justify-center text-inverse font-semibold"
+            class="w-10 h-10 rounded-full bg-strata-700/50 border border-strata-600/50 flex items-center justify-center overflow-hidden"
           >
-            {{ getUserInitials(user.name) }}
+            <img :src="GeorgeAvatar" alt="User avatar" class="w-full h-full object-cover" />
           </div>
           <div class="flex-1">
             <p class="text-sm font-medium text-primary">{{ user.name }}</p>
@@ -376,9 +380,9 @@ const handleClickOutside = (event: MouseEvent) => {
         <!-- User Info -->
         <div class="px-4 py-4 border-b border-strata-700 flex items-center gap-3">
           <div
-            class="w-12 h-12 rounded-full bg-mint flex items-center justify-center text-strata-950 font-semibold shrink-0"
+            class="w-12 h-12 rounded-full bg-strata-700/50 border border-strata-600/50 flex items-center justify-center overflow-hidden shrink-0"
           >
-            {{ getUserInitials(user.name) }}
+            <img :src="GeorgeAvatar" alt="User avatar" class="w-full h-full object-cover" />
           </div>
           <div class="flex-1 min-w-0">
             <p class="text-white font-semibold text-sm truncate">{{ user.name }}</p>
@@ -624,9 +628,9 @@ const handleClickOutside = (event: MouseEvent) => {
             :class="{ 'justify-center': !showLeftSidebar, 'gap-3': showLeftSidebar }"
           >
             <div
-              class="w-9 h-9 rounded-full bg-brand flex items-center justify-center text-inverse font-semibold text-sm shrink-0"
+              class="w-9 h-9 rounded-full bg-strata-700/50 border border-strata-600/50 flex items-center justify-center overflow-hidden shrink-0"
             >
-              {{ getUserInitials(user.name) }}
+              <img :src="GeorgeAvatar" alt="User avatar" class="w-full h-full object-cover" />
             </div>
             <div
               class="flex-1 text-left whitespace-nowrap overflow-hidden transition-all duration-300 ease-in-out"
