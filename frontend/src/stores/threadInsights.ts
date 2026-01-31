@@ -16,6 +16,7 @@ export const useThreadInsights = defineStore('threadInsights', () => {
   const insights = ref<ThreadInsights | null>(null)
   const loading = ref(false)
   const error = ref<string | null>(null)
+  const selectedKeywordId = ref<string | null>(null)
 
   // Track which thread has been analyzed to prevent redundant fetches
   let lastAnalyzedThreadKey = ''
@@ -119,7 +120,22 @@ export const useThreadInsights = defineStore('threadInsights', () => {
     insights.value = null
     loading.value = false
     error.value = null
+    selectedKeywordId.value = null
     lastAnalyzedThreadKey = ''
+  }
+
+  /**
+   * Set selected keyword for filtering comments
+   */
+  function setSelectedKeyword(keywordId: string | null) {
+    selectedKeywordId.value = keywordId
+  }
+
+  /**
+   * Toggle selected keyword (deselect if already selected)
+   */
+  function toggleKeyword(keywordId: string) {
+    selectedKeywordId.value = selectedKeywordId.value === keywordId ? null : keywordId
   }
 
   /**
@@ -135,6 +151,7 @@ export const useThreadInsights = defineStore('threadInsights', () => {
     insights,
     loading,
     error,
+    selectedKeywordId,
 
     // Computed
     hasInsights,
@@ -147,5 +164,7 @@ export const useThreadInsights = defineStore('threadInsights', () => {
     fetchInsights,
     reset,
     needsAnalysis,
+    setSelectedKeyword,
+    toggleKeyword,
   }
 })
