@@ -38,7 +38,7 @@ class ThreadSummary(BaseModel):
 
 
 SUMMARIZATION_PROMPT = """You are a discussion analyst.
-Given comments from a thread, generate a concise 2-3 sentence summary that:
+Given comments from a thread, generate a concise summary that:
 - Identifies the main themes and topics discussed
 - Captures the overall sentiment (positive, mixed, negative)
 - Highlights key pain points or feature requests
@@ -66,9 +66,6 @@ async def summarize_thread(
     if not comments_text:
         return None
 
-    # Limit to first 50 comments to avoid token limits
-    sample_comments = comments_text[:50]
-
     # Build context message
     context_parts = [
         f"Analyzing {len(comments_text)} comments from a discussion thread.",
@@ -87,7 +84,7 @@ async def summarize_thread(
     context = "\n".join(context_parts)
 
     # Combine sample comments
-    comments_combined = "\n\n---\n\n".join(sample_comments)
+    comments_combined = "\n\n---\n\n".join(comments_text)
 
     try:
         client = get_openai_client()
