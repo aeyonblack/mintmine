@@ -133,7 +133,7 @@ provide(
           <header
             class="border-b border-strata-800 px-4 py-3 flex items-center justify-between flex-shrink-0 safe-top"
           >
-            <h2 class="text-sm font-semibold text-primary canvas-font">Analysis</h2>
+            <h2 class="text-sm font-bold text-primary canvas-font">Aggregate Canvas</h2>
             <button
               @click="emit('close')"
               class="w-10 h-10 rounded-lg hover:bg-strata-800 flex items-center justify-center transition-colors text-tertiary hover:text-primary active:scale-95"
