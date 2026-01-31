@@ -42,9 +42,11 @@ Given comments from a thread, generate a concise summary that:
 - Identifies the main themes and topics discussed
 - Captures the overall sentiment (positive, mixed, negative)
 - Highlights key pain points or feature requests
-- Notes any emerging consensus or disagreements
+- Note any emerging consensus or disagreements
+- Use plain and simple english that informs.
+- Keep your summary to no more than 5-6 high quality sentences.
 
-Focus on actionable insights for product teams."""
+Focus on actionable insights for product teams and indie hacker/builders."""
 
 
 async def summarize_thread(
