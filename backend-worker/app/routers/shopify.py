@@ -9,7 +9,7 @@ from app.models.shopify import ScrapeRequest, ScrapeResponse, AppDataModel
 from app.services.shopify_scraper import ShopifyAppScraper
 from app.services.browser_scraper import scrape_shopify_app_browser
 
-router = APIRouter(prefix="/shopify", tags=["shopify"])
+router = APIRouter(prefix="/api/shopify", tags=["shopify"])
 
 
 @router.post("/scrape", response_model=ScrapeResponse)

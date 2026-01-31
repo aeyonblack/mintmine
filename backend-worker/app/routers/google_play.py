@@ -17,7 +17,7 @@ from app.models.google_play import (
 )
 from app.services.miners.google_play_miner import GooglePlayMiner
 
-router = APIRouter(prefix="/google-play", tags=["google-play"])
+router = APIRouter(prefix="/api/google-play", tags=["google-play"])
 
 
 @router.post("/search", response_model=SearchResponse)

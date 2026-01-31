@@ -18,7 +18,7 @@ from app.models.producthunt import (
 )
 from app.services.miners.producthunt_miner import ProductHuntMiner
 
-router = APIRouter(prefix="/producthunt", tags=["producthunt"])
+router = APIRouter(prefix="/api/producthunt", tags=["producthunt"])
 
 
 @router.post("/search", response_model=SearchPostsResponse)

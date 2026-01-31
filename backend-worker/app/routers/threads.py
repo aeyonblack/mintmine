@@ -18,7 +18,7 @@ from app.services.analytics.thread_insights import get_thread_insights_service
 logger = logging.getLogger(__name__)
 
 
-router = APIRouter(prefix="/threads", tags=["Thread Detail"])
+router = APIRouter(prefix="/api/threads", tags=["Thread Detail"])
 
 
 @router.get(

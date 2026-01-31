@@ -21,7 +21,7 @@ from app.models.hackernews import (
 )
 from app.services.miners.hackernews_miner import HackerNewsMiner
 
-router = APIRouter(prefix="/hackernews", tags=["hackernews"])
+router = APIRouter(prefix="/api/hackernews", tags=["hackernews"])
 
 
 @router.post("/search", response_model=SearchResponse)

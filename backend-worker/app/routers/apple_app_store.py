@@ -17,7 +17,7 @@ from app.models.apple_app_store import (
 )
 from app.services.miners.apple_app_store_miner import AppleAppStoreMiner
 
-router = APIRouter(prefix="/apple-app-store", tags=["apple-app-store"])
+router = APIRouter(prefix="/api/apple-app-store", tags=["apple-app-store"])
 
 
 @router.post("/search", response_model=SearchResponse)
