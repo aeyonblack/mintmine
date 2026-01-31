@@ -66,7 +66,7 @@ export const useThreadInsights = defineStore('threadInsights', () => {
 
     try {
       const response = await fetch(
-        `/threads/${source}/${itemId}/insights?max_comments=${maxComments}&include_summary=${includeSummary}`,
+        `/api/threads/${source}/${itemId}/insights?max_comments=${maxComments}&include_summary=${includeSummary}`,
         {
           method: 'GET',
           headers: { 'Content-Type': 'application/json' },

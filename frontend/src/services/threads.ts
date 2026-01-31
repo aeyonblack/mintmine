@@ -22,7 +22,7 @@ export async function fetchThreadDetail(
 ): Promise<ThreadDetailResponse> {
     const params = new URLSearchParams({ max_comments: String(maxComments) })
     return get<ThreadDetailResponse>(
-        `/threads/${source}/${itemId}?${params}`,
+        `/api/threads/${source}/${itemId}?${params}`,
         { signal }
     )
 }
