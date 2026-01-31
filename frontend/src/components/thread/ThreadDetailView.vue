@@ -15,6 +15,7 @@ import PostHeader from './PostHeader.vue'
 import CommentNode from './CommentNode.vue'
 import ThreadOverviewTab from './ThreadOverviewTab.vue'
 import ThreadKeywordsTab from './ThreadKeywordsTab.vue'
+import HeartbeatTypewriter from '@/components/ui/HeartbeatTypewriter.vue'
 import { useThreadInsights } from '@/stores/threadInsights'
 import type { ThreadDetail } from '@/types/thread'
 
@@ -56,7 +57,7 @@ watch(
       }
     }
   },
-  { immediate: true }
+  { immediate: true },
 )
 
 // Comment count for AI summary threshold
@@ -100,8 +101,8 @@ const commentCount = computed(() => props.thread?.total_comments_loaded || 0)
     <div class="flex-1 overflow-y-auto scrollbar-thin">
       <!-- Loading State -->
       <div v-if="isLoading" class="flex flex-col items-center justify-center py-20 gap-3">
-        <Loader2 :size="24" class="animate-spin text-mint" />
-        <span class="text-xs text-tertiary">Loading thread...</span>
+        <HeartbeatTypewriter />
+        <span class="text-xs text-tertiary mono-font">Loading thread...</span>
       </div>
 
       <!-- Error State -->
@@ -157,12 +158,9 @@ const commentCount = computed(() => props.thread?.total_comments_loaded || 0)
       <!-- Overview Tab Content -->
       <div v-else-if="thread && activeTab === 'overview'" class="px-5 py-5">
         <!-- Loading State -->
-        <div
-          v-if="insightsLoading"
-          class="flex flex-col items-center justify-center py-20 gap-3"
-        >
-          <Loader2 :size="24" class="animate-spin text-mint" />
-          <span class="text-xs text-tertiary">Analyzing thread...</span>
+        <div v-if="insightsLoading" class="flex flex-col items-center justify-center py-20 gap-3">
+          <HeartbeatTypewriter />
+          <span class="text-xs text-tertiary mono-font">Analyzing thread...</span>
         </div>
 
         <!-- Error State -->
@@ -195,12 +193,9 @@ const commentCount = computed(() => props.thread?.total_comments_loaded || 0)
       <!-- Keywords Tab Content -->
       <div v-else-if="thread && activeTab === 'keywords'" class="px-5 py-5">
         <!-- Loading State -->
-        <div
-          v-if="insightsLoading"
-          class="flex flex-col items-center justify-center py-20 gap-3"
-        >
-          <Loader2 :size="24" class="animate-spin text-mint" />
-          <span class="text-xs text-tertiary">Extracting keywords...</span>
+        <div v-if="insightsLoading" class="flex flex-col items-center justify-center py-20 gap-3">
+          <HeartbeatTypewriter />
+          <span class="text-xs text-tertiary mono-font">Extracting keywords...</span>
         </div>
 
         <!-- Error State -->
@@ -257,6 +252,12 @@ const commentCount = computed(() => props.thread?.total_comments_loaded || 0)
 
 /* Canvas-style mono font for header */
 .canvas-font {
+  font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+  letter-spacing: -0.01em;
+}
+
+/* Mono font utility */
+.mono-font {
   font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
   letter-spacing: -0.01em;
 }
