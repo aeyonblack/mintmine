@@ -268,7 +268,7 @@ const chartOption = computed<EChartsOption>(() => {
     <div class="flex items-center justify-between mb-3">
       <div>
         <div class="flex items-center gap-2">
-          <h3 class="text-sm font-medium uppercase text-primary">Keyword Trends</h3>
+          <h3 class="text-sm font-bold uppercase text-primary">Keyword Trends</h3>
           <button
             @click="showHelp = true"
             class="w-5 h-5 rounded-full flex items-center justify-center text-tertiary hover:text-secondary hover:bg-strata-800 transition-all"
