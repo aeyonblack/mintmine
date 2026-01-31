@@ -2,21 +2,21 @@
 /**
  * ThreadDetailView
  *
- * Main thread detail view with 4 tabs:
+ * Main thread detail view with tabs:
  * - Thread: Raw conversation with keyword highlighting
  * - Overview: Sentiment breakdown, top keywords, AI summary
  * - Keywords: Keyword bubble map with filtered comments
- * - Opportunities: Potential leads with buying signals
  */
-import { ref, inject, computed } from 'vue'
+import { ref, inject, computed, watch } from 'vue'
+import { storeToRefs } from 'pinia'
 import { ArrowLeft, Loader2, X } from 'lucide-vue-next'
 import CanvasTabs from '@/components/ui/CanvasTabs.vue'
 import PostHeader from './PostHeader.vue'
 import CommentNode from './CommentNode.vue'
 import ThreadOverviewTab from './ThreadOverviewTab.vue'
 import ThreadKeywordsTab from './ThreadKeywordsTab.vue'
+import { useThreadInsights } from '@/stores/threadInsights'
 import type { ThreadDetail } from '@/types/thread'
-import type { ThreadInsights } from '@/types/threadInsights'
 
 const props = defineProps<{
   thread: ThreadDetail | null
@@ -33,71 +33,31 @@ const emit = defineEmits<{
 // Get keywords from parent for highlighting
 const searchKeywords = inject<string[]>('searchKeywords', [])
 
-// Tab configuration - 4 tabs
+// Tab configuration
 const tabs = [
   { id: 'thread', label: 'Thread' },
   { id: 'overview', label: 'Overview' },
-  { id: 'keywords', label: 'Keywords' },
+  { id: 'keywords', label: 'Topics' },
 ]
 const activeTab = ref('thread')
 
-// Mock insights data for Phase 1
-const mockInsights = computed<ThreadInsights>(() => ({
-  sentiment: {
-    positive: 12,
-    neutral: 8,
-    negative: 5,
+// Thread insights store
+const insightsStore = useThreadInsights()
+const { insights, loading: insightsLoading, error: insightsError } = storeToRefs(insightsStore)
+
+// Watch for thread changes and fetch insights
+watch(
+  () => props.thread,
+  (newThread) => {
+    if (newThread && !props.isLoading) {
+      // Check if we need to fetch insights for this thread
+      if (insightsStore.needsAnalysis(newThread.source, newThread.id)) {
+        insightsStore.fetchInsights(newThread.source, newThread.id, 100, true)
+      }
+    }
   },
-  keywords: [
-    { id: '1', word: 'integration', count: 8, relevance: 95, category: 'feature', trend: 'up' },
-    { id: '2', word: 'pricing', count: 6, relevance: 88, category: 'pain', trend: 'up' },
-    { id: '3', word: 'API', count: 5, relevance: 82, category: 'feature', trend: 'stable' },
-    { id: '4', word: 'competitor', count: 4, relevance: 75, category: 'competitor', trend: 'up' },
-    { id: '5', word: 'automation', count: 4, relevance: 72, category: 'feature', trend: 'up' },
-    { id: '6', word: 'slow', count: 3, relevance: 68, category: 'pain', trend: 'down' },
-    { id: '7', word: 'dashboard', count: 3, relevance: 65, category: 'feature', trend: 'stable' },
-    { id: '8', word: 'startup', count: 2, relevance: 55, category: 'general', trend: 'stable' },
-  ],
-  aiSummary:
-    'This thread discusses challenges with current automation and integration solutions. Key themes include pricing concerns among startups, requests for better API documentation, and comparisons with competitor offerings. Several users expressed interest in dashboard improvements and faster response times. Overall sentiment leans positive with specific pain points around onboarding complexity.',
-  leads: [
-    {
-      id: '1',
-      author: 'startup_founder',
-      commentId: 'c1',
-      commentSnippet:
-        "We're actively looking for a solution that handles our automation needs. Budget is $500/mo if it works well.",
-      painPoint: 'Needs affordable automation for their growing SaaS startup',
-      signalStrength: 9,
-    },
-    {
-      id: '2',
-      author: 'techie_pm',
-      commentId: 'c2',
-      commentSnippet:
-        'Our current tool is too slow for our workflow. Would love to try something better if you have a trial.',
-      painPoint: 'Frustrated with slow performance of current solution',
-      signalStrength: 7,
-    },
-    {
-      id: '3',
-      author: 'dev_ops_sarah',
-      commentId: 'c3',
-      commentSnippet:
-        'Interesting approach. We might consider this for our next project if the API is solid.',
-      painPoint: 'Looking for better API integration options',
-      signalStrength: 5,
-    },
-    {
-      id: '4',
-      author: 'curious_user',
-      commentId: 'c4',
-      commentSnippet: 'Cool idea. Not sure if we need it but bookmarking for later.',
-      painPoint: 'General interest, no immediate need',
-      signalStrength: 2,
-    },
-  ],
-}))
+  { immediate: true }
+)
 
 // Comment count for AI summary threshold
 const commentCount = computed(() => props.thread?.total_comments_loaded || 0)
@@ -196,21 +156,77 @@ const commentCount = computed(() => props.thread?.total_comments_loaded || 0)
 
       <!-- Overview Tab Content -->
       <div v-else-if="thread && activeTab === 'overview'" class="px-5 py-5">
+        <!-- Loading State -->
+        <div
+          v-if="insightsLoading"
+          class="flex flex-col items-center justify-center py-20 gap-3"
+        >
+          <Loader2 :size="24" class="animate-spin text-mint" />
+          <span class="text-xs text-tertiary">Analyzing thread...</span>
+        </div>
+
+        <!-- Error State -->
+        <div
+          v-else-if="insightsError"
+          class="flex flex-col items-center justify-center py-20 text-center px-6"
+        >
+          <div class="w-12 h-12 rounded-full bg-red-500/10 flex items-center justify-center mb-4">
+            <X :size="20" class="text-red-400" />
+          </div>
+          <p class="text-sm text-secondary mb-2">Failed to load insights</p>
+          <p class="text-xs text-tertiary">{{ insightsError }}</p>
+        </div>
+
+        <!-- Insights Content -->
         <ThreadOverviewTab
-          :sentiment="mockInsights.sentiment"
-          :keywords="mockInsights.keywords"
-          :ai-summary="mockInsights.aiSummary"
+          v-else-if="insights"
+          :sentiment="insights.sentiment"
+          :keywords="insights.keywords"
+          :ai-summary="insights.aiSummary"
           :comment-count="commentCount"
         />
+
+        <!-- No Data State -->
+        <div v-else class="text-center py-12">
+          <p class="text-sm text-tertiary">No insights available</p>
+        </div>
       </div>
 
       <!-- Keywords Tab Content -->
       <div v-else-if="thread && activeTab === 'keywords'" class="px-5 py-5">
+        <!-- Loading State -->
+        <div
+          v-if="insightsLoading"
+          class="flex flex-col items-center justify-center py-20 gap-3"
+        >
+          <Loader2 :size="24" class="animate-spin text-mint" />
+          <span class="text-xs text-tertiary">Extracting keywords...</span>
+        </div>
+
+        <!-- Error State -->
+        <div
+          v-else-if="insightsError"
+          class="flex flex-col items-center justify-center py-20 text-center px-6"
+        >
+          <div class="w-12 h-12 rounded-full bg-red-500/10 flex items-center justify-center mb-4">
+            <X :size="20" class="text-red-400" />
+          </div>
+          <p class="text-sm text-secondary mb-2">Failed to load keywords</p>
+          <p class="text-xs text-tertiary">{{ insightsError }}</p>
+        </div>
+
+        <!-- Keywords Content -->
         <ThreadKeywordsTab
-          :keywords="mockInsights.keywords"
+          v-else-if="insights && insights.keywords.length > 0"
+          :keywords="insights.keywords"
           :comments="thread.comments"
           :source="thread.source"
         />
+
+        <!-- No Data State -->
+        <div v-else class="text-center py-12">
+          <p class="text-sm text-tertiary">No keywords found</p>
+        </div>
       </div>
     </div>
   </div>
