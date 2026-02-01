@@ -79,16 +79,11 @@ onBeforeUnmount(() => {
       <!-- Left: Track Keywords -->
       <button
         @click="handleToggleTracking"
-        class="flex items-center gap-2 px-4 py-2 rounded-xl transition-all"
-        :class="
-          isTracking
-            ? 'bg-strata-700 text-yellow-300'
-            : 'text-secondary hover:text-primary hover:bg-strata-700'
-        "
+        class="flex bg-strata-800 items-center gap-2 px-4 py-2 rounded-xl transition-all text-secondary hover:text-primary hover:bg-strata-700"
       >
         <Bell v-if="!isTracking" :size="16" />
         <BellRing v-else :size="16" />
-        <span class="text-sm font-medium">Track</span>
+        <span class="text-sm font-medium">Create Alert</span>
       </button>
 
       <!-- Right: Sort and Filter -->
@@ -138,11 +133,7 @@ onBeforeUnmount(() => {
                   class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary text-secondary"
                 >
                   <span class="text-sm flex-1 font-medium">{{ option }}</span>
-                  <Check
-                    v-if="currentSort === option"
-                    :size="16"
-                    class="text-info shrink-0"
-                  />
+                  <Check v-if="currentSort === option" :size="16" class="text-info shrink-0" />
                 </button>
               </div>
             </div>
@@ -154,9 +145,9 @@ onBeforeUnmount(() => {
           @click="emit('toggle-canvas')"
           class="w-9 h-9 rounded-xl flex items-center justify-center transition-all"
           :class="[
-            canvasOpen 
-              ? 'bg-strata-800 text-mint' 
-              : 'bg-strata-800 hover:bg-strata-700 text-secondary hover:text-primary'
+            canvasOpen
+              ? 'bg-strata-800 text-mint'
+              : 'bg-strata-800 hover:bg-strata-700 text-secondary hover:text-primary',
           ]"
           aria-label="Toggle canvas"
         >
@@ -166,4 +157,3 @@ onBeforeUnmount(() => {
     </div>
   </Transition>
 </template>
-
