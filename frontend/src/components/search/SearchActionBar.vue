@@ -1,23 +1,21 @@
 <script setup lang="ts">
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
-import { Bell, BellRing, ChevronDown, Check, PanelRight } from 'lucide-vue-next'
+import { Bell, ChevronDown, Check, PanelRight } from 'lucide-vue-next'
 
 const props = defineProps<{
   hasResults: boolean
   sortOptions: string[]
-  isTracking: boolean
   currentSort: string
   canvasOpen?: boolean
+  hideCanvasToggle?: boolean
 }>()
 
 const emit = defineEmits<{
-  (e: 'toggle-track', value: boolean): void
+  (e: 'create-alert'): void
   (e: 'toggle-canvas'): void
-  (e: 'update:isTracking', value: boolean): void
   (e: 'update:currentSort', value: string): void
 }>()
 
-const isTracking = computed(() => props.isTracking)
 const currentSort = computed(() => props.currentSort)
 
 const sortDropdownOpen = ref(false)
@@ -41,12 +39,6 @@ const toggleSortDropdown = () => {
 const selectSortOption = (option: string) => {
   emit('update:currentSort', option)
   sortDropdownOpen.value = false
-}
-
-const handleToggleTracking = () => {
-  const nextValue = !props.isTracking
-  emit('update:isTracking', nextValue)
-  emit('toggle-track', nextValue)
 }
 
 const handleClickOutside = (event: MouseEvent) => {
@@ -76,15 +68,16 @@ onBeforeUnmount(() => {
       v-if="hasResults"
       class="flex items-center justify-between gap-3 pt-6 pb-4 border-b border-subtle"
     >
-      <!-- Left: Track Keywords -->
-      <button
-        @click="handleToggleTracking"
-        class="flex bg-strata-800 items-center gap-2 px-4 py-2 rounded-xl transition-all text-secondary hover:text-primary hover:bg-strata-700"
-      >
-        <Bell v-if="!isTracking" :size="16" />
-        <BellRing v-else :size="16" />
-        <span class="text-sm font-medium">Create Alert</span>
-      </button>
+      <!-- Left: Create Alert (or custom action via slot) -->
+      <slot name="create-alert">
+        <button
+          @click="emit('create-alert')"
+          class="flex bg-strata-800 items-center gap-2 px-4 py-2 rounded-xl transition-all text-secondary hover:text-primary hover:bg-strata-700"
+        >
+          <Bell :size="16" />
+          <span class="text-sm font-medium">Create Alert</span>
+        </button>
+      </slot>
 
       <!-- Right: Sort and Filter -->
       <div class="flex items-center gap-2">
@@ -140,8 +133,9 @@ onBeforeUnmount(() => {
           </Teleport>
         </div>
 
-        <!-- Canvas Button (icon only) -->
+        <!-- Canvas Button (icon only) - conditionally hidden -->
         <button
+          v-if="!hideCanvasToggle"
           @click="emit('toggle-canvas')"
           class="w-9 h-9 rounded-xl flex items-center justify-center transition-all"
           :class="[

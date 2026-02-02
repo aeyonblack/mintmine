@@ -305,7 +305,7 @@
 .badge-keyword {
   background-color: color-mix(in srgb, var(--color-blue-500) 20%, transparent);
   color: var(--color-blue-400);
-  border: 1px solid color-mix(in srgb, var(--color-blue-500) 30%, transparent);
+  /* border: 1px solid color-mix(in srgb, var(--color-blue-500) 30%, transparent); */
   padding: 0.375rem 0.75rem;
   border-radius: 0.5rem;
   font-size: 0.875rem;

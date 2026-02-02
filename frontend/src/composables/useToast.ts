@@ -1,74 +1,68 @@
 /**
- * Toast Composable
+ * useToast - Toast notification composable
  *
- * Simple, reactive toast notification system.
- * Provides a singleton toast state that can be accessed from any component.
+ * Provides a global toast notification system with success, error, and info variants.
  */
-import { ref, readonly } from 'vue'
-
-// =============================================================================
-// Types
-// =============================================================================
-
-export type ToastType = 'success' | 'error' | 'warning' | 'info'
+import { ref } from 'vue'
 
 export interface Toast {
-    id: string
-    type: ToastType
-    message: string
-    duration: number
+  id: string
+  type: 'success' | 'error' | 'info'
+  title: string
+  message?: string
+  duration?: number
 }
 
-// =============================================================================
-// Singleton State
-// =============================================================================
-
 const toasts = ref<Toast[]>([])
-let toastId = 0
+let toastIdCounter = 0
 
-// =============================================================================
-// Actions
-// =============================================================================
+export function useToast() {
+  function show(toast: Omit<Toast, 'id'>) {
+    const id = `toast-${++toastIdCounter}`
+    const duration = toast.duration ?? 5000
 
-function addToast(type: ToastType, message: string, duration = 4000): string {
-    const id = `toast-${++toastId}`
+    const newToast: Toast = {
+      ...toast,
+      id,
+    }
 
-    toasts.value.push({ id, type, message, duration })
+    toasts.value.push(newToast)
 
-    // Auto-remove after duration
+    // Auto-dismiss after duration
     if (duration > 0) {
-        setTimeout(() => removeToast(id), duration)
+      setTimeout(() => {
+        dismiss(id)
+      }, duration)
     }
 
     return id
-}
+  }
 
-function removeToast(id: string): void {
-    const index = toasts.value.findIndex(t => t.id === id)
-    if (index !== -1) {
-        toasts.value.splice(index, 1)
+  function dismiss(id: string) {
+    const index = toasts.value.findIndex((t) => t.id === id)
+    if (index > -1) {
+      toasts.value.splice(index, 1)
     }
-}
+  }
 
-function clearAll(): void {
-    toasts.value = []
-}
+  function success(title: string, message?: string, duration?: number) {
+    return show({ type: 'success', title, message, duration })
+  }
 
-// =============================================================================
-// Composable
-// =============================================================================
+  function error(title: string, message?: string, duration?: number) {
+    return show({ type: 'error', title, message, duration })
+  }
 
-export function useToast() {
-    return {
-        // State (readonly to prevent external mutations)
-        toasts: readonly(toasts),
+  function info(title: string, message?: string, duration?: number) {
+    return show({ type: 'info', title, message, duration })
+  }
 
-        // Actions
-        success: (message: string, duration?: number) => addToast('success', message, duration),
-        error: (message: string, duration?: number) => addToast('error', message, duration ?? 6000),
-        warning: (message: string, duration?: number) => addToast('warning', message, duration),
-        info: (message: string, duration?: number) => addToast('info', message, duration),
-        remove: removeToast,
-        clearAll,
-    }
+  return {
+    toasts,
+    show,
+    dismiss,
+    success,
+    error,
+    info,
+  }
 }

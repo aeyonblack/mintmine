@@ -8,11 +8,15 @@ import SearchCanvasPanel from '@/components/search/SearchCanvasPanel.vue'
 import SearchLoader from '@/components/search/SearchLoader.vue'
 import AppSelectorModal from '@/components/search/AppSelectorModal.vue'
 import FilterIndicator from '@/components/search/FilterIndicator.vue'
+import CreateAlertModal from '@/components/alerts/CreateAlertModal.vue'
+import ToastContainer from '@/components/ui/ToastContainer.vue'
+import { useToast } from '@/composables/useToast'
 import { useSearch } from '@/composables/useSearch'
 import { useReviewPagination } from '@/composables/useReviewPagination'
 import { useResultsFilter } from '@/composables/useResultsFilter'
 import { useCanvasFilters } from '@/stores/canvasFilters'
 import { useKeywordAnalytics } from '@/stores/keywordAnalytics'
+import { useSearchState } from '@/stores/searchState'
 import { sortResults, SORT_OPTIONS } from '@/utils/sortResults'
 import type { SourceId, SearchMode, TimeRange, SearchReach } from '@/types/search'
 import type { ThreadSource } from '@/types/thread'
@@ -54,11 +58,8 @@ function pickRandomGreeting(): string {
   return greetingFn ? greetingFn() : `Hey ${userName.value}!`
 }
 
-// Search state
-const searchQuery = ref('')
-const keywords = ref<string[]>([])
-const currentKeyword = ref('')
-const subredditSearch = ref('')
+// Search state store (persists across navigation)
+const searchStore = useSearchState()
 
 // Available sources with brand icons
 const availableSources = [
@@ -158,13 +159,9 @@ const popularSubreddits = [
   'productivity',
 ]
 
-const selectedSubreddits = ref<string[]>([])
-const selectedTimeRange = ref<TimeRange>('week')
-const selectedReach = ref<SearchReach>('standard')
-
 // Map reach to limit_per_source (mode-specific)
 const reachToLimit = computed(() => {
-  const config = MODE_CONFIG[selectedMode.value]
+  const config = MODE_CONFIG[searchStore.selectedMode]
   return config.depthValues
 })
 
@@ -194,7 +191,7 @@ const {
 
 // Review pagination composable (for review mining mode)
 const {
-  reviews: paginatedReviews,
+  reviews: paginatedReviewsComposable,
   isLoading: isPaginationLoading,
   hasMore: hasMoreReviews,
   error: paginationError,
@@ -204,18 +201,18 @@ const {
   reset: resetPagination,
 } = useReviewPagination()
 
+// Sync pagination results to store
+watch(paginatedReviewsComposable, (reviews) => {
+  searchStore.setPaginatedReviews(reviews)
+})
+
 // UI state
-const hasSearched = ref(false)
-const showResults = ref(false)
-const usingPagination = ref(false) // Track if we're in pagination mode
-const currentSort = ref('Most Relevant')
-const isTracking = ref(false)
 const sortOptions = SORT_OPTIONS
 
 // Provide active results to child components (canvas panel uses this)
 // Use paginated reviews when in pagination mode, otherwise use regular search results
 const activeResults = computed(() => {
-  return usingPagination.value ? paginatedReviews.value : searchResults.value
+  return searchStore.usingPagination ? searchStore.paginatedReviews : searchStore.searchResults
 })
 provide('searchResults', activeResults)
 
@@ -226,8 +223,8 @@ provide(
 )
 
 // Provide search query for analytics
-provide('searchQuery', searchQuery)
-provide('searchTimeRange', selectedTimeRange)
+provide('searchQuery', computed(() => searchStore.searchQuery))
+provide('searchTimeRange', computed(() => searchStore.selectedTimeRange))
 
 // Canvas filters store
 const canvasFilterStore = useCanvasFilters()
@@ -264,15 +261,20 @@ provide('isThreadViewActive', isThreadViewActive)
 provide('isThreadLoading', isThreadLoading)
 provide('threadError', threadError)
 
+// Sync search results from composable to store
+watch(searchResults, (results) => {
+  searchStore.setSearchResults(results)
+})
+
 // Watch for search completion
 watch(isSearching, (searching, wasSearching) => {
-  if (wasSearching && !searching && searchResults.value.length > 0) {
-    showResults.value = true
+  if (wasSearching && !searching && searchStore.searchResults.length > 0) {
+    searchStore.setShowResults(true)
   }
 })
 
 // Trigger keyword analysis ONLY when fresh search results arrive
-watch(searchResults, (newResults) => {
+watch(() => searchStore.searchResults, (newResults) => {
   if (newResults.length === 0) {
     keywordAnalyticsStore.reset()
     return
@@ -280,24 +282,23 @@ watch(searchResults, (newResults) => {
   keywordAnalysisId.value += 1
   keywordAnalyticsStore.analyzeKeywords(
     newResults,
-    searchQuery.value,
+    searchStore.searchQuery,
     keywordAnalysisId.value,
-    selectedTimeRange.value,
+    searchStore.selectedTimeRange,
   )
 })
 
 // Trigger keyword re-analysis when paginated reviews update (loading more pages)
-watch(paginatedReviews, (newReviews) => {
+watch(() => searchStore.paginatedReviews, (newReviews) => {
   // Only re-analyze if we're in pagination mode and have reviews
-  if (!usingPagination.value || newReviews.length === 0) {
+  if (!searchStore.usingPagination || newReviews.length === 0) {
     return
   }
   // Use forceReanalyze since the searchId hasn't changed
-  keywordAnalyticsStore.forceReanalyze(newReviews, searchQuery.value, selectedTimeRange.value)
+  keywordAnalyticsStore.forceReanalyze(newReviews, searchStore.searchQuery, searchStore.selectedTimeRange)
 })
 
 // Canvas panel state
-const canvasOpen = ref(false)
 const windowWidth = ref(window.innerWidth)
 const canvasWidth = 50 // Fixed 50% width
 const canvasTabs = [
@@ -306,21 +307,60 @@ const canvasTabs = [
   // { id: 'audience', label: 'Audience' },
   { id: 'keywords', label: 'Keywords' },
 ]
-const activeCanvasTab = ref(canvasTabs[0]?.id ?? 'trends')
 
 // App Selector Modal state
 const appSelectorOpen = ref(false)
-const selectedAppTargets = ref<Record<string, string>>({})
-const effectiveQuery = ref('') // Stores computed query for modal
+
+// Create Alert Modal state
+const createAlertModalOpen = ref(false)
+const { success: showSuccessToast } = useToast()
+
+// Handle create alert button click
+function handleCreateAlertClick() {
+  createAlertModalOpen.value = true
+}
+
+// Handle alert creation
+function handleAlertCreated(alertConfig: any) {
+  console.log('Alert created:', alertConfig)
+
+  // Calculate next alert time based on frequency
+  const now = new Date()
+  let nextAlertTime = ''
+
+  if (alertConfig.frequency === 'daily') {
+    const tomorrow = new Date(now)
+    tomorrow.setDate(tomorrow.getDate() + 1)
+    tomorrow.setHours(9, 0, 0, 0)
+    nextAlertTime = `Tomorrow at ${tomorrow.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}`
+  } else if (alertConfig.frequency === 'weekly') {
+    const nextWeek = new Date(now)
+    nextWeek.setDate(nextWeek.getDate() + 7)
+    nextWeek.setHours(9, 0, 0, 0)
+    const dayName = nextWeek.toLocaleDateString('en-US', { weekday: 'long' })
+    nextAlertTime = `${dayName} at ${nextWeek.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}`
+  } else {
+    nextAlertTime = 'In 15 minutes'
+  }
+
+  // Show success toast
+  showSuccessToast(
+    'Alert Created Successfully!',
+    `Next alert: ${nextAlertTime}`
+  )
+
+  // TODO: Send to backend API
+  // await createAlert(alertConfig)
+}
 
 // Check if app stores are selected
 const hasAppStoreSources = computed(() => {
-  return selectedSources.value.includes('googleplay') || selectedSources.value.includes('appstore')
+  return searchStore.selectedSources.includes('googleplay') || searchStore.selectedSources.includes('appstore')
 })
 
 // Filter to only app store sources for the modal
 const appStoreSources = computed(() => {
-  return selectedSources.value.filter((s) => s === 'googleplay' || s === 'appstore')
+  return searchStore.selectedSources.filter((s) => s === 'googleplay' || s === 'appstore')
 })
 
 // Handle window resize
@@ -335,30 +375,30 @@ const searchKeywords = computed(() => {
     return canvasFilterStore.keywordWords
   }
   // Conversation mode: no keyword highlighting
-  if (selectedMode.value === 'conversation') {
+  if (searchStore.selectedMode === 'conversation') {
     return []
   }
   // Keyword mode: return user-entered keywords for highlighting and context snippets
-  return keywords.value
+  return searchStore.keywords
 })
 
 // Apply sorting to filtered results
 const sortedResults = computed(() => {
-  return sortResults(filteredResults.value, currentSort.value)
+  return sortResults(filteredResults.value, searchStore.currentSort)
 })
 
 // Computed loading state (either regular search or pagination)
 const isLoadingResults = computed(() => {
-  return usingPagination.value ? isPaginationLoading.value : isSearching.value
+  return searchStore.usingPagination ? isPaginationLoading.value : isSearching.value
 })
 
 // Create sourceProgress for pagination mode
 const paginationSourceProgress = computed(() => {
   const progress = new Map()
 
-  if (usingPagination.value && selectedAppTargets.value) {
+  if (searchStore.usingPagination && searchStore.selectedAppTargets) {
     // Get sources that have app targets selected
-    const activeSources = Object.keys(selectedAppTargets.value)
+    const activeSources = Object.keys(searchStore.selectedAppTargets)
 
     activeSources.forEach((source) => {
       progress.set(source, {
@@ -374,17 +414,17 @@ const paginationSourceProgress = computed(() => {
 
 // Combined sourceProgress for loader
 const loaderSourceProgress = computed(() => {
-  return usingPagination.value ? paginationSourceProgress.value : sourceProgress.value
+  return searchStore.usingPagination ? paginationSourceProgress.value : sourceProgress.value
 })
 
 const handleSearch = async () => {
   // Construct effective query based on mode
-  let query = searchQuery.value
-  if (selectedMode.value === 'keyword') {
+  let query = searchStore.searchQuery
+  if (searchStore.selectedMode === 'keyword') {
     // Add current keyword if any
-    const allKeywords = [...keywords.value]
-    if (currentKeyword.value.trim()) {
-      allKeywords.push(currentKeyword.value.trim())
+    const allKeywords = [...searchStore.keywords]
+    if (searchStore.currentKeyword.trim()) {
+      allKeywords.push(searchStore.currentKeyword.trim())
     }
     query = allKeywords.join('; ')
   }
@@ -395,7 +435,7 @@ const handleSearch = async () => {
   }
 
   // Store effective query for app selector modal
-  effectiveQuery.value = query
+  searchStore.setEffectiveQuery(query)
 
   // If app stores are selected, ALWAYS show the app selector modal first
   // This lets users pick which apps to analyze for every search
@@ -404,35 +444,35 @@ const handleSearch = async () => {
     return
   }
 
-  hasSearched.value = true
-  showResults.value = false
+  searchStore.setHasSearched(true)
+  searchStore.setShowResults(false)
 
   // Execute search using the composable
   await executeSearch({
     query,
-    sources: selectedSources.value as SourceId[],
-    mode: selectedMode.value as SearchMode,
+    sources: searchStore.selectedSources as SourceId[],
+    mode: searchStore.selectedMode as SearchMode,
     targets:
-      Object.keys(selectedAppTargets.value).length > 0 ? selectedAppTargets.value : undefined,
+      Object.keys(searchStore.selectedAppTargets).length > 0 ? searchStore.selectedAppTargets : undefined,
     filters: {
-      subreddits: selectedSubreddits.value,
-      time_range: selectedTimeRange.value,
-      limit_per_source: reachToLimit.value[selectedReach.value],
+      subreddits: searchStore.selectedSubreddits,
+      time_range: searchStore.selectedTimeRange,
+      limit_per_source: reachToLimit.value[searchStore.selectedReach],
     },
   })
 }
 
 const handleAppSelection = async (selections: Record<string, string>) => {
-  selectedAppTargets.value = selections
+  searchStore.setSelectedAppTargets(selections)
   appSelectorOpen.value = false
 
   // Proceed directly with search (don't call handleSearch which would reopen modal)
-  hasSearched.value = true
-  showResults.value = false
+  searchStore.setHasSearched(true)
+  searchStore.setShowResults(false)
 
   // For review mining mode, use pagination instead of streaming search
-  if (selectedMode.value === 'review_mining') {
-    usingPagination.value = true
+  if (searchStore.selectedMode === 'review_mining') {
+    searchStore.setUsingPagination(true)
 
     // Build source configs for all selected sources
     const sourceConfigs = Object.entries(selections)
@@ -444,32 +484,32 @@ const handleAppSelection = async (selections: Record<string, string>) => {
 
     if (sourceConfigs.length > 0) {
       await initializePagination(sourceConfigs, 100) // Initial batch: 100 reviews
-      showResults.value = true
+      searchStore.setShowResults(true)
 
       // Trigger keyword analysis for the initial paginated reviews
-      if (paginatedReviews.value.length > 0) {
+      if (searchStore.paginatedReviews.length > 0) {
         keywordAnalysisId.value += 1
         keywordAnalyticsStore.analyzeKeywords(
-          paginatedReviews.value,
-          searchQuery.value,
+          searchStore.paginatedReviews,
+          searchStore.searchQuery,
           keywordAnalysisId.value,
-          selectedTimeRange.value,
+          searchStore.selectedTimeRange,
         )
       }
     }
   } else {
     // Standard search for other modes
-    usingPagination.value = false
+    searchStore.setUsingPagination(false)
 
     await executeSearch({
       query: '',
-      sources: selectedSources.value as SourceId[],
-      mode: selectedMode.value as SearchMode,
+      sources: searchStore.selectedSources as SourceId[],
+      mode: searchStore.selectedMode as SearchMode,
       targets: selections,
       filters: {
-        subreddits: selectedSubreddits.value,
-        time_range: selectedTimeRange.value,
-        limit_per_source: reachToLimit.value[selectedReach.value],
+        subreddits: searchStore.selectedSubreddits,
+        time_range: searchStore.selectedTimeRange,
+        limit_per_source: reachToLimit.value[searchStore.selectedReach],
       },
     })
   }
@@ -482,18 +522,12 @@ const handleAppSelectorClose = () => {
 // handleLoadComplete is now handled by watching isSearching
 
 // Action handlers
-const handleTrackKeywords = (tracking: boolean) => {
-  isTracking.value = tracking
-  console.log('Track keywords:', searchKeywords.value, 'Tracking:', tracking)
-  // TODO: Implement keyword tracking API call
-}
-
 const toggleCanvas = () => {
-  canvasOpen.value = !canvasOpen.value
+  searchStore.setCanvasOpen(!searchStore.canvasOpen)
 }
 
 const closeCanvas = () => {
-  canvasOpen.value = false
+  searchStore.setCanvasOpen(false)
 }
 
 const handleSaveResult = (resultId: string) => {
@@ -510,8 +544,8 @@ const handleResultClick = async (result: any) => {
   }
 
   // Open canvas if not already open
-  if (!canvasOpen.value) {
-    canvasOpen.value = true
+  if (!searchStore.canvasOpen) {
+    searchStore.setCanvasOpen(true)
   }
 
   // Use source_id (original ID) not id (which is prefixed with source)
@@ -597,38 +631,28 @@ onBeforeUnmount(() => {
 })
 
 // Watch for mode changes and reset to empty search state
-watch(selectedMode, (newMode) => {
+watch(() => searchStore.selectedMode, (newMode) => {
   const config = MODE_CONFIG[newMode]
 
   // Reset to first allowed source for the new mode if available
   const firstSource = config.allowedSources[0]
   if (firstSource) {
-    selectedSources.value = [firstSource]
+    searchStore.setSources([firstSource])
   }
 
-  // Reset to empty search state
-  hasSearched.value = false
-  showResults.value = false
-  usingPagination.value = false
+  // Reset to empty search state in store
+  searchStore.resetToEmpty()
 
-  // Clear any in-progress query input
-  searchQuery.value = ''
-  keywords.value = []
-  currentKeyword.value = ''
-
-  // Clear search results
+  // Clear search results from composables
   resetSearch()
   resetPagination()
-
-  // Clear app targets
-  selectedAppTargets.value = {}
 })
 </script>
 
 <template>
   <div
     class="transition-all duration-500 ease-out"
-    :style="canvasOpen && windowWidth >= 1280 ? { marginRight: `${canvasWidth}vw` } : {}"
+    :style="searchStore.canvasOpen && windowWidth >= 1280 ? { marginRight: `${canvasWidth}vw` } : {}"
   >
     <AppLayout>
       <!-- Breadcrumbs (always visible) -->
@@ -653,7 +677,7 @@ watch(selectedMode, (newMode) => {
         leave-to-class="opacity-0 scale-95 -translate-y-8"
       >
         <div
-          v-if="!hasSearched"
+          v-if="!searchStore.hasSearched"
           class="relative flex items-start justify-center min-h-[calc(100vh-120px)] px-4 pt-[25vh]"
         >
           <!-- Search box at exact vertical center -->
@@ -667,22 +691,22 @@ watch(selectedMode, (newMode) => {
 
             <!-- Search Box - this is the anchor at exact vertical center -->
             <SearchInputPanel
-              v-model:searchQuery="searchQuery"
-              v-model:keywords="keywords"
-              v-model:currentKeyword="currentKeyword"
-              v-model:selectedMode="selectedMode"
-              v-model:selectedSources="selectedSources"
-              v-model:selectedSubreddits="selectedSubreddits"
-              v-model:subredditSearch="subredditSearch"
-              v-model:selectedTimeRange="selectedTimeRange"
-              v-model:selectedReach="selectedReach"
+              v-model:searchQuery="searchStore.searchQuery"
+              v-model:keywords="searchStore.keywords"
+              v-model:currentKeyword="searchStore.currentKeyword"
+              v-model:selectedMode="searchStore.selectedMode"
+              v-model:selectedSources="searchStore.selectedSources"
+              v-model:selectedSubreddits="searchStore.selectedSubreddits"
+              v-model:subredditSearch="searchStore.subredditSearch"
+              v-model:selectedTimeRange="searchStore.selectedTimeRange"
+              v-model:selectedReach="searchStore.selectedReach"
               :available-sources="availableSources"
               :search-modes="searchModes"
               :popular-subreddits="popularSubreddits"
-              :has-searched="hasSearched"
-              :results-count="usingPagination ? totalLoaded : searchResults.length"
-              :mode-placeholder="MODE_CONFIG[selectedMode].placeholder"
-              :allowed-sources="MODE_CONFIG[selectedMode].allowedSources"
+              :has-searched="searchStore.hasSearched"
+              :results-count="searchStore.usingPagination ? totalLoaded : searchStore.searchResults.length"
+              :mode-placeholder="MODE_CONFIG[searchStore.selectedMode].placeholder"
+              :allowed-sources="MODE_CONFIG[searchStore.selectedMode].allowedSources"
               :depth-values="reachToLimit"
               @search="handleSearch"
             />
@@ -697,44 +721,42 @@ watch(selectedMode, (newMode) => {
         enter-from-class="opacity-0 translate-y-4"
         leave-to-class="opacity-0"
       >
-        <div v-if="hasSearched" class="flex flex-col min-h-full max-w-5xl mx-auto px-2 md:px-0">
+        <div v-if="searchStore.hasSearched" class="flex flex-col min-h-full max-w-5xl mx-auto px-2 md:px-0">
           <!-- Sticky Search Bar (compact spacing) -->
           <div class="sticky top-0 z-30 bg-base pt-2">
             <SearchInputPanel
-              v-model:searchQuery="searchQuery"
-              v-model:keywords="keywords"
-              v-model:currentKeyword="currentKeyword"
-              v-model:selectedMode="selectedMode"
-              v-model:selectedSources="selectedSources"
-              v-model:selectedSubreddits="selectedSubreddits"
-              v-model:subredditSearch="subredditSearch"
-              v-model:selectedTimeRange="selectedTimeRange"
-              v-model:selectedReach="selectedReach"
+              v-model:searchQuery="searchStore.searchQuery"
+              v-model:keywords="searchStore.keywords"
+              v-model:currentKeyword="searchStore.currentKeyword"
+              v-model:selectedMode="searchStore.selectedMode"
+              v-model:selectedSources="searchStore.selectedSources"
+              v-model:selectedSubreddits="searchStore.selectedSubreddits"
+              v-model:subredditSearch="searchStore.subredditSearch"
+              v-model:selectedTimeRange="searchStore.selectedTimeRange"
+              v-model:selectedReach="searchStore.selectedReach"
               :available-sources="availableSources"
               :search-modes="searchModes"
               :popular-subreddits="popularSubreddits"
-              :has-searched="hasSearched"
-              :results-count="usingPagination ? totalLoaded : searchResults.length"
-              :mode-placeholder="MODE_CONFIG[selectedMode].placeholder"
-              :allowed-sources="MODE_CONFIG[selectedMode].allowedSources"
+              :has-searched="searchStore.hasSearched"
+              :results-count="searchStore.usingPagination ? totalLoaded : searchStore.searchResults.length"
+              :mode-placeholder="MODE_CONFIG[searchStore.selectedMode].placeholder"
+              :allowed-sources="MODE_CONFIG[searchStore.selectedMode].allowedSources"
               :depth-values="reachToLimit"
               @search="handleSearch"
             />
 
             <SearchActionBar
-              v-model:isTracking="isTracking"
-              v-model:currentSort="currentSort"
-              :has-results="showResults"
+              v-model:currentSort="searchStore.currentSort"
+              :has-results="searchStore.showResults"
               :sort-options="sortOptions"
-              :canvas-open="canvasOpen"
-              :mode="selectedMode"
-              @toggle-track="handleTrackKeywords"
+              :canvas-open="searchStore.canvasOpen"
+              @create-alert="handleCreateAlertClick"
               @toggle-canvas="toggleCanvas"
             />
 
             <div class="pt-2">
               <FilterIndicator
-                v-if="activeFilters.length > 0 && showResults"
+                v-if="activeFilters.length > 0 && searchStore.showResults"
                 :active-filters="activeFilters"
                 :total-results="activeResults.length"
                 :filtered-results="sortedResults.length"
@@ -749,7 +771,7 @@ watch(selectedMode, (newMode) => {
             :is-loading="isLoadingResults"
             :source-progress="loaderSourceProgress"
             :status-message="
-              usingPagination ? (isPaginationLoading ? 'Loading reviews...' : '') : statusMessage
+              searchStore.usingPagination ? (isPaginationLoading ? 'Loading reviews...' : '') : statusMessage
             "
           />
 
@@ -759,9 +781,9 @@ watch(selectedMode, (newMode) => {
             enter-from-class="opacity-0 translate-y-4"
           >
             <SearchResultsSection
-              v-if="showResults"
+              v-if="searchStore.showResults"
               :results="sortedResults"
-              :has-searched="hasSearched"
+              :has-searched="searchStore.hasSearched"
               :keywords="searchKeywords"
               :active-result-id="activeResultId"
               @save="handleSaveResult"
@@ -770,7 +792,7 @@ watch(selectedMode, (newMode) => {
           </Transition>
 
           <!-- Infinite Scroll Trigger (Review Mining Mode Only) -->
-          <div v-if="usingPagination && showResults" class="flex flex-col items-center gap-4 py-8">
+          <div v-if="searchStore.usingPagination && searchStore.showResults" class="flex flex-col items-center gap-4 py-8">
             <!-- Loading indicator -->
             <div v-if="isPaginationLoading" class="flex items-center gap-3 text-sm text-secondary">
               <div
@@ -803,12 +825,12 @@ watch(selectedMode, (newMode) => {
       </Transition>
 
       <SearchCanvasPanel
-        v-model:activeTab="activeCanvasTab"
-        :open="canvasOpen"
+        v-model:activeTab="searchStore.activeCanvasTab"
+        :open="searchStore.canvasOpen"
         :window-width="windowWidth"
         :canvas-width="canvasWidth"
         :tabs="canvasTabs"
-        :search-sources="selectedSources"
+        :search-sources="searchStore.selectedSources"
         :search-keywords="searchKeywords"
         :thread-detail="threadDetail"
         :is-thread-view-active="isThreadViewActive"
@@ -822,11 +844,25 @@ watch(selectedMode, (newMode) => {
       <!-- App Selector Modal -->
       <AppSelectorModal
         :open="appSelectorOpen"
-        :query="effectiveQuery"
+        :query="searchStore.effectiveQuery"
         :sources="appStoreSources"
         @close="handleAppSelectorClose"
         @confirm="handleAppSelection"
       />
+
+      <!-- Create Alert Modal -->
+      <CreateAlertModal
+        :open="createAlertModalOpen"
+        :mode="searchStore.selectedMode"
+        :query="searchStore.selectedMode === 'keyword' ? searchStore.keywords.join(' ') : searchStore.searchQuery"
+        :keywords="searchStore.keywords"
+        :sources="searchStore.selectedSources"
+        @close="createAlertModalOpen = false"
+        @create="handleAlertCreated"
+      />
+
+      <!-- Toast Notifications -->
+      <ToastContainer />
 
       <!-- Back to Top Pill Button -->
       <Transition
@@ -836,7 +872,7 @@ watch(selectedMode, (newMode) => {
         leave-to-class="opacity-0 translate-y-4 scale-95"
       >
         <button
-          v-if="showScrollTop && hasSearched"
+          v-if="showScrollTop && searchStore.hasSearched"
           @click="scrollToTop"
           class="fixed bottom-8 right-8 z-40 flex items-center gap-2 px-4 py-2.5 bg-elevated border border-strata-700 rounded-full shadow-2xl hover:bg-strata-700 hover:border-strata-600 transition-all group"
         >

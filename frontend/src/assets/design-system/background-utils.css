@@ -3,183 +3,185 @@
  * Semantic background color utilities for surfaces and components
  */
 
-/* ===== SURFACE BACKGROUNDS ===== */
-/* Matches Maybe's semantic token pattern */
+@layer utilities {
+  /* ===== SURFACE BACKGROUNDS ===== */
+  /* Matches Maybe's semantic token pattern */
 
-.bg-base {
-  background-color: var(--color-strata-950);
-}
+  .bg-base {
+    background-color: var(--color-strata-950);
+  }
 
-.bg-surface {
-  background-color: var(--color-strata-900);
-}
+  .bg-surface {
+    background-color: var(--color-strata-900);
+  }
 
-.bg-container {
-  background-color: var(--color-strata-900);
-}
+  .bg-container {
+    background-color: var(--color-strata-900);
+  }
 
-.bg-container-hover {
-  background-color: var(--color-strata-800);
-}
+  .bg-container-hover {
+    background-color: var(--color-strata-800);
+  }
 
-.bg-container-inset {
-  background-color: var(--color-strata-800);
-}
+  .bg-container-inset {
+    background-color: var(--color-strata-800);
+  }
 
-.bg-surface-hover {
-  background-color: var(--color-strata-800);
-}
+  .bg-surface-hover {
+    background-color: var(--color-strata-800);
+  }
 
-.bg-surface-inset {
-  background-color: var(--color-strata-800);
-}
+  .bg-surface-inset {
+    background-color: var(--color-strata-800);
+  }
 
-.bg-surface\/90 {
-  background-color: color-mix(in srgb, var(--color-strata-900) 90%, transparent);
-}
+  .bg-surface\/90 {
+    background-color: color-mix(in srgb, var(--color-strata-900) 90%, transparent);
+  }
 
-.bg-surface\/80 {
-  background-color: color-mix(in srgb, var(--color-strata-900) 80%, transparent);
-}
+  .bg-surface\/80 {
+    background-color: color-mix(in srgb, var(--color-strata-900) 80%, transparent);
+  }
 
-.bg-surface\/70 {
-  background-color: color-mix(in srgb, var(--color-strata-900) 70%, transparent);
-}
+  .bg-surface\/70 {
+    background-color: color-mix(in srgb, var(--color-strata-900) 70%, transparent);
+  }
 
-.bg-surface\/60 {
-  background-color: color-mix(in srgb, var(--color-strata-900) 60%, transparent);
-}
+  .bg-surface\/60 {
+    background-color: color-mix(in srgb, var(--color-strata-900) 60%, transparent);
+  }
 
-.bg-surface\/50 {
-  background-color: color-mix(in srgb, var(--color-strata-900) 50%, transparent);
-}
+  .bg-surface\/50 {
+    background-color: color-mix(in srgb, var(--color-strata-900) 50%, transparent);
+  }
 
-.bg-elevated {
-  background-color: var(--color-strata-800);
-}
+  .bg-elevated {
+    background-color: var(--color-strata-800);
+  }
 
-.bg-inverse {
-  background-color: var(--text-primary);
-}
+  .bg-inverse {
+    background-color: var(--text-primary);
+  }
 
-.bg-elevated\/50 {
-  background-color: color-mix(in srgb, var(--color-strata-800) 50%, transparent);
-}
+  .bg-elevated\/50 {
+    background-color: color-mix(in srgb, var(--color-strata-800) 50%, transparent);
+  }
 
-.bg-interactive {
-  background-color: var(--color-strata-600);
-}
+  .bg-interactive {
+    background-color: var(--color-strata-600);
+  }
 
-/* ===== BRAND BACKGROUNDS ===== */
-.bg-brand {
-  background-color: var(--color-mint);
-}
+  /* ===== BRAND BACKGROUNDS ===== */
+  .bg-brand {
+    background-color: var(--color-mint);
+  }
 
-.bg-brand-bright {
-  background-color: var(--color-mint-glow);
-}
+  .bg-brand-bright {
+    background-color: var(--color-mint-glow);
+  }
 
-.bg-brand-dim {
-  background-color: var(--color-mint-dim);
-}
+  .bg-brand-dim {
+    background-color: var(--color-mint-dim);
+  }
 
-.bg-brand-muted {
-  background-color: color-mix(in srgb, var(--color-mint) 10%, transparent);
-}
+  .bg-brand-muted {
+    background-color: color-mix(in srgb, var(--color-mint) 10%, transparent);
+  }
 
-.bg-brand-subtle {
-  background-color: color-mix(in srgb, var(--color-mint) 5%, transparent);
-}
+  .bg-brand-subtle {
+    background-color: color-mix(in srgb, var(--color-mint) 5%, transparent);
+  }
 
-/* Additional opacity variants for brand */
-.bg-brand\/40 {
-  background-color: color-mix(in srgb, var(--color-mint) 40%, transparent);
-}
+  /* Additional opacity variants for brand */
+  .bg-brand\/40 {
+    background-color: color-mix(in srgb, var(--color-mint) 40%, transparent);
+  }
 
-.bg-brand\/20 {
-  background-color: color-mix(in srgb, var(--color-mint) 20%, transparent);
-}
+  .bg-brand\/20 {
+    background-color: color-mix(in srgb, var(--color-mint) 20%, transparent);
+  }
 
-.bg-brand\/10 {
-  background-color: color-mix(in srgb, var(--color-mint) 10%, transparent);
-}
+  .bg-brand\/10 {
+    background-color: color-mix(in srgb, var(--color-mint) 10%, transparent);
+  }
 
-/* ===== SEMANTIC BACKGROUNDS ===== */
+  /* ===== SEMANTIC BACKGROUNDS ===== */
 
-/* Error */
-.bg-error {
-  background-color: var(--color-pain);
-}
+  /* Error */
+  .bg-error {
+    background-color: var(--color-pain);
+  }
 
-.bg-error-muted {
-  background-color: color-mix(in srgb, var(--color-pain) 10%, transparent);
-}
+  .bg-error-muted {
+    background-color: color-mix(in srgb, var(--color-pain) 10%, transparent);
+  }
 
-.bg-error\/10 {
-  background-color: color-mix(in srgb, var(--color-pain) 10%, transparent);
-}
+  .bg-error\/10 {
+    background-color: color-mix(in srgb, var(--color-pain) 10%, transparent);
+  }
 
-/* Warning */
-.bg-warning {
-  background-color: var(--color-amber-500);
-}
+  /* Warning */
+  .bg-warning {
+    background-color: var(--color-amber-500);
+  }
 
-.bg-warning-muted {
-  background-color: color-mix(in srgb, var(--color-amber-500) 10%, transparent);
-}
+  .bg-warning-muted {
+    background-color: color-mix(in srgb, var(--color-amber-500) 10%, transparent);
+  }
 
-.bg-warning\/10 {
-  background-color: color-mix(in srgb, var(--color-amber-500) 10%, transparent);
-}
+  .bg-warning\/10 {
+    background-color: color-mix(in srgb, var(--color-amber-500) 10%, transparent);
+  }
 
-/* Success */
-.bg-success {
-  background-color: var(--color-emerald-500);
-}
+  /* Success */
+  .bg-success {
+    background-color: var(--color-emerald-500);
+  }
 
-.bg-success-muted {
-  background-color: color-mix(in srgb, var(--color-emerald-500) 10%, transparent);
-}
+  .bg-success-muted {
+    background-color: color-mix(in srgb, var(--color-emerald-500) 10%, transparent);
+  }
 
-.bg-success\/10 {
-  background-color: color-mix(in srgb, var(--color-emerald-500) 10%, transparent);
-}
+  .bg-success\/10 {
+    background-color: color-mix(in srgb, var(--color-emerald-500) 10%, transparent);
+  }
 
-/* Info (NEW) */
-.bg-info {
-  background-color: var(--color-blue-500);
-}
+  /* Info (NEW) */
+  .bg-info {
+    background-color: var(--color-blue-500);
+  }
 
-.bg-info-muted {
-  background-color: color-mix(in srgb, var(--color-blue-500) 10%, transparent);
-}
+  .bg-info-muted {
+    background-color: color-mix(in srgb, var(--color-blue-500) 10%, transparent);
+  }
 
-.bg-info\/10 {
-  background-color: color-mix(in srgb, var(--color-blue-500) 10%, transparent);
-}
+  .bg-info\/10 {
+    background-color: color-mix(in srgb, var(--color-blue-500) 10%, transparent);
+  }
 
-/* Premium (NEW) */
-.bg-premium {
-  background-color: var(--color-purple-500);
-}
+  /* Premium (NEW) */
+  .bg-premium {
+    background-color: var(--color-purple-500);
+  }
 
-.bg-premium-muted {
-  background-color: color-mix(in srgb, var(--color-purple-500) 10%, transparent);
-}
+  .bg-premium-muted {
+    background-color: color-mix(in srgb, var(--color-purple-500) 10%, transparent);
+  }
 
-.bg-premium\/10 {
-  background-color: color-mix(in srgb, var(--color-purple-500) 10%, transparent);
-}
+  .bg-premium\/10 {
+    background-color: color-mix(in srgb, var(--color-purple-500) 10%, transparent);
+  }
 
-/* Price */
-.bg-price {
-  background-color: var(--color-gold);
-}
+  /* Price */
+  .bg-price {
+    background-color: var(--color-gold);
+  }
 
-.bg-price-muted {
-  background-color: color-mix(in srgb, var(--color-gold) 10%, transparent);
-}
+  .bg-price-muted {
+    background-color: color-mix(in srgb, var(--color-gold) 10%, transparent);
+  }
 
-.bg-price\/10 {
-  background-color: color-mix(in srgb, var(--color-gold) 10%, transparent);
+  .bg-price\/10 {
+    background-color: color-mix(in srgb, var(--color-gold) 10%, transparent);
+  }
 }

@@ -3,93 +3,95 @@
  * Semantic text color utilities for typography hierarchy and states
  */
 
-/* ===== TEXT HIERARCHY ===== */
-.text-primary {
-  color: var(--text-primary);
-}
+@layer utilities {
+  /* ===== TEXT HIERARCHY ===== */
+  .text-primary {
+    color: var(--text-primary);
+  }
 
-.text-inverse {
-  color: var(--color-strata-950);
-}
+  .text-inverse {
+    color: var(--color-strata-950);
+  }
 
-.text-secondary {
-  color: var(--text-secondary);
-}
+  .text-secondary {
+    color: var(--text-secondary);
+  }
 
-.text-tertiary {
-  color: var(--text-tertiary);
-}
+  .text-tertiary {
+    color: var(--text-tertiary);
+  }
 
-.text-muted {
-  color: var(--text-muted);
-}
+  .text-muted {
+    color: var(--text-muted);
+  }
 
-.text-subtle {
-  color: var(--text-subtle);
-}
+  .text-subtle {
+    color: var(--text-subtle);
+  }
 
-/* ===== BRAND TEXT ===== */
-.text-brand {
-  color: var(--color-mint);
-}
+  /* ===== BRAND TEXT ===== */
+  .text-brand {
+    color: var(--color-mint);
+  }
 
-.text-brand-bright {
-  color: var(--color-mint-glow);
-}
+  .text-brand-bright {
+    color: var(--color-mint-glow);
+  }
 
-.text-brand-dim {
-  color: var(--color-mint-dim);
-}
+  .text-brand-dim {
+    color: var(--color-mint-dim);
+  }
 
-/* ===== SEMANTIC TEXT ===== */
+  /* ===== SEMANTIC TEXT ===== */
 
-/* Error */
-.text-error {
-  color: var(--color-pain);
-}
+  /* Error */
+  .text-error {
+    color: var(--color-pain);
+  }
 
-/* Warning */
-.text-warning {
-  color: var(--color-amber-400);
-}
+  /* Warning */
+  .text-warning {
+    color: var(--color-amber-400);
+  }
 
-/* Success */
-.text-success {
-  color: var(--color-emerald-400);
-}
+  /* Success */
+  .text-success {
+    color: var(--color-emerald-400);
+  }
 
-/* Info (NEW) */
-.text-info {
-  color: var(--color-blue-400);
-}
+  /* Info (NEW) */
+  .text-info {
+    color: var(--color-blue-400);
+  }
 
-/* Premium (NEW) */
-.text-premium {
-  color: var(--color-purple-400);
-}
+  /* Premium (NEW) */
+  .text-premium {
+    color: var(--color-purple-400);
+  }
 
-/* Price */
-.text-price {
-  color: var(--color-gold);
-}
+  /* Price */
+  .text-price {
+    color: var(--color-gold);
+  }
 
-/* ===== PLACEHOLDER UTILITIES ===== */
-.placeholder\:text-primary::placeholder {
-  color: var(--text-primary);
-}
+  /* ===== PLACEHOLDER UTILITIES ===== */
+  .placeholder\:text-primary::placeholder {
+    color: var(--text-primary);
+  }
 
-.placeholder\:text-secondary::placeholder {
-  color: var(--text-secondary);
-}
+  .placeholder\:text-secondary::placeholder {
+    color: var(--text-secondary);
+  }
 
-.placeholder\:text-tertiary::placeholder {
-  color: var(--text-tertiary);
-}
+  .placeholder\:text-tertiary::placeholder {
+    color: var(--text-tertiary);
+  }
 
-.placeholder\:text-muted::placeholder {
-  color: var(--text-muted);
-}
+  .placeholder\:text-muted::placeholder {
+    color: var(--text-muted);
+  }
 
-.placeholder\:text-subtle::placeholder {
-  color: var(--text-subtle);
+  .placeholder\:text-subtle::placeholder {
+    color: var(--text-subtle);
+  }
 }

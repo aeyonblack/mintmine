@@ -30,6 +30,18 @@ const router = createRouter({
       component: () => import('../views/app/AlertsView.vue'),
     },
     {
+      path: '/app/alerts/all',
+      name: 'app-alerts-all',
+      component: () => import('../views/app/AlertDetailView.vue'),
+      props: { id: 'all' },
+    },
+    {
+      path: '/app/alerts/:id',
+      name: 'app-alert-detail',
+      component: () => import('../views/app/AlertDetailView.vue'),
+      props: true,
+    },
+    {
       path: '/app/library',
       name: 'app-library',
       component: () => import('../views/app/LibraryView.vue'),
