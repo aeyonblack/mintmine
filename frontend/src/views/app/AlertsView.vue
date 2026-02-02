@@ -403,132 +403,137 @@ function handleAlertClick(alertId: number) {
       </div>
 
       <!-- Alert List -->
-      <div v-if="filteredAlerts.length > 0" class="flex-1">
-        <div
-          v-for="(alert, index) in paginatedAlerts"
-          :key="alert.id"
-          class="group relative py-5 border-b border-subtle transition-all duration-200 hover:bg-elevated/30 cursor-pointer"
-          :class="{ 'border-b-0': index === paginatedAlerts.length - 1 }"
-          @click="handleAlertClick(alert.id)"
-        >
-          <div class="flex items-start justify-between gap-4">
-            <!-- Status Indicator + Name -->
-            <div class="flex items-center gap-3 flex-1 min-w-0">
-              <!-- Pulsing Status Indicator with Ripple -->
-              <div class="relative shrink-0 mt-1">
-                <!-- Ripple effect for active alerts -->
-                <div
-                  v-if="alert.status === 'active'"
-                  class="absolute inset-0 rounded-full bg-mint animate-ping opacity-75"
-                ></div>
-                <div
-                  class="relative w-2 h-2 rounded-full"
-                  :class="alert.status === 'active' ? 'bg-mint' : 'bg-yellow-500'"
-                ></div>
-              </div>
-              <h3 class="text-sm font-semibold text-primary truncate">{{ alert.name }}</h3>
-            </div>
-
-            <!-- Actions Menu -->
-            <div class="relative alert-menu shrink-0">
-              <button
-                @click="toggleMenu(alert.id, $event)"
-                class="opacity-0 group-hover:opacity-100 p-2 hover:bg-strata-800 rounded-lg transition-all text-tertiary hover:text-primary"
-                :class="{ 'opacity-100 bg-strata-800': openMenuId === alert.id }"
-              >
-                <MoreVertical :size="16" />
-              </button>
-
-              <!-- Dropdown Menu -->
-              <Teleport to="body">
-                <div
-                  v-if="openMenuId === alert.id"
-                  class="alert-menu fixed w-48 bg-elevated border border-strata-700 rounded-xl shadow-2xl overflow-hidden z-100"
-                  :style="{
-                    top: `${menuPositions[alert.id]?.top}px`,
-                    left: `${menuPositions[alert.id]?.left}px`,
-                  }"
-                >
-                  <div class="p-1.5">
-                    <!-- Edit -->
-                    <button
-                      @click.stop="handleEdit(alert.id)"
-                      class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-all hover:bg-strata-700 text-secondary hover:text-primary"
-                    >
-                      <Pencil :size="16" class="shrink-0" />
-                      <span class="text-sm font-medium">Edit</span>
-                    </button>
-
-                    <!-- Pause/Resume -->
-                    <button
-                      @click.stop="handleTogglePause(alert.id)"
-                      class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-all hover:bg-strata-700 text-secondary hover:text-primary"
-                    >
-                      <component
-                        :is="alert.status === 'active' ? Pause : Play"
-                        :size="16"
-                        class="shrink-0"
-                      />
-                      <span class="text-sm font-medium">
-                        {{ alert.status === 'active' ? 'Pause' : 'Resume' }}
-                      </span>
-                    </button>
-
-                    <!-- Delete -->
-                    <button
-                      @click.stop="handleDelete(alert.id)"
-                      class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-all hover:bg-strata-700 text-error hover:text-error"
-                    >
-                      <Trash2 :size="16" class="shrink-0" />
-                      <span class="text-sm font-medium">Delete</span>
-                    </button>
-                  </div>
+      <div v-if="filteredAlerts.length > 0" class="flex-1 flex flex-col">
+        <div class="flex-1">
+          <div
+            v-for="(alert, index) in paginatedAlerts"
+            :key="alert.id"
+            class="group relative py-5 border-b border-subtle transition-all duration-200 hover:bg-elevated/30 cursor-pointer"
+            :class="{ 'border-b-0': index === paginatedAlerts.length - 1 }"
+            @click="handleAlertClick(alert.id)"
+          >
+            <div class="flex items-start justify-between gap-4">
+              <!-- Status Indicator + Name -->
+              <div class="flex items-center gap-3 flex-1 min-w-0">
+                <!-- Pulsing Status Indicator with Ripple -->
+                <div class="relative shrink-0 mt-1">
+                  <!-- Ripple effect for active alerts -->
+                  <div
+                    v-if="alert.status === 'active'"
+                    class="absolute inset-0 rounded-full bg-mint animate-ping opacity-75"
+                  ></div>
+                  <div
+                    class="relative w-2 h-2 rounded-full"
+                    :class="alert.status === 'active' ? 'bg-mint' : 'bg-yellow-500'"
+                  ></div>
                 </div>
-              </Teleport>
+                <h3 class="text-sm font-semibold text-primary truncate">{{ alert.name }}</h3>
+              </div>
+
+              <!-- Actions Menu -->
+              <div class="relative alert-menu shrink-0">
+                <button
+                  @click="toggleMenu(alert.id, $event)"
+                  class="opacity-0 group-hover:opacity-100 p-2 hover:bg-strata-800 rounded-lg transition-all text-tertiary hover:text-primary"
+                  :class="{ 'opacity-100 bg-strata-800': openMenuId === alert.id }"
+                >
+                  <MoreVertical :size="16" />
+                </button>
+
+                <!-- Dropdown Menu -->
+                <Teleport to="body">
+                  <div
+                    v-if="openMenuId === alert.id"
+                    class="alert-menu fixed w-48 bg-elevated border border-strata-700 rounded-xl shadow-2xl overflow-hidden z-100"
+                    :style="{
+                      top: `${menuPositions[alert.id]?.top}px`,
+                      left: `${menuPositions[alert.id]?.left}px`,
+                    }"
+                  >
+                    <div class="p-1.5">
+                      <!-- Edit -->
+                      <button
+                        @click.stop="handleEdit(alert.id)"
+                        class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-all hover:bg-strata-700 text-secondary hover:text-primary"
+                      >
+                        <Pencil :size="16" class="shrink-0" />
+                        <span class="text-sm font-medium">Edit</span>
+                      </button>
+
+                      <!-- Pause/Resume -->
+                      <button
+                        @click.stop="handleTogglePause(alert.id)"
+                        class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-all hover:bg-strata-700 text-secondary hover:text-primary"
+                      >
+                        <component
+                          :is="alert.status === 'active' ? Pause : Play"
+                          :size="16"
+                          class="shrink-0"
+                        />
+                        <span class="text-sm font-medium">
+                          {{ alert.status === 'active' ? 'Pause' : 'Resume' }}
+                        </span>
+                      </button>
+
+                      <!-- Delete -->
+                      <button
+                        @click.stop="handleDelete(alert.id)"
+                        class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-all hover:bg-strata-700 text-error hover:text-error"
+                      >
+                        <Trash2 :size="16" class="shrink-0" />
+                        <span class="text-sm font-medium">Delete</span>
+                      </button>
+                    </div>
+                  </div>
+                </Teleport>
+              </div>
             </div>
-          </div>
 
-          <!-- Row 1: Keywords (pills) or Query text -->
-          <div class="mb-3 pl-5">
-            <!-- Keyword Mode: Pills -->
-            <div v-if="alert.mode === 'keyword'" class="flex flex-wrap gap-2">
-              <span
-                v-for="(keyword, idx) in alert.keywords"
-                :key="idx"
-                class="inline-flex items-center px-2.5 py-1 bg-strata-800 border border-strata-700 text-primary text-xs font-medium rounded-2xl"
-              >
-                {{ keyword }}
-              </span>
+            <!-- Row 1: Keywords (pills) or Query text -->
+            <div class="mb-3 pl-5">
+              <!-- Keyword Mode: Pills -->
+              <div v-if="alert.mode === 'keyword'" class="flex flex-wrap gap-2">
+                <span
+                  v-for="(keyword, idx) in alert.keywords"
+                  :key="idx"
+                  class="inline-flex items-center px-2.5 py-1 bg-strata-800 border border-strata-700 text-primary text-xs font-medium rounded-2xl"
+                >
+                  {{ keyword }}
+                </span>
+              </div>
+
+              <!-- Conversation Mode: Query Text -->
+              <p v-else class="text-sm text-secondary italic line-clamp-2">"{{ alert.query }}"</p>
             </div>
 
-            <!-- Conversation Mode: Query Text -->
-            <p v-else class="text-sm text-secondary italic line-clamp-2">"{{ alert.query }}"</p>
-          </div>
+            <!-- Row 2: Sources -->
+            <div class="mb-3 pl-5 flex items-center gap-2">
+              <!-- <span class="text-xs text-muted shrink-0">Sources:</span> -->
+              <StackedSourceIcons :sources="alert.sources" size="sm" />
+            </div>
 
-          <!-- Row 2: Sources -->
-          <div class="mb-3 pl-5 flex items-center gap-2">
-            <!-- <span class="text-xs text-muted shrink-0">Sources:</span> -->
-            <StackedSourceIcons :sources="alert.sources" size="sm" />
-          </div>
+            <!-- Row 3: Channels -->
+            <div class="mb-3 pl-5 flex items-center gap-2">
+              <!-- <span class="text-xs text-muted shrink-0">Channels:</span> -->
+              <DeliveryChannelIcons :channels="alert.channels" size="sm" />
+            </div>
 
-          <!-- Row 3: Channels -->
-          <div class="mb-3 pl-5 flex items-center gap-2">
-            <!-- <span class="text-xs text-muted shrink-0">Channels:</span> -->
-            <DeliveryChannelIcons :channels="alert.channels" size="sm" />
-          </div>
-
-          <!-- Row 4: Metadata -->
-          <div class="pl-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-            <span class="capitalize">{{ alert.frequency }}</span>
-            <span class="text-tertiary">•</span>
-            <span>{{ alert.mentions }} mentions</span>
-            <span class="text-tertiary">•</span>
-            <span>{{ formatNextAlert(alert.nextAlert) }}</span>
+            <!-- Row 4: Metadata -->
+            <div class="pl-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+              <span class="capitalize">{{ alert.frequency }}</span>
+              <span class="text-tertiary">•</span>
+              <span>{{ alert.mentions }} mentions</span>
+              <span class="text-tertiary">•</span>
+              <span>{{ formatNextAlert(alert.nextAlert) }}</span>
+            </div>
           </div>
         </div>
 
         <!-- Pagination Controls -->
-        <div v-if="totalPages > 1" class="flex items-center justify-center gap-2 pt-6 pb-4">
+        <div
+          v-if="totalPages > 1"
+          class="sticky bottom-0 z-10 bg-base/95 backdrop-blur-sm border-t border-strata-800 flex items-center justify-center gap-2 py-4 mt-auto -mx-4 lg:-mx-8 px-4 lg:px-8"
+        >
           <button
             @click="prevPage"
             :disabled="currentPage === 1"

@@ -37,7 +37,7 @@
 
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
-| **Task Queue** | Celery + Redis | Proven, mature, excellent Python ecosystem |
+| **Task Queue** | Celery + Redis | See detailed analysis below |
 | **Scheduler** | Celery Beat + Database | Built-in, reliable, supports dynamic schedules |
 | **Database** | PostgreSQL (existing) | Already using it, ACID guarantees |
 | **Notification Abstraction** | Strategy Pattern | Clean interface for multiple channels |
@@ -84,6 +84,385 @@
 │   WhatsApp: Twilio/Meta Business API                         │
 └─────────────────────────────────────────────────────────────┘
 ```
+
+---
+
+## Message Broker: Redis vs RabbitMQ
+
+### The Decision
+
+**Chosen**: Redis (with caveats)
+
+This is the most important infrastructure decision. Let's examine it thoroughly.
+
+### Comparison Matrix
+
+| Criteria | Redis | RabbitMQ | Winner |
+|----------|-------|----------|--------|
+| **Setup Complexity** | ⭐⭐⭐⭐⭐ Simple | ⭐⭐⭐ Moderate | Redis |
+| **Durability** | ⭐⭐ Weak (in-memory) | ⭐⭐⭐⭐⭐ Strong (disk) | RabbitMQ |
+| **Performance** | ⭐⭐⭐⭐⭐ ~100k msg/sec | ⭐⭐⭐⭐ ~50k msg/sec | Redis |
+| **Operational Overhead** | ⭐⭐⭐⭐⭐ Low | ⭐⭐⭐ Moderate | Redis |
+| **Memory Usage** | ⭐⭐⭐⭐ Low | ⭐⭐⭐ Higher | Redis |
+| **Observability** | ⭐⭐⭐ Basic | ⭐⭐⭐⭐⭐ Excellent (UI) | RabbitMQ |
+| **Advanced Routing** | ⭐⭐ Limited | ⭐⭐⭐⭐⭐ Extensive | RabbitMQ |
+| **Dead Letter Queue** | ⭐⭐ Manual | ⭐⭐⭐⭐⭐ Built-in | RabbitMQ |
+| **Cost** | ⭐⭐⭐⭐⭐ $50/mo | ⭐⭐⭐ $100/mo | Redis |
+| **Already in Stack** | ✅ Yes (cache) | ❌ No | Redis |
+
+### Detailed Analysis
+
+#### Redis Advantages
+
+**1. Already in Infrastructure**
+```python
+# We're already using Redis for:
+# - Bloom filters (deduplication)
+# - Session storage
+# - Rate limiting
+# - Cache layer
+
+# Adding task queue = no new infrastructure
+```
+
+**2. Simplicity**
+```yaml
+# docker-compose.yml (Redis only)
+redis:
+  image: redis:7-alpine
+  ports:
+    - "6379:6379"
+  volumes:
+    - redis_data:/data
+```
+
+vs.
+
+```yaml
+# docker-compose.yml (RabbitMQ)
+rabbitmq:
+  image: rabbitmq:3-management
+  ports:
+    - "5672:5672"   # AMQP
+    - "15672:15672" # Management UI
+  environment:
+    RABBITMQ_DEFAULT_USER: admin
+    RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+  volumes:
+    - rabbitmq_data:/var/lib/rabbitmq
+```
+
+**3. Performance**
+- Redis: 100,000+ messages/sec (single-threaded)
+- RabbitMQ: 50,000 messages/sec (with persistence)
+- Our load: 200 tasks/minute peak = 3.3 tasks/sec
+- **Both are massive overkill**, but Redis is simpler
+
+**4. Lower Operational Overhead**
+```bash
+# Redis monitoring
+redis-cli INFO stats
+
+# RabbitMQ monitoring
+rabbitmqctl list_queues
+rabbitmqctl list_connections
+rabbitmqctl cluster_status
+# ... many more commands
+```
+
+**5. Cost**
+- Redis Cloud (256 MB): $50/month
+- CloudAMQP (RabbitMQ): $100/month
+- Difference: $600/year saved
+
+#### RabbitMQ Advantages
+
+**1. Durability (The Big One)**
+
+```python
+# Redis: Tasks lost if Redis crashes
+# Scenario:
+# 1. 100 alerts queued
+# 2. Redis crashes before workers process them
+# 3. All 100 tasks lost forever
+
+# RabbitMQ: Tasks persisted to disk
+# Scenario:
+# 1. 100 alerts queued with durable=True
+# 2. RabbitMQ crashes
+# 3. After restart, all 100 tasks recovered
+```
+
+**This is a real concern.** But let's examine impact:
+
+```python
+# Impact Analysis for Redis Task Loss
+
+# Best case: Redis crashes during low activity
+# - 10 alerts lost
+# - Celery Beat re-queues them in 1 minute
+# - Users see 1-2 minute delay
+# - Impact: Minor
+
+# Worst case: Redis crashes during peak
+# - 1000 alerts lost (unlikely, but possible)
+# - Celery Beat re-queues them in 1 minute
+# - All 1000 execute within next 5 minutes
+# - Impact: Moderate delay, no data loss
+
+# Critical insight: Alerts are idempotent!
+# - Safe to run multiple times
+# - Celery Beat = automatic retry mechanism
+# - Deduplication prevents duplicate notifications
+```
+
+**2. Better Observability**
+
+RabbitMQ Management UI shows:
+- Queue depths in real-time
+- Message rates (in/out)
+- Consumer utilization
+- Dead letter queue stats
+- Connection details
+
+Redis monitoring is basic:
+```bash
+redis-cli INFO stats | grep instantaneous
+# instantaneous_ops_per_sec:42
+# instantaneous_input_kbps:1.23
+```
+
+**3. Built-in Dead Letter Queue**
+
+```python
+# RabbitMQ: DLQ is first-class
+from celery import Celery
+
+app = Celery(
+    broker_url='amqp://localhost',
+    task_reject_on_worker_lost=True,
+    task_acks_late=True
+)
+
+# Failed tasks automatically route to DLQ
+# Can inspect and replay them later
+```
+
+```python
+# Redis: Manual DLQ implementation
+@app.task(bind=True, max_retries=3)
+def execute_alert(self, alert_id):
+    try:
+        # ... task logic
+    except Exception as e:
+        if self.request.retries >= self.max_retries:
+            # Manual DLQ
+            store_in_dlq(self.request.id, alert_id, str(e))
+        raise self.retry(exc=e)
+```
+
+**4. Complex Routing (We Don't Need This)**
+
+RabbitMQ supports:
+- Topic exchanges
+- Fanout exchanges
+- Header-based routing
+- Priority queues
+
+Our needs:
+- Simple FIFO queue
+- High-priority queue (realtime alerts)
+- That's it
+
+### The Verdict: Redis (For Now)
+
+**Why Redis wins for our use case:**
+
+1. **Durability is less critical** because:
+   - Celery Beat re-queues alerts every minute
+   - Alerts are idempotent (safe to run multiple times)
+   - No user data lost (results saved to DB after execution)
+   - Worst case: 1-2 minute delay
+
+2. **Simpler operations** = faster development
+   - One less service to monitor
+   - One less service to scale
+   - One less service to debug at 3 AM
+
+3. **Cost effective**
+   - $50/month vs $100/month
+   - Small savings now, matters at scale
+
+4. **Already in stack**
+   - Reduces infrastructure complexity
+   - Team already knows Redis
+
+5. **Performance is overkill for both**
+   - 3 tasks/sec << 50,000 tasks/sec (RabbitMQ)
+   - 3 tasks/sec << 100,000 tasks/sec (Redis)
+
+### When to Switch to RabbitMQ
+
+**Trigger conditions:**
+
+1. **Scale exceeds 10,000 concurrent tasks**
+   - Redis queue depth > 10k consistently
+   - Memory pressure on Redis instance
+
+2. **Durability becomes critical**
+   - SLA requirements: 99.99% uptime
+   - Regulatory requirements (finance, healthcare)
+   - Alerts generate revenue (billing events)
+
+3. **Complex routing needed**
+   - Priority queues for different alert tiers
+   - Topic-based routing (by source, by urgency)
+   - Multiple consumer patterns
+
+4. **Team grows**
+   - Dedicated DevOps team can handle RabbitMQ complexity
+   - 24/7 on-call rotation established
+
+### Migration Path (Redis → RabbitMQ)
+
+If we need to switch later, it's straightforward:
+
+```python
+# Step 1: Change broker URL in config
+# OLD
+CELERY_BROKER_URL = "redis://localhost:6379/0"
+
+# NEW
+CELERY_BROKER_URL = "amqp://user:pass@localhost:5672//"
+
+# Step 2: Update Celery config
+app = Celery(
+    broker_url=settings.CELERY_BROKER_URL,
+    # RabbitMQ-specific settings
+    task_acks_late=True,
+    task_reject_on_worker_lost=True,
+    broker_connection_retry_on_startup=True
+)
+
+# Step 3: Deploy RabbitMQ
+docker-compose up -d rabbitmq
+
+# Step 4: Restart workers
+# No code changes needed!
+```
+
+**Migration time**: 2-4 hours
+**Risk**: Low (Celery abstracts broker differences)
+
+### Hybrid Approach (Best of Both Worlds?)
+
+**Option: Use both!**
+
+```python
+# Redis for high-throughput, low-priority tasks
+celery_app = Celery(
+    broker_url='redis://localhost:6379/0',
+    result_backend='redis://localhost:6379/1'
+)
+
+# RabbitMQ for critical, low-volume tasks
+critical_app = Celery(
+    broker_url='amqp://localhost:5672',
+    result_backend='redis://localhost:6379/1'
+)
+
+# Route tasks by importance
+@celery_app.task  # Redis queue
+def send_notification(alert_id):
+    # Email/Telegram notifications (can tolerate loss)
+    pass
+
+@critical_app.task  # RabbitMQ queue
+def process_payment(user_id, amount):
+    # Billing events (cannot tolerate loss)
+    pass
+```
+
+**Verdict on hybrid**: Over-engineering for now, but good future option
+
+### Mitigations for Redis Durability
+
+If we stick with Redis, here's how to minimize risk:
+
+**1. Redis Persistence (AOF)**
+```conf
+# redis.conf
+appendonly yes
+appendfsync everysec  # Flush to disk every second
+```
+- Worst-case loss: 1 second of tasks
+- Performance hit: ~10% slower writes
+- Recommendation: **Enable this**
+
+**2. Redis Replication**
+```yaml
+# docker-compose.yml
+redis-master:
+  image: redis:7
+
+redis-replica:
+  image: redis:7
+  command: redis-server --replicaof redis-master 6379
+```
+- Automatic failover with Redis Sentinel
+- Recommendation: **Enable in production**
+
+**3. Monitoring & Alerts**
+```python
+# Alert if Redis queue depth > 1000
+if redis.llen('celery') > 1000:
+    send_ops_alert("Celery queue backing up!")
+
+# Alert if Redis memory > 80%
+if redis.info()['used_memory_pct'] > 80:
+    send_ops_alert("Redis memory high!")
+```
+- Recommendation: **Set up day 1**
+
+**4. Graceful Degradation**
+```python
+# If Redis unavailable, write to PostgreSQL queue
+try:
+    execute_alert.delay(alert_id)
+except RedisConnectionError:
+    # Fallback: Write to DB queue
+    PendingAlert.create(alert_id=alert_id, retry_at=now())
+    logger.error("Redis down, using DB queue fallback")
+```
+- Recommendation: **Implement in Phase 2**
+
+### Final Recommendation
+
+**Start with Redis + AOF + Replication**
+
+```python
+# Configuration for production-ready Redis
+CELERY_BROKER_URL = "redis://localhost:6379/0"
+CELERY_RESULT_BACKEND = "redis://localhost:6379/1"
+
+# Redis persistence
+REDIS_PERSISTENCE = "aof"  # Append-only file
+REDIS_AOF_FSYNC = "everysec"  # Sync every second
+
+# High availability
+REDIS_REPLICATION = True
+REDIS_SENTINEL_ENABLED = True
+
+# Monitoring
+REDIS_MAXMEMORY = "4gb"
+REDIS_MAXMEMORY_POLICY = "allkeys-lru"
+```
+
+**Switch to RabbitMQ if**:
+- Scale > 10k concurrent tasks
+- SLA requirements demand 99.99% durability
+- Investors/customers require it
+- Revenue depends on alert delivery
 
 ---
 
