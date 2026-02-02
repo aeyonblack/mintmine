@@ -10,6 +10,7 @@ import { useToast } from '@/composables/useToast'
 import { useThreadDetail } from '@/composables/useThreadDetail'
 import { sortResults, SORT_OPTIONS } from '@/utils/sortResults'
 import type { ThreadSource } from '@/types/thread'
+import type { NormalizedResult } from '@/types/search'
 
 /**
  * Alert Detail View
@@ -60,10 +61,11 @@ const displayAlert = computed(() => {
 })
 
 // Mock search results for single alert
-const singleAlertResults = [
+const singleAlertResults: NormalizedResult[] = [
   {
     id: 'reddit_1a2b3c',
     source_id: '1a2b3c',
+    result_type: 'post',
     title: 'Best SaaS marketing tools for 2026?',
     content:
       'Looking for recommendations on the best SaaS marketing tools. Currently using HubSpot but want to explore alternatives. What do you use?',
@@ -81,6 +83,7 @@ const singleAlertResults = [
   {
     id: 'hackernews_39876543',
     source_id: '39876543',
+    result_type: 'story',
     title: 'Show HN: We built a new marketing analytics platform',
     content:
       'After years of using various marketing tools, we decided to build our own. Here is what we learned about marketing automation and analytics.',
@@ -91,10 +94,12 @@ const singleAlertResults = [
       upvotes: 89,
       comments: 24,
     },
+    metadata: {},
   },
   {
     id: 'producthunt_mkt2026',
     source_id: 'mkt2026',
+    result_type: 'product',
     title: 'Marketing Tool Stack 2026',
     content:
       'Sharing our complete marketing tool stack. We use various SaaS tools for analytics, email, social media, and more.',
@@ -105,10 +110,12 @@ const singleAlertResults = [
       upvotes: 234,
       comments: 56,
     },
+    metadata: {},
   },
   {
     id: 'reddit_4d5e6f',
     source_id: '4d5e6f',
+    result_type: 'post',
     title: 'SaaS Marketing Automation - Worth it?',
     content:
       'Considering investing in marketing automation for our SaaS product. Has anyone seen real ROI from these tools? What tools do you recommend?',
@@ -126,6 +133,7 @@ const singleAlertResults = [
   {
     id: 'hackernews_39123456',
     source_id: '39123456',
+    result_type: 'story',
     title: 'The State of SaaS Marketing in 2026',
     content:
       'An analysis of the most effective marketing strategies for SaaS companies this year. Data-driven insights from 500+ SaaS companies.',
@@ -136,18 +144,20 @@ const singleAlertResults = [
       upvotes: 156,
       comments: 42,
     },
+    metadata: {},
   },
 ]
 
 // Additional results for "all alerts" view
-const allAlertsResults = [
+const allAlertsResults: NormalizedResult[] = [
   ...singleAlertResults,
   {
     id: 'reddit_ai001',
     source_id: 'ai001',
+    result_type: 'post',
     title: 'Best AI tools for productivity in 2026',
     content:
-      'What AI tools are you using to boost your productivity? I\'m looking for recommendations for writing, coding, and research.',
+      "What AI tools are you using to boost your productivity? I'm looking for recommendations for writing, coding, and research.",
     source: 'reddit',
     date: '2026-01-29T14:20:00',
     author: 'tech_enthusiast',
@@ -162,9 +172,10 @@ const allAlertsResults = [
   {
     id: 'hackernews_startup99',
     source_id: 'startup99',
+    result_type: 'story',
     title: 'Startup funding trends Q1 2026',
     content:
-      'Analysis of funding trends this quarter. Series A rounds are up 40%, seed funding slowing down. What we\'re seeing in the market.',
+      "Analysis of funding trends this quarter. Series A rounds are up 40%, seed funding slowing down. What we're seeing in the market.",
     source: 'hackernews',
     date: '2026-01-28T08:15:00',
     author: 'vc_analyst',
@@ -172,13 +183,15 @@ const allAlertsResults = [
       upvotes: 187,
       comments: 53,
     },
+    metadata: {},
   },
   {
     id: 'producthunt_dev123',
     source_id: 'dev123',
+    result_type: 'product',
     title: 'Developer Tools That Changed My Workflow',
     content:
-      'Sharing my essential developer tools that 10x\'d my productivity. From terminal multiplexers to AI code assistants.',
+      "Sharing my essential developer tools that 10x'd my productivity. From terminal multiplexers to AI code assistants.",
     source: 'producthunt',
     date: '2026-01-27T11:00:00',
     author: 'senior_dev',
@@ -186,10 +199,12 @@ const allAlertsResults = [
       upvotes: 412,
       comments: 89,
     },
+    metadata: {},
   },
   {
     id: 'reddit_ecomm456',
     source_id: 'ecomm456',
+    result_type: 'post',
     title: 'E-commerce platforms comparison for small business',
     content:
       'Comparing Shopify, WooCommerce, and BigCommerce for my small business. Which platform offers the best value?',
@@ -207,9 +222,10 @@ const allAlertsResults = [
   {
     id: 'hackernews_remote789',
     source_id: 'remote789',
+    result_type: 'story',
     title: 'The future of remote work in 2026',
     content:
-      'Remote work trends are shifting. Companies are finding the right balance between remote and in-office. Here\'s what the data shows.',
+      "Remote work trends are shifting. Companies are finding the right balance between remote and in-office. Here's what the data shows.",
     source: 'hackernews',
     date: '2026-01-25T09:45:00',
     author: 'hr_director',
@@ -217,6 +233,7 @@ const allAlertsResults = [
       upvotes: 223,
       comments: 67,
     },
+    metadata: {},
   },
 ]
 
@@ -371,7 +388,9 @@ watch(
               Smart Alerts
             </router-link>
             <ChevronRight :size="14" class="text-tertiary" />
-            <span class="text-primary font-medium truncate max-w-[200px]">{{ breadcrumbTitle }}</span>
+            <span class="text-primary font-medium truncate max-w-[200px]">{{
+              breadcrumbTitle
+            }}</span>
           </div>
 
           <!-- Canvas Toggle Button -->

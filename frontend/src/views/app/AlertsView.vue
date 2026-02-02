@@ -411,7 +411,7 @@ function handleAlertClick(alertId: number) {
           :class="{ 'border-b-0': index === paginatedAlerts.length - 1 }"
           @click="handleAlertClick(alert.id)"
         >
-          <div class="flex items-start justify-between gap-4 mb-3">
+          <div class="flex items-start justify-between gap-4">
             <!-- Status Indicator + Name -->
             <div class="flex items-center gap-3 flex-1 min-w-0">
               <!-- Pulsing Status Indicator with Ripple -->
@@ -600,16 +600,6 @@ function handleAlertClick(alertId: number) {
         </button>
       </div>
     </div>
-
-    <!-- Create Alert Modal -->
-    <CreateAlertModal
-      v-model:open="createAlertModalOpen"
-      mode="keyword"
-      query="saas marketing tools"
-      :keywords="['saas', 'marketing', 'tools']"
-      :search-sources="['reddit', 'twitter', 'hackernews']"
-      @alert-created="handleAlertCreated"
-    />
 
     <!-- Toast Notifications -->
     <ToastContainer />
