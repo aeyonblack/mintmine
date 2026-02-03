@@ -42,6 +42,12 @@ const router = createRouter({
       props: true,
     },
     {
+      path: '/app/alerts/:alertId/runs/:runId',
+      name: 'app-run-detail',
+      component: () => import('../views/app/RunDetailView.vue'),
+      props: true,
+    },
+    {
       path: '/app/library',
       name: 'app-library',
       component: () => import('../views/app/LibraryView.vue'),
