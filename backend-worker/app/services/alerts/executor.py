@@ -113,26 +113,27 @@ async def _execute_alert_async(celery_task, alert_id: str):
             _create_no_results_run(db, alert, start_time)
             return None
 
-        # 4. Rank and filter results
-        ranked_results = _rank_results(new_results, max_results=50)
+        # 4. Rank results for notification (top 10 by engagement × recency)
+        ranked_for_notify = _rank_results(new_results, max_results=10)
 
-        # 5. Create AlertRun record
+        # 5. Create AlertRun record — persist ALL deduplicated results so the
+        #    run-detail view has the full set.  Notifications use only the top-ranked subset.
         execution_time_ms = int((datetime.utcnow() - start_time).total_seconds() * 1000)
         run = AlertRun(
             id=uuid.uuid4(),
             alert_id=alert.id,
             results_found=len(new_results),
-            results_sent=min(len(ranked_results), 10),  # Top 10 sent
+            results_sent=len(ranked_for_notify),
             status="success",
             execution_time_ms=execution_time_ms,
             started_at=start_time,
             completed_at=datetime.utcnow(),
         )
-        run.results = ranked_results
+        run.results = new_results
         db.add(run)
 
         # 6. Update alert's deduplication history
-        alert.last_result_ids = [r.get("id") for r in ranked_results[:100]]
+        alert.last_result_ids = [r.get("id") for r in new_results[:100]]
         alert.total_results_sent += run.results_sent
         alert.last_run_at = datetime.utcnow()
 
@@ -151,7 +152,7 @@ async def _execute_alert_async(celery_task, alert_id: str):
                 alert_id=str(alert.id),
                 run_id=str(run.id),
                 channel=channel,
-                results=ranked_results[:10],  # Send top 10
+                results=ranked_for_notify,
             )
 
         return str(run.id)
