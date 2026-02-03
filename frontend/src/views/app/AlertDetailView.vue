@@ -112,6 +112,11 @@ function formatDuration(ms: number | null): string {
   return `${(ms / 1000).toFixed(1)}s`
 }
 
+function handleRunClick(runId: string) {
+  if (!displayAlert.value) return
+  router.push(`/app/alerts/${displayAlert.value.id}/runs/${runId}`)
+}
+
 // Window resize handler
 function handleResize() {
   windowWidth.value = window.innerWidth
@@ -234,7 +239,8 @@ watch(
             <div
               v-for="run in runs"
               :key="run.id"
-              class="py-4 border-b border-subtle"
+              class="py-4 border-b border-subtle cursor-pointer hover:bg-strata-900/30 transition-colors"
+              @click="handleRunClick(run.id)"
             >
               <div class="flex items-center justify-between gap-4">
                 <!-- Status icon + summary -->
