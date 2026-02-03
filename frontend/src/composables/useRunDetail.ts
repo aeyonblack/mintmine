@@ -28,10 +28,12 @@ export function useRunDetail() {
     'Oldest First',
   ]
 
-  // Canvas state
-  const canvasOpen = ref(false)
-  const canvasWidth = ref(50)
-  const activeCanvasTab = ref('trends')
+  // Canvas state - use reactive() for proper binding
+  const canvasState = ref({
+    open: false,
+    width: 50,
+    activeTab: 'trends',
+  })
 
   const canvasTabs = [
     { id: 'trends', label: 'Trends' },
@@ -107,7 +109,7 @@ export function useRunDetail() {
   }
 
   function toggleCanvas() {
-    canvasOpen.value = !canvasOpen.value
+    canvasState.value.open = !canvasState.value.open
   }
 
   function setSort(sort: string) {
@@ -123,9 +125,16 @@ export function useRunDetail() {
     error,
     currentSort,
     sortOptions,
-    canvasOpen,
-    canvasWidth,
-    activeCanvasTab,
+    // Canvas state - expose both direct ref and computed properties
+    canvasState,
+    canvasOpen: computed(() => canvasState.value.open),
+    canvasWidth: computed(() => canvasState.value.width),
+    activeCanvasTab: computed({
+      get: () => canvasState.value.activeTab,
+      set: (val: string) => {
+        canvasState.value.activeTab = val
+      },
+    }),
     canvasTabs,
     // Computed
     displayAlert,

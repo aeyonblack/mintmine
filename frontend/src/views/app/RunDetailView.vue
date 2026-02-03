@@ -78,8 +78,8 @@ async function handleResultClick(result: any) {
     return
   }
 
-  if (!runDetail.canvasOpen) {
-    runDetail.canvasOpen = true
+  if (!runDetail.canvasOpen.value) {
+    runDetail.canvasState.value.open = true
   }
 
   const itemId = result.source_id || result.id
@@ -121,7 +121,7 @@ watch(
   <!-- Canvas split wrapper - matches SearchView -->
   <div
     class="transition-all duration-500 ease-out"
-    :style="runDetail.canvasOpen && windowWidth >= 1280 ? { marginRight: `${runDetail.canvasWidth}vw` } : {}"
+    :style="runDetail.canvasOpen.value && windowWidth >= 1280 ? { marginRight: `${runDetail.canvasWidth.value}vw` } : {}"
   >
     <AppLayout>
       <!-- Breadcrumbs with Canvas Toggle -->
@@ -153,7 +153,7 @@ watch(
             @click="toggleCanvas"
             class="w-9 h-9 rounded-full flex items-center justify-center transition-all"
             :class="[
-              runDetail.canvasOpen
+              runDetail.canvasOpen.value
                 ? 'bg-strata-800 text-mint'
                 : 'bg-strata-800 hover:bg-strata-700 text-secondary hover:text-primary',
             ]"
@@ -254,7 +254,7 @@ watch(
           v-model:currentSort="runDetail.currentSort"
           :has-results="sortedResults.length > 0"
           :sort-options="SORT_OPTIONS"
-          :canvas-open="runDetail.canvasOpen"
+          :canvas-open="runDetail.canvasOpen.value"
           :hide-canvas-toggle="false"
           @toggle-canvas="toggleCanvas"
         />
@@ -302,9 +302,9 @@ watch(
     <!-- Canvas Panel - matches SearchView -->
     <SearchCanvasPanel
       v-model:activeTab="runDetail.activeCanvasTab"
-      :open="runDetail.canvasOpen"
+      :open="runDetail.canvasOpen.value"
       :window-width="windowWidth"
-      :canvas-width="runDetail.canvasWidth"
+      :canvas-width="runDetail.canvasWidth.value"
       :tabs="runDetail.canvasTabs"
       :search-sources="runDetail.displayAlert?.sources ?? []"
       :search-keywords="runDetail.keywords"
@@ -312,7 +312,7 @@ watch(
       :is-thread-view-active="isThreadViewActive"
       :is-thread-loading="isThreadLoading"
       :thread-error="threadError"
-      @close="runDetail.canvasOpen = false"
+      @close="runDetail.canvasState.value.open = false"
       @thread-back="handleThreadBack"
       @thread-retry="handleThreadRetry"
     />
