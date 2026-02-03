@@ -645,7 +645,7 @@ const handleClickOutside = (event: MouseEvent) => {
 
     <!-- SHARED - Main content -->
     <main class="flex-1 overflow-y-auto bg-base scrollbar-hide">
-      <div class="w-full h-full px-4 lg:px-8 pb-6 max-w-3xl mx-auto">
+      <div class="w-full min-h-full px-4 lg:px-8 pb-6 max-w-3xl mx-auto">
         <!-- Top bar: Sidebar toggle + Breadcrumbs (sticky) -->
         <div class="hidden lg:flex items-center gap-3 sticky top-0 z-10 bg-base pt-4 pb-3">
           <button
