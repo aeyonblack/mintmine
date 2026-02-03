@@ -69,6 +69,62 @@ export async function post<T>(
     }
 }
 
+export async function put<T>(
+    path: string,
+    body: unknown,
+    options: RequestOptions = {}
+): Promise<T> {
+    const { timeout = DEFAULT_TIMEOUT_MS, signal } = options
+    const controller = new AbortController()
+    const timeoutId = setTimeout(() => controller.abort(), timeout)
+
+    try {
+        const response = await fetch(`${API_BASE_URL}${path}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+            signal: signal || controller.signal,
+        })
+
+        clearTimeout(timeoutId)
+
+        if (!response.ok) {
+            throw await parseErrorResponse(response)
+        }
+
+        return await response.json()
+    } catch (error) {
+        clearTimeout(timeoutId)
+        throw normalizeError(error)
+    }
+}
+
+export async function del(
+    path: string,
+    options: RequestOptions = {}
+): Promise<void> {
+    const { timeout = DEFAULT_TIMEOUT_MS, signal } = options
+    const controller = new AbortController()
+    const timeoutId = setTimeout(() => controller.abort(), timeout)
+
+    try {
+        const response = await fetch(`${API_BASE_URL}${path}`, {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            signal: signal || controller.signal,
+        })
+
+        clearTimeout(timeoutId)
+
+        if (!response.ok) {
+            throw await parseErrorResponse(response)
+        }
+    } catch (error) {
+        clearTimeout(timeoutId)
+        throw normalizeError(error)
+    }
+}
+
 // =============================================================================
 // Streaming Support
 // =============================================================================
