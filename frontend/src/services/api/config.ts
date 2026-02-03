@@ -21,4 +21,5 @@ export const ENDPOINTS = {
     searchSources: '/api/search/sources',
     appsSearch: '/api/apps/search',
     reviews: '/api/reviews',
+    alerts: '/api/alerts',
 } as const
