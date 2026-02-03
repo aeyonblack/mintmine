@@ -22,4 +22,7 @@ export const ENDPOINTS = {
     appsSearch: '/api/apps/search',
     reviews: '/api/reviews',
     alerts: '/api/alerts',
+    analyticsKeywords: '/api/analytics/keywords',
+    analyticsFeatures: '/api/analytics/features',
+    threads: '/api/threads',
 } as const

@@ -5,6 +5,7 @@
  */
 import { get, post, put, del, ENDPOINTS } from './api'
 import type { Alert, AlertCreate, AlertRun, AlertUpdate } from '@/types/alert'
+import type { NormalizedResult } from '@/types/search'
 
 export async function listAlerts(enabledOnly = false): Promise<Alert[]> {
   return get<Alert[]>(`${ENDPOINTS.alerts}?enabled_only=${enabledOnly}`)
@@ -32,4 +33,8 @@ export async function testAlert(alertId: string): Promise<{ message: string; ale
 
 export async function getAlertRuns(alertId: string): Promise<AlertRun[]> {
   return get<AlertRun[]>(`${ENDPOINTS.alerts}/${alertId}/runs`)
+}
+
+export async function getRunResults(alertId: string, runId: string): Promise<NormalizedResult[]> {
+  return get<NormalizedResult[]>(`${ENDPOINTS.alerts}/${alertId}/runs/${runId}/results`)
 }

@@ -75,11 +75,13 @@ const totalMentions = computed(() =>
 )
 
 // Modal state
-const createAlertModalOpen = ref(false)
+const alertModalOpen = ref(false)
+const editAlert = ref<Alert | null>(null) // null = create mode, Alert = edit mode
 const { success: showSuccessToast, error: showErrorToast } = useToast()
 
 function handleCreateAlert() {
-  createAlertModalOpen.value = true
+  editAlert.value = null
+  alertModalOpen.value = true
 }
 
 async function handleAlertCreated(payload: any) {
@@ -88,6 +90,15 @@ async function handleAlertCreated(payload: any) {
     showSuccessToast('Alert Created', 'Your new alert is now active')
   } catch (e: unknown) {
     showErrorToast('Failed to create alert', e instanceof Error ? e.message : 'Unknown error')
+  }
+}
+
+async function handleAlertUpdated(alertId: string, payload: any) {
+  try {
+    await alertsStore.update(alertId, payload)
+    showSuccessToast('Alert Updated', 'Changes saved successfully')
+  } catch (e: unknown) {
+    showErrorToast('Failed to update alert', e instanceof Error ? e.message : 'Unknown error')
   }
 }
 
@@ -139,7 +150,11 @@ function toggleMenu(alertId: string, event: MouseEvent) {
 
 function handleEdit(alertId: string) {
   openMenuId.value = null
-  showSuccessToast('Edit Alert', 'Opening edit modal...')
+  const alert = alertsStore.alerts.find((a) => a.id === alertId)
+  if (alert) {
+    editAlert.value = alert
+    alertModalOpen.value = true
+  }
 }
 
 async function handleDelete(alertId: string) {
@@ -413,15 +428,17 @@ function handleAlertClick(alertId: string) {
       </div>
     </div>
 
-    <!-- Create Alert Modal -->
+    <!-- Create / Edit Alert Modal -->
     <CreateAlertModal
-      :open="createAlertModalOpen"
+      :open="alertModalOpen"
+      :alert="editAlert"
       mode="keyword"
-      query=""
-      :keywords="[]"
-      :sources="[]"
-      @close="createAlertModalOpen = false"
+      :query="editAlert?.query ?? ''"
+      :keywords="editAlert ? deriveKeywords(editAlert) : []"
+      :sources="editAlert?.sources ?? []"
+      @close="alertModalOpen = false"
       @create="handleAlertCreated"
+      @update="handleAlertUpdated"
     />
 
     <!-- Toast Notifications -->

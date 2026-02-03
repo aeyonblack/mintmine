@@ -2,6 +2,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { X, Check, ChevronLeft, ChevronRight, ChevronDown, Clock } from 'lucide-vue-next'
 import type { SearchMode } from '@/types/search'
+import type { Alert } from '@/types/alert'
 import RedditIcon from '@/assets/reddit-color-svgrepo-com.svg'
 import ProductHuntIcon from '@/assets/product-hunt-vertical-logo-red.png'
 import WhatsAppIcon from '@/assets/whatsapp-icon-logo-svgrepo-com.svg'
@@ -13,12 +14,16 @@ const props = defineProps<{
   query: string
   keywords: string[]
   sources: string[]
+  alert?: Alert // When provided, modal operates in edit mode
 }>()
 
 const emit = defineEmits<{
   (e: 'close'): void
   (e: 'create', alert: any): void
+  (e: 'update', alertId: string, payload: any): void
 }>()
+
+const isEditing = computed(() => !!props.alert)
 
 // 3-step flow
 const currentStep = ref(1)
@@ -26,6 +31,7 @@ const totalSteps = 3
 
 // Alert state
 const alertName = ref('')
+const queryValue = ref('') // Editable in edit mode; read-only in create mode
 const selectedSources = ref<string[]>([])
 const frequency = ref<'daily' | 'weekly'>('weekly')
 const weekDay = ref<'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday'>('monday')
@@ -79,19 +85,37 @@ watch(
   (isOpen) => {
     if (isOpen) {
       currentStep.value = 1
-      alertName.value = props.query || ''
-      selectedSources.value = props.sources ? [...props.sources] : []
-      frequency.value = 'weekly'
-      weekDay.value = 'monday'
-      dailyTime.value = '09:00'
-      emailEnabled.value = true
-      telegramEnabled.value = false
-      whatsappEnabled.value = false
-      subreddits.value = []
-      subredditInput.value = ''
-      minEngagement.value = null
       dayDropdownOpen.value = false
       timeDropdownOpen.value = false
+
+      if (props.alert) {
+        // Edit mode — pre-fill from existing alert
+        alertName.value = props.alert.name
+        queryValue.value = props.alert.query
+        selectedSources.value = [...props.alert.sources]
+        frequency.value = props.alert.frequency as 'daily' | 'weekly'
+        emailEnabled.value = props.alert.email_enabled
+        telegramEnabled.value = props.alert.telegram_enabled
+        whatsappEnabled.value = props.alert.whatsapp_enabled
+        subreddits.value = props.alert.filters?.subreddits
+          ? [...props.alert.filters.subreddits]
+          : []
+        minEngagement.value = props.alert.filters?.min_engagement ?? null
+      } else {
+        // Create mode — initialise from search context
+        alertName.value = props.query || ''
+        queryValue.value = props.query || ''
+        selectedSources.value = props.sources ? [...props.sources] : []
+        frequency.value = 'weekly'
+        weekDay.value = 'monday'
+        dailyTime.value = '09:00'
+        emailEnabled.value = true
+        telegramEnabled.value = false
+        whatsappEnabled.value = false
+        subreddits.value = []
+        minEngagement.value = null
+      }
+      subredditInput.value = ''
     }
   },
 )
@@ -210,23 +234,36 @@ function handleSubredditKeydown(e: KeyboardEvent) {
   }
 }
 
-function createAlert() {
+function submitAlert() {
   const filters: Record<string, any> = {}
   if (subreddits.value.length > 0) filters.subreddits = subreddits.value
   if (minEngagement.value != null && minEngagement.value > 0) filters.min_engagement = minEngagement.value
 
-  emit('create', {
-    name: alertName.value || props.query || 'My Alert',
-    query: props.query || alertName.value,
-    sources: selectedSources.value,
-    mode: props.mode,
-    frequency: frequency.value,
-    filters,
-    email_enabled: emailEnabled.value,
-    telegram_enabled: telegramEnabled.value,
-    whatsapp_enabled: whatsappEnabled.value,
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-  })
+  if (isEditing.value) {
+    emit('update', props.alert!.id, {
+      name: alertName.value,
+      query: queryValue.value,
+      sources: selectedSources.value,
+      frequency: frequency.value,
+      filters,
+      email_enabled: emailEnabled.value,
+      telegram_enabled: telegramEnabled.value,
+      whatsapp_enabled: whatsappEnabled.value,
+    })
+  } else {
+    emit('create', {
+      name: alertName.value || props.query || 'My Alert',
+      query: queryValue.value || props.query || alertName.value,
+      sources: selectedSources.value,
+      mode: props.mode,
+      frequency: frequency.value,
+      filters,
+      email_enabled: emailEnabled.value,
+      telegram_enabled: telegramEnabled.value,
+      whatsapp_enabled: whatsappEnabled.value,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+    })
+  }
   emit('close')
 }
 
@@ -266,7 +303,7 @@ const selectedDayLabel = computed(
           <!-- Header -->
           <div class="px-6 pt-6 pb-4 border-b border-strata-800">
             <div class="flex items-center justify-between mb-6">
-              <h2 class="text-lg font-semibold text-primary">Create Alert</h2>
+              <h2 class="text-lg font-semibold text-primary">{{ isEditing ? 'Edit Alert' : 'Create Alert' }}</h2>
               <button
                 @click="emit('close')"
                 class="w-8 h-8 rounded-lg hover:bg-strata-800 flex items-center justify-center text-tertiary hover:text-primary transition-colors"
@@ -309,33 +346,42 @@ const selectedDayLabel = computed(
                 />
               </div>
 
-              <!-- Query Display (Read-only) -->
+              <!-- Query / Tracking -->
               <div>
                 <label class="block text-xs font-medium uppercase tracking-wide mb-2"
                   >Tracking</label
                 >
 
-                <!-- Keyword Mode -->
-                <div
-                  v-if="mode === 'keyword'"
-                  class="min-h-[44px] px-3 py-2 bg-strata-850 border border-strata-800 rounded-lg flex flex-wrap gap-2 items-center"
-                >
-                  <span
-                    v-for="(keyword, index) in keywords"
-                    :key="index"
-                    class="inline-flex items-center px-2.5 py-1 bg-strata-800 border border-strata-700 text-tertiary text-xs font-medium rounded-md"
-                  >
-                    {{ keyword }}
-                  </span>
-                </div>
+                <!-- Edit mode: editable textarea -->
+                <textarea
+                  v-if="isEditing"
+                  v-model="queryValue"
+                  rows="2"
+                  placeholder="Keywords separated by semicolons…"
+                  class="w-full px-3 py-2.5 bg-strata-800 border border-strata-700 rounded-lg text-sm text-primary placeholder-tertiary focus:outline-none focus:border-blue-500 transition-colors resize-none"
+                />
 
-                <!-- Conversation Mode -->
-                <div
-                  v-else
-                  class="px-3 py-2.5 bg-strata-850 border border-strata-800 rounded-lg text-sm text-tertiary"
-                >
-                  "{{ query }}"
-                </div>
+                <!-- Create mode: read-only display -->
+                <template v-else>
+                  <div
+                    v-if="mode === 'keyword'"
+                    class="min-h-[44px] px-3 py-2 bg-strata-850 border border-strata-800 rounded-lg flex flex-wrap gap-2 items-center"
+                  >
+                    <span
+                      v-for="(keyword, index) in keywords"
+                      :key="index"
+                      class="inline-flex items-center px-2.5 py-1 bg-strata-800 border border-strata-700 text-tertiary text-xs font-medium rounded-md"
+                    >
+                      {{ keyword }}
+                    </span>
+                  </div>
+                  <div
+                    v-else
+                    class="px-3 py-2.5 bg-strata-850 border border-strata-800 rounded-lg text-sm text-tertiary"
+                  >
+                    "{{ query }}"
+                  </div>
+                </template>
               </div>
 
               <div>
@@ -632,11 +678,11 @@ const selectedDayLabel = computed(
 
               <button
                 v-else
-                @click="createAlert"
+                @click="submitAlert"
                 class="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg text-sm font-medium transition-colors"
               >
                 <Check :size="16" />
-                Create
+                {{ isEditing ? 'Save' : 'Create' }}
               </button>
             </div>
           </div>
