@@ -378,6 +378,33 @@ async def get_run_deliveries(
     return deliveries
 
 
+@router.get("/{alert_id}/runs/{run_id}/results")
+async def get_run_results(
+    alert_id: str, run_id: str, db: Session = Depends(get_db)
+):
+    """
+    Get search results for a specific alert run.
+
+    Returns the persisted NormalizedResult list that was produced
+    when the run executed. Empty list if results were not persisted.
+    """
+    # Verify alert exists
+    alert = db.query(Alert).filter(Alert.id == alert_id).first()
+    if not alert:
+        raise HTTPException(status_code=404, detail="Alert not found")
+
+    # Verify run exists and belongs to this alert
+    run = (
+        db.query(AlertRun)
+        .filter(AlertRun.id == run_id, AlertRun.alert_id == alert_id)
+        .first()
+    )
+    if not run:
+        raise HTTPException(status_code=404, detail="Run not found")
+
+    return run.results or []
+
+
 @router.post("/{alert_id}/test", status_code=status.HTTP_202_ACCEPTED)
 async def test_alert(alert_id: str, db: Session = Depends(get_db)):
     """

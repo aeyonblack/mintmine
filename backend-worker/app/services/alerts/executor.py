@@ -128,6 +128,7 @@ async def _execute_alert_async(celery_task, alert_id: str):
             started_at=start_time,
             completed_at=datetime.utcnow(),
         )
+        run.results = ranked_results
         db.add(run)
 
         # 6. Update alert's deduplication history

@@ -187,6 +187,7 @@ class AlertRun(Base):
     # Execution results
     results_found = Column(Integer, nullable=False)
     results_sent = Column(Integer, nullable=False)
+    results = Column(JSONB, nullable=True)  # Persisted NormalizedResult[] from the search
 
     # Status: success | no_results | error
     status = Column(String(20), nullable=False)
