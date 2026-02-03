@@ -426,7 +426,7 @@ function handleAlertClick(alertId: string) {
         <!-- Pagination Controls -->
         <div
           v-if="totalPages > 1"
-          class="sticky bottom-0 z-10 bg-base/95 backdrop-blur-sm border-t border-strata-800 flex items-center justify-center gap-2 py-4 mt-auto -mx-4 lg:-mx-8 px-4 lg:px-8"
+          class="sticky bottom-0 z-10 bg-base/95 backdrop-blur-sm border-t border-strata-800 flex items-center justify-center gap-2 py-4 mt-auto -mx-4 lg:-ml-20 lg:-mr-8 px-4 lg:px-8"
         >
           <button
             @click="prevPage"

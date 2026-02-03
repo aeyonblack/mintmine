@@ -659,11 +659,11 @@ const handleClickOutside = (event: MouseEvent) => {
           <slot name="breadcrumbs"></slot>
         </div>
 
-        <!-- Page header slot -->
-        <slot name="page-header"></slot>
-
-        <!-- Main content -->
-        <slot></slot>
+        <!-- Content (indented to align with breadcrumb text) -->
+        <div class="lg:pl-12">
+          <slot name="page-header"></slot>
+          <slot></slot>
+        </div>
       </div>
     </main>
 

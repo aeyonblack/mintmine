@@ -1,7 +1,15 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount, provide, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { PanelRight, ChevronRight, CheckCircle, Clock, XCircle, ChevronDown, Check } from 'lucide-vue-next'
+import {
+  PanelRight,
+  ChevronRight,
+  CheckCircle,
+  Clock,
+  XCircle,
+  ChevronDown,
+  Check,
+} from 'lucide-vue-next'
 import AppLayout from '@/layouts/AppLayout.vue'
 import SearchResultsSection from '@/components/search/SearchResultsSection.vue'
 import SearchCanvasPanel from '@/components/search/SearchCanvasPanel.vue'
@@ -62,8 +70,14 @@ const windowWidth = ref(window.innerWidth)
 
 // Provide run detail state for canvas panel
 provide('searchResults', displayResults)
-provide('totalResults', computed(() => displayResults.value.length))
-provide('searchQuery', computed(() => displayAlert.value?.query ?? ''))
+provide(
+  'totalResults',
+  computed(() => displayResults.value.length),
+)
+provide(
+  'searchQuery',
+  computed(() => displayAlert.value?.query ?? ''),
+)
 provide('threadDetail', threadDetail)
 provide('isThreadViewActive', isThreadViewActive)
 provide('isThreadLoading', isThreadLoading)
@@ -151,14 +165,11 @@ onBeforeUnmount(() => {
   document.removeEventListener('click', handleClickOutside)
 })
 
-watch(
-  [() => route.params.alertId, () => route.params.runId],
-  ([newAlertId, newRunId]) => {
-    if (newAlertId && newRunId) {
-      fetchRunDetail(newAlertId as string, newRunId as string)
-    }
-  },
-)
+watch([() => route.params.alertId, () => route.params.runId], ([newAlertId, newRunId]) => {
+  if (newAlertId && newRunId) {
+    fetchRunDetail(newAlertId as string, newRunId as string)
+  }
+})
 </script>
 
 <template>
@@ -222,7 +233,9 @@ watch(
       <!-- Error state -->
       <div v-else-if="runError" class="flex flex-col min-h-full max-w-5xl mx-auto px-2 md:px-0">
         <div class="flex flex-col items-center justify-center py-16 px-4 text-center flex-1">
-          <div class="w-16 h-16 rounded-full bg-strata-850 border border-strata-800 flex items-center justify-center mb-4">
+          <div
+            class="w-16 h-16 rounded-full bg-strata-850 border border-strata-800 flex items-center justify-center mb-4"
+          >
             <XCircle :size="28" class="text-error" />
           </div>
           <h3 class="text-base font-medium text-primary mb-1">Failed to load run</h3>
@@ -231,42 +244,52 @@ watch(
       </div>
 
       <!-- Run content -->
-      <div v-else-if="displayRun && displayAlert" class="flex flex-col min-h-full max-w-5xl mx-auto px-2 md:px-0">
-
+      <div
+        v-else-if="displayRun && displayAlert"
+        class="flex flex-col min-h-full max-w-5xl mx-auto px-2 md:px-0"
+      >
         <!-- Header block -->
         <div class="mb-5">
-
           <!-- Alert name + status icon -->
           <div class="flex items-center gap-3 mb-3">
-            <CheckCircle v-if="displayRun.status === 'success'" :size="20" class="text-mint shrink-0" />
-            <Clock v-else-if="displayRun.status === 'no_results'" :size="20" class="text-tertiary shrink-0" />
+            <CheckCircle
+              v-if="displayRun.status === 'success'"
+              :size="20"
+              class="text-mint shrink-0"
+            />
+            <Clock
+              v-else-if="displayRun.status === 'no_results'"
+              :size="20"
+              class="text-tertiary shrink-0"
+            />
             <XCircle v-else :size="20" class="text-error shrink-0" />
 
             <div class="min-w-0">
               <h2 class="text-base font-semibold text-primary">{{ displayAlert.name }}</h2>
-              <p class="text-xs text-secondary mt-0.5">
-                <span class="capitalize">{{ displayAlert.frequency }}</span>
-                <span class="text-tertiary mx-1.5">•</span>
-                <span>{{ breadcrumbTitle }}</span>
-                <span v-if="displayRun.execution_time_ms" class="text-tertiary mx-1.5">•</span>
-                <span v-if="displayRun.execution_time_ms">
-                  {{ (displayRun.execution_time_ms / 1000).toFixed(1) }}s
-                </span>
-              </p>
             </div>
+            <span class="text-tertiary mx-1.5">•</span>
+            <p class="text-xs text-secondary mt-0.5">
+              <span class="capitalize">{{ displayAlert.frequency }}</span>
+              <span class="text-tertiary mx-1.5">•</span>
+              <!-- <span>{{ breadcrumbTitle }}</span>
+              <span v-if="displayRun.execution_time_ms" class="text-tertiary mx-1.5">•</span> -->
+              <span v-if="displayRun.execution_time_ms">
+                {{ (displayRun.execution_time_ms / 1000).toFixed(1) }}s
+              </span>
+            </p>
           </div>
 
           <!-- Summary row: Found | Sent | Sources -->
           <div class="flex items-center gap-5 py-2.5">
             <!-- Found -->
             <div class="flex flex-col gap-0.5">
-              <p class="text-xs text-tertiary uppercase tracking-wide">Found</p>
+              <p class="text-xs uppercase tracking-wide">Found</p>
               <p class="text-sm font-semibold text-primary">{{ displayRun.results_found }}</p>
             </div>
 
             <!-- Sent + channel icons -->
             <div class="flex flex-col gap-0.5">
-              <p class="text-xs text-tertiary uppercase tracking-wide">Sent</p>
+              <p class="text-xs uppercase tracking-wide">Sent</p>
               <div class="flex items-center gap-2">
                 <p class="text-sm font-semibold text-primary">{{ displayRun.results_sent }}</p>
                 <DeliveryChannelIcons :channels="channels" size="sm" />
@@ -275,7 +298,7 @@ watch(
 
             <!-- Sources with stacked icons -->
             <div class="flex flex-col gap-0.5">
-              <p class="text-xs text-tertiary uppercase tracking-wide">Sources</p>
+              <p class="text-xs uppercase tracking-wide">Sources</p>
               <StackedSourceIcons :sources="displayAlert.sources" size="sm" />
             </div>
           </div>
@@ -316,7 +339,7 @@ watch(
                 <path d="m21 8-4-4-4 4" />
                 <path d="M17 4v16" />
               </svg>
-              <span class="text-xs font-medium">{{ currentSort }}</span>
+              <span class="text-sm font-medium">{{ currentSort }}</span>
               <ChevronDown :size="12" />
             </button>
 
@@ -342,7 +365,9 @@ watch(
             </Teleport>
           </div>
 
-          <span class="text-xs text-tertiary">{{ sortedResults.length }} result{{ sortedResults.length !== 1 ? 's' : '' }}</span>
+          <span class="text-xs text-tertiary"
+            >{{ sortedResults.length }} result{{ sortedResults.length !== 1 ? 's' : '' }}</span
+          >
         </div>
 
         <!-- Results Section -->
@@ -359,7 +384,9 @@ watch(
 
         <!-- Empty State (no results) -->
         <div v-else class="flex-1 flex flex-col items-center justify-center py-16 px-4 text-center">
-          <div class="w-16 h-16 rounded-full bg-strata-850 border border-strata-800 flex items-center justify-center mb-4">
+          <div
+            class="w-16 h-16 rounded-full bg-strata-850 border border-strata-800 flex items-center justify-center mb-4"
+          >
             <Clock :size="24" class="text-tertiary" />
           </div>
           <h3 class="text-base font-medium text-primary mb-1">No results in this run</h3>
@@ -376,7 +403,9 @@ watch(
       <!-- Run not found -->
       <div v-else class="flex flex-col min-h-full max-w-5xl mx-auto px-2 md:px-0">
         <div class="flex flex-col items-center justify-center py-16 px-4 text-center flex-1">
-          <div class="w-16 h-16 rounded-full bg-strata-850 border border-strata-800 flex items-center justify-center mb-4">
+          <div
+            class="w-16 h-16 rounded-full bg-strata-850 border border-strata-800 flex items-center justify-center mb-4"
+          >
             <XCircle :size="24" class="text-tertiary" />
           </div>
           <h3 class="text-base font-medium text-primary mb-1">Run not found</h3>
@@ -398,7 +427,7 @@ watch(
       :is-thread-view-active="isThreadViewActive"
       :is-thread-loading="isThreadLoading"
       :thread-error="threadError"
-      @close="canvasState.value.open = false"
+      @close="canvasState.open = false"
       @thread-back="handleThreadBack"
       @thread-retry="handleThreadRetry"
     />
