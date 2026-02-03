@@ -35,14 +35,14 @@
 
 ### Key Design Decisions
 
-| Decision | Choice | Rationale |
-|----------|--------|-----------|
-| **Task Queue** | Celery + Redis | See detailed analysis below |
-| **Scheduler** | Celery Beat + Database | Built-in, reliable, supports dynamic schedules |
-| **Database** | PostgreSQL (existing) | Already using it, ACID guarantees |
-| **Notification Abstraction** | Strategy Pattern | Clean interface for multiple channels |
-| **Deduplication** | Bloom Filter + DB | Fast lookups, memory efficient |
-| **Monitoring** | Sentry + Custom Metrics | Error tracking + business metrics |
+| Decision                     | Choice                  | Rationale                                      |
+| ---------------------------- | ----------------------- | ---------------------------------------------- |
+| **Task Queue**               | Celery + Redis          | See detailed analysis below                    |
+| **Scheduler**                | Celery Beat + Database  | Built-in, reliable, supports dynamic schedules |
+| **Database**                 | PostgreSQL (existing)   | Already using it, ACID guarantees              |
+| **Notification Abstraction** | Strategy Pattern        | Clean interface for multiple channels          |
+| **Deduplication**            | Bloom Filter + DB       | Fast lookups, memory efficient                 |
+| **Monitoring**               | Sentry + Custom Metrics | Error tracking + business metrics              |
 
 ### Architecture at a Glance
 
@@ -97,24 +97,25 @@ This is the most important infrastructure decision. Let's examine it thoroughly.
 
 ### Comparison Matrix
 
-| Criteria | Redis | RabbitMQ | Winner |
-|----------|-------|----------|--------|
-| **Setup Complexity** | ⭐⭐⭐⭐⭐ Simple | ⭐⭐⭐ Moderate | Redis |
-| **Durability** | ⭐⭐ Weak (in-memory) | ⭐⭐⭐⭐⭐ Strong (disk) | RabbitMQ |
-| **Performance** | ⭐⭐⭐⭐⭐ ~100k msg/sec | ⭐⭐⭐⭐ ~50k msg/sec | Redis |
-| **Operational Overhead** | ⭐⭐⭐⭐⭐ Low | ⭐⭐⭐ Moderate | Redis |
-| **Memory Usage** | ⭐⭐⭐⭐ Low | ⭐⭐⭐ Higher | Redis |
-| **Observability** | ⭐⭐⭐ Basic | ⭐⭐⭐⭐⭐ Excellent (UI) | RabbitMQ |
-| **Advanced Routing** | ⭐⭐ Limited | ⭐⭐⭐⭐⭐ Extensive | RabbitMQ |
-| **Dead Letter Queue** | ⭐⭐ Manual | ⭐⭐⭐⭐⭐ Built-in | RabbitMQ |
-| **Cost** | ⭐⭐⭐⭐⭐ $50/mo | ⭐⭐⭐ $100/mo | Redis |
-| **Already in Stack** | ✅ Yes (cache) | ❌ No | Redis |
+| Criteria                 | Redis                    | RabbitMQ                  | Winner   |
+| ------------------------ | ------------------------ | ------------------------- | -------- |
+| **Setup Complexity**     | ⭐⭐⭐⭐⭐ Simple        | ⭐⭐⭐ Moderate           | Redis    |
+| **Durability**           | ⭐⭐ Weak (in-memory)    | ⭐⭐⭐⭐⭐ Strong (disk)  | RabbitMQ |
+| **Performance**          | ⭐⭐⭐⭐⭐ ~100k msg/sec | ⭐⭐⭐⭐ ~50k msg/sec     | Redis    |
+| **Operational Overhead** | ⭐⭐⭐⭐⭐ Low           | ⭐⭐⭐ Moderate           | Redis    |
+| **Memory Usage**         | ⭐⭐⭐⭐ Low             | ⭐⭐⭐ Higher             | Redis    |
+| **Observability**        | ⭐⭐⭐ Basic             | ⭐⭐⭐⭐⭐ Excellent (UI) | RabbitMQ |
+| **Advanced Routing**     | ⭐⭐ Limited             | ⭐⭐⭐⭐⭐ Extensive      | RabbitMQ |
+| **Dead Letter Queue**    | ⭐⭐ Manual              | ⭐⭐⭐⭐⭐ Built-in       | RabbitMQ |
+| **Cost**                 | ⭐⭐⭐⭐⭐ $50/mo        | ⭐⭐⭐ $100/mo            | Redis    |
+| **Already in Stack**     | ✅ Yes (cache)           | ❌ No                     | Redis    |
 
 ### Detailed Analysis
 
 #### Redis Advantages
 
 **1. Already in Infrastructure**
+
 ```python
 # We're already using Redis for:
 # - Bloom filters (deduplication)
@@ -126,6 +127,7 @@ This is the most important infrastructure decision. Let's examine it thoroughly.
 ```
 
 **2. Simplicity**
+
 ```yaml
 # docker-compose.yml (Redis only)
 redis:
@@ -143,7 +145,7 @@ vs.
 rabbitmq:
   image: rabbitmq:3-management
   ports:
-    - "5672:5672"   # AMQP
+    - "5672:5672" # AMQP
     - "15672:15672" # Management UI
   environment:
     RABBITMQ_DEFAULT_USER: admin
@@ -153,12 +155,14 @@ rabbitmq:
 ```
 
 **3. Performance**
+
 - Redis: 100,000+ messages/sec (single-threaded)
 - RabbitMQ: 50,000 messages/sec (with persistence)
 - Our load: 200 tasks/minute peak = 3.3 tasks/sec
 - **Both are massive overkill**, but Redis is simpler
 
 **4. Lower Operational Overhead**
+
 ```bash
 # Redis monitoring
 redis-cli INFO stats
@@ -171,6 +175,7 @@ rabbitmqctl cluster_status
 ```
 
 **5. Cost**
+
 - Redis Cloud (256 MB): $50/month
 - CloudAMQP (RabbitMQ): $100/month
 - Difference: $600/year saved
@@ -219,6 +224,7 @@ rabbitmqctl cluster_status
 **2. Better Observability**
 
 RabbitMQ Management UI shows:
+
 - Queue depths in real-time
 - Message rates (in/out)
 - Consumer utilization
@@ -226,6 +232,7 @@ RabbitMQ Management UI shows:
 - Connection details
 
 Redis monitoring is basic:
+
 ```bash
 redis-cli INFO stats | grep instantaneous
 # instantaneous_ops_per_sec:42
@@ -264,12 +271,14 @@ def execute_alert(self, alert_id):
 **4. Complex Routing (We Don't Need This)**
 
 RabbitMQ supports:
+
 - Topic exchanges
 - Fanout exchanges
 - Header-based routing
 - Priority queues
 
 Our needs:
+
 - Simple FIFO queue
 - High-priority queue (realtime alerts)
 - That's it
@@ -306,7 +315,7 @@ Our needs:
 **Trigger conditions:**
 
 1. **Scale exceeds 10,000 concurrent tasks**
-   - Redis queue depth > 10k consistently
+   - Redis queue depth > 10aaak consistently
    - Memory pressure on Redis instance
 
 2. **Durability becomes critical**
@@ -390,16 +399,19 @@ def process_payment(user_id, amount):
 If we stick with Redis, here's how to minimize risk:
 
 **1. Redis Persistence (AOF)**
+
 ```conf
 # redis.conf
 appendonly yes
 appendfsync everysec  # Flush to disk every second
 ```
+
 - Worst-case loss: 1 second of tasks
 - Performance hit: ~10% slower writes
 - Recommendation: **Enable this**
 
 **2. Redis Replication**
+
 ```yaml
 # docker-compose.yml
 redis-master:
@@ -409,10 +421,12 @@ redis-replica:
   image: redis:7
   command: redis-server --replicaof redis-master 6379
 ```
+
 - Automatic failover with Redis Sentinel
 - Recommendation: **Enable in production**
 
 **3. Monitoring & Alerts**
+
 ```python
 # Alert if Redis queue depth > 1000
 if redis.llen('celery') > 1000:
@@ -422,9 +436,11 @@ if redis.llen('celery') > 1000:
 if redis.info()['used_memory_pct'] > 80:
     send_ops_alert("Redis memory high!")
 ```
+
 - Recommendation: **Set up day 1**
 
 **4. Graceful Degradation**
+
 ```python
 # If Redis unavailable, write to PostgreSQL queue
 try:
@@ -434,6 +450,7 @@ except RedisConnectionError:
     PendingAlert.create(alert_id=alert_id, retry_at=now())
     logger.error("Redis down, using DB queue fallback")
 ```
+
 - Recommendation: **Implement in Phase 2**
 
 ### Final Recommendation
@@ -459,6 +476,7 @@ REDIS_MAXMEMORY_POLICY = "allkeys-lru"
 ```
 
 **Switch to RabbitMQ if**:
+
 - Scale > 10k concurrent tasks
 - SLA requirements demand 99.99% durability
 - Investors/customers require it
@@ -558,6 +576,7 @@ async def alert_lifecycle():
 **Technology Choice: Celery Beat + PostgreSQL Schedule**
 
 **Why Celery Beat?**
+
 - ✅ Built into Celery ecosystem (we already need Celery for workers)
 - ✅ Supports dynamic schedules (read from DB)
 - ✅ Battle-tested, used by millions of applications
@@ -565,13 +584,13 @@ async def alert_lifecycle():
 
 **Alternatives Considered:**
 
-| Option | Pros | Cons | Verdict |
-|--------|------|------|---------|
-| **Cron jobs** | Simple, OS-level | Hard to scale, no dynamic schedules | ❌ Not flexible |
-| **APScheduler** | Lightweight, Python-native | Requires separate process, less mature | ⚠️ Could work |
-| **AWS EventBridge** | Fully managed, reliable | Vendor lock-in, additional cost | ⚠️ Over-engineering |
-| **Temporal** | Workflow engine, bulletproof | Heavy, complex, overkill | ❌ Too complex |
-| **Celery Beat** | Proven, integrated | Requires Redis/RabbitMQ | ✅ **Winner** |
+| Option              | Pros                         | Cons                                   | Verdict             |
+| ------------------- | ---------------------------- | -------------------------------------- | ------------------- |
+| **Cron jobs**       | Simple, OS-level             | Hard to scale, no dynamic schedules    | ❌ Not flexible     |
+| **APScheduler**     | Lightweight, Python-native   | Requires separate process, less mature | ⚠️ Could work       |
+| **AWS EventBridge** | Fully managed, reliable      | Vendor lock-in, additional cost        | ⚠️ Over-engineering |
+| **Temporal**        | Workflow engine, bulletproof | Heavy, complex, overkill               | ❌ Too complex      |
+| **Celery Beat**     | Proven, integrated           | Requires Redis/RabbitMQ                | ✅ **Winner**       |
 
 **Implementation Strategy:**
 
@@ -907,12 +926,12 @@ class ResultDeduplicator:
 
 **Alternatives Considered:**
 
-| Approach | Pros | Cons | Verdict |
-|----------|------|------|---------|
-| **DB only** | Simple, accurate | Slow for large history | ❌ Too slow |
-| **Bloom filter only** | Ultra fast | False positives possible | ⚠️ Risky |
-| **Hybrid (chosen)** | Fast + accurate | Slightly complex | ✅ **Winner** |
-| **Redis Set** | Fast, accurate | High memory usage | ⚠️ Expensive at scale |
+| Approach              | Pros             | Cons                     | Verdict               |
+| --------------------- | ---------------- | ------------------------ | --------------------- |
+| **DB only**           | Simple, accurate | Slow for large history   | ❌ Too slow           |
+| **Bloom filter only** | Ultra fast       | False positives possible | ⚠️ Risky              |
+| **Hybrid (chosen)**   | Fast + accurate  | Slightly complex         | ✅ **Winner**         |
+| **Redis Set**         | Fast, accurate   | High memory usage        | ⚠️ Expensive at scale |
 
 ---
 
@@ -1469,13 +1488,13 @@ class AlertErrorHandler:
 
 ### Retry Strategies
 
-| Component | Retry Strategy | Max Retries | Backoff |
-|-----------|---------------|-------------|---------|
-| **Alert Execution** | Exponential | 3 | 60s → 300s → 900s |
-| **Email Delivery** | Exponential | 5 | 300s → 900s → 1800s |
-| **Telegram Delivery** | Linear | 3 | 60s → 60s → 60s |
-| **WhatsApp Delivery** | Linear | 3 | 60s → 60s → 60s |
-| **Database Queries** | Immediate | 2 | 0s → 1s |
+| Component             | Retry Strategy | Max Retries | Backoff             |
+| --------------------- | -------------- | ----------- | ------------------- |
+| **Alert Execution**   | Exponential    | 3           | 60s → 300s → 900s   |
+| **Email Delivery**    | Exponential    | 5           | 300s → 900s → 1800s |
+| **Telegram Delivery** | Linear         | 3           | 60s → 60s → 60s     |
+| **WhatsApp Delivery** | Linear         | 3           | 60s → 60s → 60s     |
+| **Database Queries**  | Immediate      | 2           | 0s → 1s             |
 
 ### Dead Letter Queue
 
@@ -1748,15 +1767,15 @@ async def check_alerts_behind() -> bool:
 
 ### Cost Breakdown (Target Scale: 50k users)
 
-| Component | Monthly Cost | Notes |
-|-----------|--------------|-------|
-| **Compute (Celery Workers)** | $200 | 20 vCPUs on AWS EC2/Fly.io |
-| **Redis (Cache + Queue)** | $50 | 4 GB Redis Cloud |
-| **PostgreSQL** | $100 | 100 GB managed PostgreSQL |
-| **SendGrid (Email)** | $80 | 600k emails @ $0.13/1k |
-| **Monitoring (Sentry)** | $30 | Error tracking |
-| **Logs (DataDog)** | $40 | Optional, can use CloudWatch |
-| **Total** | **$500/month** | **$0.01 per user/month** |
+| Component                    | Monthly Cost   | Notes                        |
+| ---------------------------- | -------------- | ---------------------------- |
+| **Compute (Celery Workers)** | $200           | 20 vCPUs on AWS EC2/Fly.io   |
+| **Redis (Cache + Queue)**    | $50            | 4 GB Redis Cloud             |
+| **PostgreSQL**               | $100           | 100 GB managed PostgreSQL    |
+| **SendGrid (Email)**         | $80            | 600k emails @ $0.13/1k       |
+| **Monitoring (Sentry)**      | $30            | Error tracking               |
+| **Logs (DataDog)**           | $40            | Optional, can use CloudWatch |
+| **Total**                    | **$500/month** | **$0.01 per user/month**     |
 
 ### Cost Optimization Strategies
 
@@ -1773,6 +1792,7 @@ async def check_alerts_behind() -> bool:
 ### Phase 1: Core Infrastructure (Week 1-2)
 
 **Goals:**
+
 - Alert creation and scheduling
 - Email delivery only
 - Basic monitoring
@@ -1790,6 +1810,7 @@ async def check_alerts_behind() -> bool:
 ```
 
 **Deliverables:**
+
 - Users can create alerts via API
 - Alerts execute on schedule
 - Email notifications delivered
@@ -1798,6 +1819,7 @@ async def check_alerts_behind() -> bool:
 ### Phase 2: Reliability & UX (Week 3-4)
 
 **Goals:**
+
 - Retry logic and error handling
 - User-facing alert management UI
 - Performance optimization
@@ -1815,6 +1837,7 @@ async def check_alerts_behind() -> bool:
 ```
 
 **Deliverables:**
+
 - Reliable alert execution with retries
 - Users can manage alerts in UI
 - Email templates look professional
@@ -1823,6 +1846,7 @@ async def check_alerts_behind() -> bool:
 ### Phase 3: Multi-Channel (Week 5-6)
 
 **Goals:**
+
 - Telegram and WhatsApp delivery
 - Channel abstraction tested in production
 
@@ -1839,6 +1863,7 @@ async def check_alerts_behind() -> bool:
 ```
 
 **Deliverables:**
+
 - Pro users receive alerts via Telegram/WhatsApp
 - Channel selection works in UI
 - Delivery tracking for all channels
@@ -1846,6 +1871,7 @@ async def check_alerts_behind() -> bool:
 ### Phase 4: Scale & Optimize (Week 7-8)
 
 **Goals:**
+
 - Handle 10x current load
 - Optimize costs
 - Advanced features
@@ -1863,6 +1889,7 @@ async def check_alerts_behind() -> bool:
 ```
 
 **Deliverables:**
+
 - System handles 200k alerts/day
 - Cost per user < $0.01/month
 - Advanced features for power users
@@ -1876,11 +1903,13 @@ async def check_alerts_behind() -> bool:
 **Chosen**: Celery
 
 **Why?**
+
 - ✅ Simpler, mature, well-documented
 - ✅ Python-native, integrates with FastAPI
 - ✅ Lower operational overhead
 
 **Alternative: Temporal**
+
 - ✅ Better for complex workflows
 - ✅ Built-in state management
 - ❌ Heavier, requires separate service
@@ -1895,11 +1924,13 @@ async def check_alerts_behind() -> bool:
 **Chosen**: Push (queue tasks)
 
 **Why?**
+
 - ✅ Decouples components
 - ✅ Easy to scale workers independently
 - ✅ Natural retry mechanism
 
 **Alternative: Pull (workers poll database)**
+
 - ✅ Simpler (no queue)
 - ❌ Less efficient (polling overhead)
 - ❌ Hard to implement backpressure
@@ -1913,11 +1944,13 @@ async def check_alerts_behind() -> bool:
 **Chosen**: Async (queue notification tasks)
 
 **Why?**
+
 - ✅ Faster alert execution
 - ✅ Retry logic per channel
 - ✅ Independent scaling
 
 **Alternative: Sync (send notifications inline)**
+
 - ✅ Simpler code
 - ❌ Slower overall execution
 - ❌ Alert execution blocks on delivery
@@ -1931,11 +1964,13 @@ async def check_alerts_behind() -> bool:
 **Chosen**: Hybrid (Bloom filter + DB)
 
 **Why?**
+
 - ✅ Fast (Redis bloom filter)
 - ✅ Accurate (PostgreSQL backup)
 - ✅ Memory efficient
 
 **Alternative: Redis Set only**
+
 - ✅ Simplest implementation
 - ❌ High memory usage at scale
 - ❌ Data loss if Redis crashes
