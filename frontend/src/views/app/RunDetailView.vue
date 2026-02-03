@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount, provide, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { PanelRight, ChevronRight } from 'lucide-vue-next'
 import AppLayout from '@/layouts/AppLayout.vue'
 import SearchActionBar from '@/components/search/SearchActionBar.vue'
@@ -20,9 +20,26 @@ import type { ThreadSource } from '@/types/thread'
  */
 
 const route = useRoute()
-const router = useRouter()
 const { success: showSuccessToast } = useToast()
-const runDetail = useRunDetail()
+
+// Destructure composable — top-level refs/computeds are auto-unwrapped in templates
+const {
+  displayResults,
+  displayAlert,
+  displayRun,
+  currentSort,
+  canvasState,
+  canvasOpen,
+  canvasWidth,
+  activeCanvasTab,
+  canvasTabs,
+  keywords,
+  breadcrumbTitle,
+  loading,
+  error: runError,
+  fetchRunDetail,
+  toggleCanvas,
+} = useRunDetail()
 
 // Route params
 const alertId = computed(() => route.params.alertId as string)
@@ -44,15 +61,9 @@ const {
 const windowWidth = ref(window.innerWidth)
 
 // Provide run detail state for canvas panel
-provide('searchResults', runDetail.displayResults)
-provide(
-  'totalResults',
-  computed(() => runDetail.displayResults.length),
-)
-provide(
-  'searchQuery',
-  computed(() => runDetail.displayAlert?.query ?? ''),
-)
+provide('searchResults', displayResults)
+provide('totalResults', computed(() => displayResults.value.length))
+provide('searchQuery', computed(() => displayAlert.value?.query ?? ''))
 provide('threadDetail', threadDetail)
 provide('isThreadViewActive', isThreadViewActive)
 provide('isThreadLoading', isThreadLoading)
@@ -60,12 +71,8 @@ provide('threadError', threadError)
 
 // Sorted results
 const sortedResults = computed(() => {
-  return sortResults(runDetail.displayResults, runDetail.currentSort)
+  return sortResults(displayResults.value, currentSort.value)
 })
-
-function toggleCanvas() {
-  runDetail.toggleCanvas()
-}
 
 function handleSaveResult(resultId: string) {
   console.log('Save result:', resultId)
@@ -78,8 +85,8 @@ async function handleResultClick(result: any) {
     return
   }
 
-  if (!runDetail.canvasOpen.value) {
-    runDetail.canvasState.value.open = true
+  if (!canvasOpen.value) {
+    canvasState.value.open = true
   }
 
   const itemId = result.source_id || result.id
@@ -100,7 +107,7 @@ function handleResize() {
 
 onMounted(() => {
   window.addEventListener('resize', handleResize)
-  runDetail.fetchRunDetail(alertId.value, runId.value)
+  fetchRunDetail(alertId.value, runId.value)
 })
 
 onBeforeUnmount(() => {
@@ -111,7 +118,7 @@ watch(
   [() => route.params.alertId, () => route.params.runId],
   ([newAlertId, newRunId]) => {
     if (newAlertId && newRunId) {
-      runDetail.fetchRunDetail(newAlertId as string, newRunId as string)
+      fetchRunDetail(newAlertId as string, newRunId as string)
     }
   },
 )
@@ -121,7 +128,7 @@ watch(
   <!-- Canvas split wrapper - matches SearchView -->
   <div
     class="transition-all duration-500 ease-out"
-    :style="runDetail.canvasOpen.value && windowWidth >= 1280 ? { marginRight: `${runDetail.canvasWidth.value}vw` } : {}"
+    :style="canvasOpen && windowWidth >= 1280 ? { marginRight: `${canvasWidth}vw` } : {}"
   >
     <AppLayout>
       <!-- Breadcrumbs with Canvas Toggle -->
@@ -140,11 +147,11 @@ watch(
               :to="`/app/alerts/${alertId}`"
               class="text-secondary hover:text-primary transition-colors truncate max-w-[150px]"
             >
-              {{ runDetail.displayAlert?.name ?? 'Alert' }}
+              {{ displayAlert?.name ?? 'Alert' }}
             </router-link>
             <ChevronRight :size="14" class="text-tertiary" />
             <span class="text-primary font-medium truncate max-w-[200px]">{{
-              runDetail.breadcrumbTitle
+              breadcrumbTitle
             }}</span>
           </div>
 
@@ -153,7 +160,7 @@ watch(
             @click="toggleCanvas"
             class="w-9 h-9 rounded-full flex items-center justify-center transition-all"
             :class="[
-              runDetail.canvasOpen.value
+              canvasOpen
                 ? 'bg-strata-800 text-mint'
                 : 'bg-strata-800 hover:bg-strata-700 text-secondary hover:text-primary',
             ]"
@@ -170,50 +177,50 @@ watch(
       </template>
 
       <!-- Loading state -->
-      <div v-if="runDetail.loading" class="flex flex-col min-h-full max-w-5xl mx-auto px-2 md:px-0 space-y-6">
+      <div v-if="loading" class="flex flex-col min-h-full max-w-5xl mx-auto px-2 md:px-0 space-y-6">
         <div class="h-10 bg-strata-850 rounded-xl animate-pulse" />
         <div class="h-32 bg-strata-850 rounded-xl animate-pulse" />
         <div class="h-40 bg-strata-850 rounded-xl animate-pulse" />
       </div>
 
       <!-- Error state -->
-      <div v-else-if="runDetail.error" class="flex flex-col min-h-full max-w-5xl mx-auto px-2 md:px-0">
+      <div v-else-if="runError" class="flex flex-col min-h-full max-w-5xl mx-auto px-2 md:px-0">
         <div class="flex flex-col items-center justify-center py-16 px-4 text-center flex-1">
           <div class="w-16 h-16 rounded-full bg-strata-850 border border-strata-800 flex items-center justify-center mb-4">
             <span class="text-2xl">❌</span>
           </div>
           <h3 class="text-base font-medium text-primary mb-1">Failed to load run</h3>
-          <p class="text-sm text-secondary">{{ runDetail.error }}</p>
+          <p class="text-sm text-secondary">{{ runError }}</p>
         </div>
       </div>
 
       <!-- Run content -->
-      <div v-else-if="runDetail.displayRun && runDetail.displayAlert" class="flex flex-col min-h-full max-w-5xl mx-auto px-2 md:px-0">
+      <div v-else-if="displayRun && displayAlert" class="flex flex-col min-h-full max-w-5xl mx-auto px-2 md:px-0">
         <!-- Run Header Section -->
         <div class="space-y-4 mb-6">
           <!-- Alert name + Status Badge -->
           <div class="flex items-start justify-between gap-4">
             <div>
-              <h2 class="text-lg font-semibold text-primary">{{ runDetail.displayAlert.name }}</h2>
+              <h2 class="text-lg font-semibold text-primary">{{ displayAlert.name }}</h2>
               <p class="text-sm text-secondary mt-0.5">
-                <span>{{ runDetail.displayAlert.frequency }}</span>
+                <span>{{ displayAlert.frequency }}</span>
                 <span class="text-tertiary mx-2">•</span>
-                <span>{{ runDetail.breadcrumbTitle }}</span>
-                <span v-if="runDetail.displayRun.execution_time_ms" class="text-tertiary mx-2">•</span>
-                <span v-if="runDetail.displayRun.execution_time_ms" class="text-xs text-tertiary">
-                  {{ (runDetail.displayRun.execution_time_ms / 1000).toFixed(1) }}s
+                <span>{{ breadcrumbTitle }}</span>
+                <span v-if="displayRun.execution_time_ms" class="text-tertiary mx-2">•</span>
+                <span v-if="displayRun.execution_time_ms" class="text-xs text-tertiary">
+                  {{ (displayRun.execution_time_ms / 1000).toFixed(1) }}s
                 </span>
               </p>
             </div>
             <div
               class="px-3 py-1.5 rounded-lg text-sm font-medium shrink-0"
               :class="{
-                'bg-mint/10 text-mint': runDetail.displayRun.status === 'success',
-                'bg-yellow-500/10 text-yellow-500': runDetail.displayRun.status === 'no_results',
-                'bg-error/10 text-error': runDetail.displayRun.status === 'error',
+                'bg-mint/10 text-mint': displayRun.status === 'success',
+                'bg-yellow-500/10 text-yellow-500': displayRun.status === 'no_results',
+                'bg-error/10 text-error': displayRun.status === 'error',
               }"
             >
-              {{ runDetail.displayRun.status === 'success' ? '✓ Success' : runDetail.displayRun.status === 'no_results' ? '— No results' : '✕ Error' }}
+              {{ displayRun.status === 'success' ? '✓ Success' : displayRun.status === 'no_results' ? '— No results' : '✕ Error' }}
             </div>
           </div>
 
@@ -221,26 +228,26 @@ watch(
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div class="px-4 py-3 bg-strata-850 rounded-xl border border-strata-800">
               <p class="text-xs text-tertiary font-medium uppercase tracking-wide mb-1">Found</p>
-              <p class="text-lg font-semibold text-primary">{{ runDetail.displayRun.results_found }}</p>
+              <p class="text-lg font-semibold text-primary">{{ displayRun.results_found }}</p>
             </div>
             <div class="px-4 py-3 bg-strata-850 rounded-xl border border-strata-800">
               <p class="text-xs text-tertiary font-medium uppercase tracking-wide mb-1">Sent</p>
-              <p class="text-lg font-semibold text-primary">{{ runDetail.displayRun.results_sent }}</p>
+              <p class="text-lg font-semibold text-primary">{{ displayRun.results_sent }}</p>
             </div>
             <div class="px-4 py-3 bg-strata-850 rounded-xl border border-strata-800">
               <p class="text-xs text-tertiary font-medium uppercase tracking-wide mb-1">Sources</p>
-              <p class="text-sm font-semibold text-primary">{{ runDetail.displayAlert.sources.join(', ') }}</p>
+              <p class="text-sm font-semibold text-primary">{{ displayAlert.sources.join(', ') }}</p>
             </div>
             <div class="px-4 py-3 bg-strata-850 rounded-xl border border-strata-800">
               <p class="text-xs text-tertiary font-medium uppercase tracking-wide mb-1">Mode</p>
-              <p class="text-sm font-semibold text-primary capitalize">{{ runDetail.displayAlert.mode }}</p>
+              <p class="text-sm font-semibold text-primary capitalize">{{ displayAlert.mode }}</p>
             </div>
           </div>
 
           <!-- Keywords pills -->
-          <div v-if="runDetail.keywords.length > 0" class="flex flex-wrap gap-2">
+          <div v-if="keywords.length > 0" class="flex flex-wrap gap-2">
             <span
-              v-for="(kw, idx) in runDetail.keywords"
+              v-for="(kw, idx) in keywords"
               :key="idx"
               class="inline-flex items-center px-2.5 py-1 bg-strata-800 border border-strata-700 text-primary text-xs font-medium rounded-2xl"
             >
@@ -251,10 +258,10 @@ watch(
 
         <!-- Search Action Bar -->
         <SearchActionBar
-          v-model:currentSort="runDetail.currentSort"
+          v-model:currentSort="currentSort"
           :has-results="sortedResults.length > 0"
           :sort-options="SORT_OPTIONS"
-          :canvas-open="runDetail.canvasOpen.value"
+          :canvas-open="canvasOpen"
           :hide-canvas-toggle="false"
           @toggle-canvas="toggleCanvas"
         />
@@ -264,7 +271,7 @@ watch(
           <SearchResultsSection
             :results="sortedResults"
             :has-searched="true"
-            :keywords="runDetail.keywords"
+            :keywords="keywords"
             :active-result-id="activeResultId"
             @save="handleSaveResult"
             @result-click="handleResultClick"
@@ -279,7 +286,7 @@ watch(
           <h3 class="text-base font-medium text-primary mb-1">No results in this run</h3>
           <p class="text-sm text-secondary max-w-sm">
             {{
-              runDetail.displayRun.status === 'no_results'
+              displayRun.status === 'no_results'
                 ? 'No results matched the alert criteria.'
                 : 'Results data not available.'
             }}
@@ -301,18 +308,18 @@ watch(
 
     <!-- Canvas Panel - matches SearchView -->
     <SearchCanvasPanel
-      v-model:activeTab="runDetail.activeCanvasTab"
-      :open="runDetail.canvasOpen.value"
+      v-model:activeTab="activeCanvasTab"
+      :open="canvasOpen"
       :window-width="windowWidth"
-      :canvas-width="runDetail.canvasWidth.value"
-      :tabs="runDetail.canvasTabs"
-      :search-sources="runDetail.displayAlert?.sources ?? []"
-      :search-keywords="runDetail.keywords"
+      :canvas-width="canvasWidth"
+      :tabs="canvasTabs"
+      :search-sources="displayAlert?.sources ?? []"
+      :search-keywords="keywords"
       :thread-detail="threadDetail"
       :is-thread-view-active="isThreadViewActive"
       :is-thread-loading="isThreadLoading"
       :thread-error="threadError"
-      @close="runDetail.canvasState.value.open = false"
+      @close="canvasState.value.open = false"
       @thread-back="handleThreadBack"
       @thread-retry="handleThreadRetry"
     />
