@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   Plus,
@@ -45,10 +45,6 @@ function deriveChannels(alert: Alert): string[] {
 const filterTab = ref<'all' | 'active' | 'paused'>('all')
 const searchQuery = ref('')
 
-// Pagination state
-const currentPage = ref(1)
-const itemsPerPage = 3
-
 // Filtered alerts
 const filteredAlerts = computed(() => {
   let filtered = alertsStore.alerts
@@ -71,29 +67,6 @@ const filteredAlerts = computed(() => {
 
   return filtered
 })
-
-const paginatedAlerts = computed(() => {
-  const start = (currentPage.value - 1) * itemsPerPage
-  return filteredAlerts.value.slice(start, start + itemsPerPage)
-})
-
-const totalPages = computed(() => Math.ceil(filteredAlerts.value.length / itemsPerPage))
-
-watch([filterTab, searchQuery], () => {
-  currentPage.value = 1
-})
-
-function nextPage() {
-  if (currentPage.value < totalPages.value) currentPage.value++
-}
-
-function prevPage() {
-  if (currentPage.value > 1) currentPage.value--
-}
-
-function goToPage(page: number) {
-  currentPage.value = page
-}
 
 // Stats
 const activeCount = computed(() => alertsStore.alerts.filter((a) => a.enabled).length)
@@ -219,22 +192,13 @@ function handleAlertClick(alertId: string) {
   <AppLayout>
     <!-- Breadcrumbs -->
     <template #breadcrumbs>
-      <div class="flex items-center justify-between gap-1.5 text-sm flex-1">
-        <span class="text-primary font-medium">Smart Alerts</span>
-        <button
-          @click="handleCreateAlert"
-          class="flex items-center gap-1.5 px-3 py-1.5 bg-mint hover:bg-mint-dim text-strata-950 rounded-full transition-all text-xs font-semibold shadow-sm shadow-mint/20"
-        >
-          <Plus :size="14" />
-          <span>New Alert</span>
-        </button>
-      </div>
+      <span class="text-primary font-medium text-sm">Smart Alerts</span>
     </template>
 
     <!-- Main Content -->
-    <div class="space-y-6 min-h-screen flex flex-col">
-      <!-- Filter Bar -->
-      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+    <div class="flex flex-col min-h-full">
+      <!-- Filter Bar (sticky below breadcrumbs) -->
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sticky top-16 z-[9] bg-base pb-4">
         <!-- Tabs -->
         <div class="flex bg-strata-850 rounded-lg p-1 border-strata-800">
           <button
@@ -276,7 +240,7 @@ function handleAlertClick(alertId: string) {
       </div>
 
       <!-- Loading skeleton -->
-      <div v-if="alertsStore.loading" class="space-y-4">
+      <div v-if="alertsStore.loading" class="mt-4 space-y-4">
         <div class="h-12 bg-strata-850 rounded-xl animate-pulse" />
         <div class="h-32 bg-strata-850 rounded-xl animate-pulse" />
         <div class="h-32 bg-strata-850 rounded-xl animate-pulse" />
@@ -285,13 +249,11 @@ function handleAlertClick(alertId: string) {
       <!-- Alerts present -->
       <template v-else-if="filteredAlerts.length > 0">
         <!-- Info Bar -->
-        <div class="flex items-center justify-between px-4 py-3 bg-strata-850 border border-strata-800 rounded-xl">
+        <div class="mt-4 flex items-center justify-between px-4 py-3 bg-strata-850 border border-strata-800 rounded-xl">
           <div class="flex items-center gap-4 text-xs text-secondary">
             <span>{{ activeCount }} active {{ activeCount === 1 ? 'alert' : 'alerts' }}</span>
             <span class="text-tertiary">•</span>
             <span>{{ totalMentions }} total mentions</span>
-            <span class="text-tertiary">•</span>
-            <span>Page {{ currentPage }} of {{ totalPages }}</span>
           </div>
           <button
             @click="router.push('/app/alerts/all')"
@@ -303,13 +265,12 @@ function handleAlertClick(alertId: string) {
         </div>
 
         <!-- Alert List -->
-        <div class="flex-1 flex flex-col">
-        <div class="flex-1">
+        <div class="mt-4 flex-1">
           <div
-            v-for="(alert, index) in paginatedAlerts"
+            v-for="(alert, index) in filteredAlerts"
             :key="alert.id"
             class="group relative py-5 border-b border-subtle transition-all duration-200 hover:bg-elevated/30 cursor-pointer"
-            :class="{ 'border-b-0': index === paginatedAlerts.length - 1 }"
+            :class="{ 'border-b-0': index === filteredAlerts.length - 1 }"
             @click="handleAlertClick(alert.id)"
           >
             <div class="flex items-start justify-between gap-4">
@@ -422,59 +383,10 @@ function handleAlertClick(alertId: string) {
             </div>
           </div>
         </div>
-
-        <!-- Pagination Controls -->
-        <div
-          v-if="totalPages > 1"
-          class="sticky bottom-0 z-10 bg-base/95 backdrop-blur-sm border-t border-strata-800 flex items-center justify-center gap-2 py-4 mt-auto -mx-4 lg:-ml-20 lg:-mr-8 px-4 lg:px-8"
-        >
-          <button
-            @click="prevPage"
-            :disabled="currentPage === 1"
-            class="px-3 py-1.5 rounded-lg text-sm font-medium transition-all"
-            :class="
-              currentPage === 1
-                ? 'text-tertiary cursor-not-allowed'
-                : 'text-secondary hover:text-primary hover:bg-strata-800'
-            "
-          >
-            Previous
-          </button>
-
-          <div class="flex items-center gap-1">
-            <button
-              v-for="page in totalPages"
-              :key="page"
-              @click="goToPage(page)"
-              class="w-8 h-8 rounded-lg text-sm font-medium transition-all"
-              :class="
-                currentPage === page
-                  ? 'bg-mint text-strata-950'
-                  : 'text-secondary hover:text-primary hover:bg-strata-800'
-              "
-            >
-              {{ page }}
-            </button>
-          </div>
-
-          <button
-            @click="nextPage"
-            :disabled="currentPage === totalPages"
-            class="px-3 py-1.5 rounded-lg text-sm font-medium transition-all"
-            :class="
-              currentPage === totalPages
-                ? 'text-tertiary cursor-not-allowed'
-                : 'text-secondary hover:text-primary hover:bg-strata-800'
-            "
-          >
-            Next
-          </button>
-        </div>
-      </div>
       </template>
 
       <!-- Empty State -->
-      <div v-else class="flex-1 flex flex-col items-center justify-center py-16 px-4 text-center">
+      <div v-else class="mt-6 flex-1 flex flex-col items-center justify-center py-16 px-4 text-center">
         <div
           class="w-16 h-16 rounded-full bg-strata-850 border border-strata-800 flex items-center justify-center mb-4"
         >
