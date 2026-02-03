@@ -5,7 +5,7 @@
  */
 
 // Base URL for API requests (can be overridden by environment)
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
 
 // Feature flags
 export const USE_MOCK_DATA = import.meta.env.VITE_USE_MOCK_DATA === 'true'

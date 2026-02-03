@@ -289,10 +289,9 @@ async def update_alert(
 @router.delete("/{alert_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_alert(alert_id: str, db: Session = Depends(get_db)):
     """
-    Delete alert.
+    Delete alert permanently.
 
-    This is a soft delete (sets enabled=false).
-    Historical runs are preserved.
+    Associated runs and deliveries are removed via cascade.
     """
     alert = db.query(Alert).filter(Alert.id == alert_id).first()
 
@@ -301,10 +300,7 @@ async def delete_alert(alert_id: str, db: Session = Depends(get_db)):
 
     # TODO: Verify user owns this alert
 
-    # Soft delete
-    alert.enabled = False
-    alert.updated_at = datetime.utcnow()
-
+    db.delete(alert)
     db.commit()
 
     return None

@@ -6,6 +6,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import type { Alert, AlertCreate, AlertRun, AlertUpdate } from '@/types/alert'
+import { isApiError } from '@/types/api'
 import * as alertsApi from '@/services/alerts'
 
 export const useAlertsStore = defineStore('alerts', () => {
@@ -27,7 +28,7 @@ export const useAlertsStore = defineStore('alerts', () => {
     try {
       alerts.value = await alertsApi.listAlerts()
     } catch (e: unknown) {
-      error.value = e instanceof Error ? e.message : 'Failed to load alerts'
+      error.value = isApiError(e) ? e.message : 'Failed to load alerts'
     } finally {
       loading.value = false
     }
@@ -44,7 +45,7 @@ export const useAlertsStore = defineStore('alerts', () => {
       currentAlert.value = alert
       currentRuns.value = runs
     } catch (e: unknown) {
-      error.value = e instanceof Error ? e.message : 'Failed to load alert'
+      error.value = isApiError(e) ? e.message : 'Failed to load alert'
     } finally {
       detailLoading.value = false
     }

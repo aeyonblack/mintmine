@@ -45,6 +45,13 @@ app.include_router(threads.router)  # Thread detail for deep-dive view
 
 
 
+@app.on_event("startup")
+async def startup():
+    """Create database tables on first boot (idempotent)."""
+    from app.database import init_db
+    init_db()
+
+
 @app.get("/")
 async def root():
     """Root endpoint"""
