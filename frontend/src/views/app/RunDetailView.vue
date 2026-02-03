@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount, provide, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { PanelRight, ChevronRight } from 'lucide-vue-next'
+import { PanelRight, ChevronRight, CheckCircle, Clock, XCircle, ChevronDown, Check } from 'lucide-vue-next'
 import AppLayout from '@/layouts/AppLayout.vue'
-import SearchActionBar from '@/components/search/SearchActionBar.vue'
 import SearchResultsSection from '@/components/search/SearchResultsSection.vue'
 import SearchCanvasPanel from '@/components/search/SearchCanvasPanel.vue'
+import StackedSourceIcons from '@/components/ui/StackedSourceIcons.vue'
+import DeliveryChannelIcons from '@/components/ui/DeliveryChannelIcons.vue'
 import { useToast } from '@/composables/useToast'
 import { useThreadDetail } from '@/composables/useThreadDetail'
 import { useRunDetail } from '@/composables/useRunDetail'
@@ -16,7 +17,6 @@ import type { ThreadSource } from '@/types/thread'
  * Run Detail View
  * Shows results for a specific alert run with thread detail canvas.
  * Isolated state from SearchView and AlertDetailView.
- * Mirrors SearchView split-screen layout and behavior.
  */
 
 const route = useRoute()
@@ -74,6 +74,41 @@ const sortedResults = computed(() => {
   return sortResults(displayResults.value, currentSort.value)
 })
 
+// Delivery channels derived from alert flags
+const channels = computed(() => {
+  if (!displayAlert.value) return []
+  const ch: string[] = []
+  if (displayAlert.value.email_enabled) ch.push('email')
+  if (displayAlert.value.telegram_enabled) ch.push('telegram')
+  if (displayAlert.value.whatsapp_enabled) ch.push('whatsapp')
+  return ch
+})
+
+// Sort dropdown state
+const sortDropdownOpen = ref(false)
+const sortPopupPos = ref({ top: 0, left: 0 })
+const sortButtonRef = ref<HTMLElement | null>(null)
+
+function toggleSortDropdown() {
+  if (!sortButtonRef.value) return
+  if (!sortDropdownOpen.value) {
+    const rect = sortButtonRef.value.getBoundingClientRect()
+    sortPopupPos.value = { top: rect.bottom + 10, left: rect.left }
+  }
+  sortDropdownOpen.value = !sortDropdownOpen.value
+}
+
+function selectSortOption(option: string) {
+  currentSort.value = option
+  sortDropdownOpen.value = false
+}
+
+function handleClickOutside(event: MouseEvent) {
+  if (!(event.target as HTMLElement).closest('.dropdown-sort')) {
+    sortDropdownOpen.value = false
+  }
+}
+
 function handleSaveResult(resultId: string) {
   console.log('Save result:', resultId)
   showSuccessToast('Saved to Library', 'Result saved successfully')
@@ -107,11 +142,13 @@ function handleResize() {
 
 onMounted(() => {
   window.addEventListener('resize', handleResize)
+  document.addEventListener('click', handleClickOutside)
   fetchRunDetail(alertId.value, runId.value)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', handleResize)
+  document.removeEventListener('click', handleClickOutside)
 })
 
 watch(
@@ -125,7 +162,7 @@ watch(
 </script>
 
 <template>
-  <!-- Canvas split wrapper - matches SearchView -->
+  <!-- Canvas split wrapper -->
   <div
     class="transition-all duration-500 ease-out"
     :style="canvasOpen && windowWidth >= 1280 ? { marginRight: `${canvasWidth}vw` } : {}"
@@ -134,7 +171,6 @@ watch(
       <!-- Breadcrumbs with Canvas Toggle -->
       <template #breadcrumbs>
         <div class="flex items-center justify-between gap-3 flex-1">
-          <!-- Breadcrumb Navigation -->
           <div class="flex items-center gap-2 text-sm">
             <router-link
               to="/app/alerts"
@@ -155,7 +191,7 @@ watch(
             }}</span>
           </div>
 
-          <!-- Canvas Toggle Button -->
+          <!-- Canvas Toggle -->
           <button
             @click="toggleCanvas"
             class="w-9 h-9 rounded-full flex items-center justify-center transition-all"
@@ -178,8 +214,8 @@ watch(
 
       <!-- Loading state -->
       <div v-if="loading" class="flex flex-col min-h-full max-w-5xl mx-auto px-2 md:px-0 space-y-6">
-        <div class="h-10 bg-strata-850 rounded-xl animate-pulse" />
-        <div class="h-32 bg-strata-850 rounded-xl animate-pulse" />
+        <div class="h-6 w-48 bg-strata-850 rounded-lg animate-pulse" />
+        <div class="h-12 w-full bg-strata-850 rounded-xl animate-pulse" />
         <div class="h-40 bg-strata-850 rounded-xl animate-pulse" />
       </div>
 
@@ -187,7 +223,7 @@ watch(
       <div v-else-if="runError" class="flex flex-col min-h-full max-w-5xl mx-auto px-2 md:px-0">
         <div class="flex flex-col items-center justify-center py-16 px-4 text-center flex-1">
           <div class="w-16 h-16 rounded-full bg-strata-850 border border-strata-800 flex items-center justify-center mb-4">
-            <span class="text-2xl">❌</span>
+            <XCircle :size="28" class="text-error" />
           </div>
           <h3 class="text-base font-medium text-primary mb-1">Failed to load run</h3>
           <p class="text-sm text-secondary">{{ runError }}</p>
@@ -196,56 +232,56 @@ watch(
 
       <!-- Run content -->
       <div v-else-if="displayRun && displayAlert" class="flex flex-col min-h-full max-w-5xl mx-auto px-2 md:px-0">
-        <!-- Run Header Section -->
-        <div class="space-y-4 mb-6">
-          <!-- Alert name + Status Badge -->
-          <div class="flex items-start justify-between gap-4">
-            <div>
-              <h2 class="text-lg font-semibold text-primary">{{ displayAlert.name }}</h2>
-              <p class="text-sm text-secondary mt-0.5">
-                <span>{{ displayAlert.frequency }}</span>
-                <span class="text-tertiary mx-2">•</span>
+
+        <!-- Header block -->
+        <div class="mb-5">
+
+          <!-- Alert name + status icon -->
+          <div class="flex items-center gap-3 mb-3">
+            <CheckCircle v-if="displayRun.status === 'success'" :size="20" class="text-mint shrink-0" />
+            <Clock v-else-if="displayRun.status === 'no_results'" :size="20" class="text-tertiary shrink-0" />
+            <XCircle v-else :size="20" class="text-error shrink-0" />
+
+            <div class="min-w-0">
+              <h2 class="text-base font-semibold text-primary">{{ displayAlert.name }}</h2>
+              <p class="text-xs text-secondary mt-0.5">
+                <span class="capitalize">{{ displayAlert.frequency }}</span>
+                <span class="text-tertiary mx-1.5">•</span>
                 <span>{{ breadcrumbTitle }}</span>
-                <span v-if="displayRun.execution_time_ms" class="text-tertiary mx-2">•</span>
-                <span v-if="displayRun.execution_time_ms" class="text-xs text-tertiary">
+                <span v-if="displayRun.execution_time_ms" class="text-tertiary mx-1.5">•</span>
+                <span v-if="displayRun.execution_time_ms">
                   {{ (displayRun.execution_time_ms / 1000).toFixed(1) }}s
                 </span>
               </p>
             </div>
-            <div
-              class="px-3 py-1.5 rounded-lg text-sm font-medium shrink-0"
-              :class="{
-                'bg-mint/10 text-mint': displayRun.status === 'success',
-                'bg-yellow-500/10 text-yellow-500': displayRun.status === 'no_results',
-                'bg-error/10 text-error': displayRun.status === 'error',
-              }"
-            >
-              {{ displayRun.status === 'success' ? '✓ Success' : displayRun.status === 'no_results' ? '— No results' : '✕ Error' }}
-            </div>
           </div>
 
-          <!-- Run metadata cards -->
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div class="px-4 py-3 bg-strata-850 rounded-xl border border-strata-800">
-              <p class="text-xs text-tertiary font-medium uppercase tracking-wide mb-1">Found</p>
-              <p class="text-lg font-semibold text-primary">{{ displayRun.results_found }}</p>
+          <!-- Summary row: Found | Sent | Sources -->
+          <div class="flex items-center gap-5 py-2.5">
+            <!-- Found -->
+            <div class="flex flex-col gap-0.5">
+              <p class="text-xs text-tertiary uppercase tracking-wide">Found</p>
+              <p class="text-sm font-semibold text-primary">{{ displayRun.results_found }}</p>
             </div>
-            <div class="px-4 py-3 bg-strata-850 rounded-xl border border-strata-800">
-              <p class="text-xs text-tertiary font-medium uppercase tracking-wide mb-1">Sent</p>
-              <p class="text-lg font-semibold text-primary">{{ displayRun.results_sent }}</p>
+
+            <!-- Sent + channel icons -->
+            <div class="flex flex-col gap-0.5">
+              <p class="text-xs text-tertiary uppercase tracking-wide">Sent</p>
+              <div class="flex items-center gap-2">
+                <p class="text-sm font-semibold text-primary">{{ displayRun.results_sent }}</p>
+                <DeliveryChannelIcons :channels="channels" size="sm" />
+              </div>
             </div>
-            <div class="px-4 py-3 bg-strata-850 rounded-xl border border-strata-800">
-              <p class="text-xs text-tertiary font-medium uppercase tracking-wide mb-1">Sources</p>
-              <p class="text-sm font-semibold text-primary">{{ displayAlert.sources.join(', ') }}</p>
-            </div>
-            <div class="px-4 py-3 bg-strata-850 rounded-xl border border-strata-800">
-              <p class="text-xs text-tertiary font-medium uppercase tracking-wide mb-1">Mode</p>
-              <p class="text-sm font-semibold text-primary capitalize">{{ displayAlert.mode }}</p>
+
+            <!-- Sources with stacked icons -->
+            <div class="flex flex-col gap-0.5">
+              <p class="text-xs text-tertiary uppercase tracking-wide">Sources</p>
+              <StackedSourceIcons :sources="displayAlert.sources" size="sm" />
             </div>
           </div>
 
           <!-- Keywords pills -->
-          <div v-if="keywords.length > 0" class="flex flex-wrap gap-2">
+          <div v-if="keywords.length > 0" class="flex flex-wrap gap-1.5 mt-2">
             <span
               v-for="(kw, idx) in keywords"
               :key="idx"
@@ -256,15 +292,58 @@ watch(
           </div>
         </div>
 
-        <!-- Search Action Bar -->
-        <SearchActionBar
-          v-model:currentSort="currentSort"
-          :has-results="sortedResults.length > 0"
-          :sort-options="SORT_OPTIONS"
-          :canvas-open="canvasOpen"
-          :hide-canvas-toggle="false"
-          @toggle-canvas="toggleCanvas"
-        />
+        <!-- Divider + sort row -->
+        <div class="flex items-center justify-between border-t border-subtle pt-3 pb-4">
+          <div class="relative dropdown-sort">
+            <button
+              ref="sortButtonRef"
+              @click.stop="toggleSortDropdown"
+              class="flex items-center gap-1.5 text-secondary hover:text-primary transition-colors"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="m3 16 4 4 4-4" />
+                <path d="M7 20V4" />
+                <path d="m21 8-4-4-4 4" />
+                <path d="M17 4v16" />
+              </svg>
+              <span class="text-xs font-medium">{{ currentSort }}</span>
+              <ChevronDown :size="12" />
+            </button>
+
+            <!-- Sort popup -->
+            <Teleport to="body">
+              <div
+                v-if="sortDropdownOpen"
+                class="dropdown-sort fixed w-52 bg-elevated rounded-2xl shadow-2xl overflow-hidden z-100"
+                :style="{ top: `${sortPopupPos.top}px`, left: `${sortPopupPos.left}px` }"
+              >
+                <div class="p-2 space-y-0.5">
+                  <button
+                    v-for="option in SORT_OPTIONS"
+                    :key="option"
+                    @click.stop="selectSortOption(option)"
+                    class="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary text-secondary"
+                  >
+                    <span class="text-sm flex-1 font-medium">{{ option }}</span>
+                    <Check v-if="currentSort === option" :size="14" class="text-mint shrink-0" />
+                  </button>
+                </div>
+              </div>
+            </Teleport>
+          </div>
+
+          <span class="text-xs text-tertiary">{{ sortedResults.length }} result{{ sortedResults.length !== 1 ? 's' : '' }}</span>
+        </div>
 
         <!-- Results Section -->
         <div v-if="sortedResults.length > 0" class="flex-1">
@@ -281,7 +360,7 @@ watch(
         <!-- Empty State (no results) -->
         <div v-else class="flex-1 flex flex-col items-center justify-center py-16 px-4 text-center">
           <div class="w-16 h-16 rounded-full bg-strata-850 border border-strata-800 flex items-center justify-center mb-4">
-            <span class="text-2xl">📭</span>
+            <Clock :size="24" class="text-tertiary" />
           </div>
           <h3 class="text-base font-medium text-primary mb-1">No results in this run</h3>
           <p class="text-sm text-secondary max-w-sm">
@@ -298,7 +377,7 @@ watch(
       <div v-else class="flex flex-col min-h-full max-w-5xl mx-auto px-2 md:px-0">
         <div class="flex flex-col items-center justify-center py-16 px-4 text-center flex-1">
           <div class="w-16 h-16 rounded-full bg-strata-850 border border-strata-800 flex items-center justify-center mb-4">
-            <span class="text-2xl">🔍</span>
+            <XCircle :size="24" class="text-tertiary" />
           </div>
           <h3 class="text-base font-medium text-primary mb-1">Run not found</h3>
           <p class="text-sm text-secondary">This run doesn't exist.</p>
@@ -306,7 +385,7 @@ watch(
       </div>
     </AppLayout>
 
-    <!-- Canvas Panel - matches SearchView -->
+    <!-- Canvas Panel -->
     <SearchCanvasPanel
       v-model:activeTab="activeCanvasTab"
       :open="canvasOpen"
