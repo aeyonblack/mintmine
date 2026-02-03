@@ -645,9 +645,9 @@ const handleClickOutside = (event: MouseEvent) => {
 
     <!-- SHARED - Main content -->
     <main class="flex-1 overflow-y-auto bg-base scrollbar-hide">
-      <div class="w-full h-full px-4 lg:px-8 py-6 max-w-3xl mx-auto">
-        <!-- Top bar: Sidebar toggle + Breadcrumbs -->
-        <div class="hidden lg:flex items-center gap-3 mb-6">
+      <div class="w-full h-full px-4 lg:px-8 pb-6 max-w-3xl mx-auto">
+        <!-- Top bar: Sidebar toggle + Breadcrumbs (sticky) -->
+        <div class="hidden lg:flex items-center gap-3 sticky top-0 z-10 bg-base pt-4 pb-3">
           <button
             @click="toggleLeftSidebar"
             class="p-2 text-secondary hover:text-primary hover:bg-surface-hover rounded-lg transition-all"

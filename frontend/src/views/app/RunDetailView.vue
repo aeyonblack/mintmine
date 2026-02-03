@@ -315,8 +315,8 @@ watch([() => route.params.alertId, () => route.params.runId], ([newAlertId, newR
           </div>
         </div>
 
-        <!-- Divider + sort row -->
-        <div class="flex items-center justify-between border-t border-subtle pt-3 pb-4">
+        <!-- Divider + sort row (sticky below breadcrumbs) -->
+        <div class="flex items-center justify-between border-t border-subtle pt-3 pb-4 sticky top-16 z-[9] bg-base">
           <div class="relative dropdown-sort">
             <button
               ref="sortButtonRef"
