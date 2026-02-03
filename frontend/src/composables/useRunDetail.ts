@@ -86,11 +86,21 @@ export function useRunDetail() {
       currentAlert.value = alert
       currentRun.value = run
 
-      // TODO: Fetch actual results from backend
-      // For now, generate mock results based on the alert and run
-      runResults.value = generateMockRunResults(alert, run)
+      // Generate mock results based on the alert and run
+      // TODO: Replace with actual results from backend `/api/alerts/{alertId}/runs/{runId}/results`
+      const results = generateMockRunResults(alert, run)
+      runResults.value = results
+
+      // Ensure data is set even if results are empty
+      if (!currentAlert.value || !currentRun.value) {
+        throw new Error('Failed to load run data')
+      }
     } catch (e: unknown) {
       error.value = e instanceof Error ? e.message : 'Failed to load run'
+      // Still set empty state to show error UI
+      currentAlert.value = null
+      currentRun.value = null
+      runResults.value = []
     } finally {
       loading.value = false
     }
@@ -133,35 +143,74 @@ export function useRunDetail() {
 /**
  * Generate mock results for a run.
  * TODO: Replace with actual results from backend endpoint once available.
- * Backend should return the actual search results stored for this run.
+ * Backend should return the actual search results stored for this run via:
+ * GET /api/alerts/{alertId}/runs/{runId}/results
  */
 function generateMockRunResults(alert: Alert, run: AlertRun): NormalizedResult[] {
-  if (run.results_found === 0) return []
+  if (run.results_found === 0) {
+    return []
+  }
 
-  // Generate count based on results_found
-  const count = Math.min(run.results_found, 10)
+  // Generate count based on results_found, capped at 20 for display
+  const count = Math.min(run.results_found, 20)
   const results: NormalizedResult[] = []
 
+  // Sample titles for different search types
+  const keywordSamples = {
+    keyword: [
+      'Discussion about ' + alert.query.split(';')[0],
+      'New update in ' + alert.query.split(';')[0],
+      'Best practices for ' + alert.query.split(';')[0],
+      'Question about ' + alert.query.split(';')[0],
+      'Review of ' + alert.query.split(';')[0],
+    ],
+    conversation: [
+      'How do you approach ' + alert.query.substring(0, 30) + '?',
+      'What are your thoughts on ' + alert.query.substring(0, 30) + '?',
+      'Discussion: ' + alert.query.substring(0, 40),
+      alert.query.substring(0, 50),
+    ],
+    review_mining: [
+      'User feedback on ' + alert.query,
+      'App store reviews for ' + alert.query,
+      'Rating analysis for ' + alert.query,
+    ],
+  }
+
+  const samples = keywordSamples[alert.mode] || keywordSamples.keyword
+  const sources = alert.sources.length > 0 ? alert.sources : ['reddit']
+
   for (let i = 0; i < count; i++) {
-    const sources = alert.sources
-    const source = sources[i % sources.length] || 'reddit'
-    const timestamp = new Date(run.started_at)
-    timestamp.setHours(timestamp.getHours() - Math.floor(Math.random() * 24))
+    const source = sources[i % sources.length]
+    const baseTime = new Date(run.started_at)
+    // Vary timestamps around run start time
+    const resultTime = new Date(baseTime.getTime() - Math.random() * 72 * 60 * 60 * 1000)
+
+    const resultType =
+      source === 'reddit'
+        ? 'post'
+        : source === 'hackernews'
+          ? 'story'
+          : source === 'producthunt'
+            ? 'product'
+            : 'post'
 
     results.push({
-      id: `${source}_mock_${run.id}_${i}`,
-      source_id: `mock_${run.id}_${i}`,
-      result_type: source === 'reddit' ? 'post' : source === 'hackernews' ? 'story' : 'product',
-      title: `Mock result from run ${i + 1}`,
-      content: `This is a placeholder result. In production, actual search results from the ${source} source would be displayed here.`,
+      id: `${source}_${run.id}_${i}`,
+      source_id: `run_${run.id}_item_${i}`,
+      result_type: resultType as any,
+      title: samples[i % samples.length] + ` (${i + 1})`,
+      content:
+        `This is a mock result from the alert run. In production, this would be the actual content from the ${source} source that matched the search criteria "${alert.query}". ` +
+        `Mock result ${i + 1} of ${count} total results found in this run.`,
       source: source as any,
-      date: timestamp.toISOString(),
+      date: resultTime.toISOString(),
       author: `user_${i}`,
       engagement: {
-        upvotes: Math.floor(Math.random() * 500),
+        upvotes: Math.floor(Math.random() * 500) + 1,
         comments: Math.floor(Math.random() * 100),
       },
-      metadata: {},
+      metadata: source === 'reddit' ? { subreddit: 'AskReddit' } : {},
     })
   }
 

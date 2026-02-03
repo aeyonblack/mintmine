@@ -149,34 +149,19 @@ watch(
     :style="canvasOpen && windowWidth >= 1280 ? { marginRight: `${canvasWidth}vw` } : {}"
   >
     <AppLayout>
-      <!-- Breadcrumbs with Canvas Toggle -->
+      <!-- Breadcrumbs -->
       <template #breadcrumbs>
-        <div class="flex items-center justify-between gap-3 flex-1">
-          <div class="flex items-center gap-2 text-sm">
-            <router-link
-              to="/app/alerts"
-              class="text-secondary hover:text-primary transition-colors"
-            >
-              Smart Alerts
-            </router-link>
-            <ChevronRight :size="14" class="text-tertiary" />
-            <span class="text-primary font-medium truncate max-w-[200px]">{{
-              breadcrumbTitle
-            }}</span>
-          </div>
-
-          <button
-            @click="toggleCanvas"
-            class="w-9 h-9 rounded-full flex items-center justify-center transition-all"
-            :class="[
-              canvasOpen
-                ? 'bg-strata-800 text-mint'
-                : 'bg-strata-800 hover:bg-strata-700 text-secondary hover:text-primary',
-            ]"
-            aria-label="Toggle canvas"
+        <div class="flex items-center gap-2 text-sm">
+          <router-link
+            to="/app/alerts"
+            class="text-secondary hover:text-primary transition-colors"
           >
-            <PanelRight :size="18" />
-          </button>
+            Smart Alerts
+          </router-link>
+          <ChevronRight :size="14" class="text-tertiary" />
+          <span class="text-primary font-medium truncate max-w-[200px]">{{
+            breadcrumbTitle
+          }}</span>
         </div>
       </template>
 
