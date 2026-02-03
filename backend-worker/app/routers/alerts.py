@@ -444,18 +444,16 @@ async def clear_run_history(
     return None
 
 
-@router.post("/{alert_id}/test", status_code=status.HTTP_202_ACCEPTED)
+@router.post("/{alert_id}/test")
 async def test_alert(alert_id: str, db: Session = Depends(get_db)):
     """
-    Test alert by executing it immediately.
+    Test alert by executing it immediately (synchronous).
 
-    Useful for:
-    - Debugging alert configuration
-    - Previewing results before scheduling
-    - Manual trigger
+    Runs the full search → deduplicate → persist pipeline in-line so
+    the caller gets the result right away without needing a Celery worker.
 
     Returns:
-        {"message": "Alert execution enqueued", "alert_id": "..."}
+        {"message": "...", "alert_id": "...", "run_id": "..." | null}
     """
     alert = db.query(Alert).filter(Alert.id == alert_id).first()
 
@@ -464,12 +462,12 @@ async def test_alert(alert_id: str, db: Session = Depends(get_db)):
 
     # TODO: Verify user owns this alert
 
-    # Enqueue execution
-    from app.services.alerts.executor import execute_alert
+    from app.services.alerts.executor import _execute_alert_async
 
-    execute_alert.delay(str(alert.id))
+    run_id = await _execute_alert_async(None, str(alert.id))
 
     return {
-        "message": "Alert execution enqueued",
+        "message": "Alert executed successfully" if run_id else "Alert executed — no new results",
         "alert_id": str(alert.id),
+        "run_id": run_id,
     }

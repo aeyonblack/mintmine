@@ -71,6 +71,7 @@ async def _execute_alert_async(celery_task, alert_id: str):
     Async implementation of alert execution.
 
     Separated from Celery task to allow async/await for I/O operations.
+    celery_task may be None when called directly (e.g. from the /test endpoint).
     """
     db = SessionLocal()
     start_time = datetime.utcnow()
@@ -94,8 +95,8 @@ async def _execute_alert_async(celery_task, alert_id: str):
         except Exception as e:
             logger.error(f"Search failed for alert {alert_id}: {e}")
             _create_failed_run(db, alert, str(e), start_time)
-            # Retry on transient errors
-            if _is_transient_error(e):
+            # Retry on transient errors (only when running inside Celery)
+            if celery_task and _is_transient_error(e):
                 celery_task.retry(exc=e)
             return None
 
