@@ -38,3 +38,7 @@ export async function getAlertRuns(alertId: string): Promise<AlertRun[]> {
 export async function getRunResults(alertId: string, runId: string): Promise<NormalizedResult[]> {
   return get<NormalizedResult[]>(`${ENDPOINTS.alerts}/${alertId}/runs/${runId}/results`)
 }
+
+export async function clearRunHistory(alertId: string, period: string): Promise<void> {
+  return del(`${ENDPOINTS.alerts}/${alertId}/runs?period=${period}`)
+}

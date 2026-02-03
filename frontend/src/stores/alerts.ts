@@ -76,6 +76,17 @@ export const useAlertsStore = defineStore('alerts', () => {
     return alertsApi.testAlert(alertId)
   }
 
+  async function clearHistory(alertId: string, period: string): Promise<void> {
+    await alertsApi.clearRunHistory(alertId, period)
+    // Remove cleared runs from local state (started_at older than cutoff)
+    const cutoff = new Date()
+    const days = { '7d': 7, '30d': 30, '90d': 90 }[period] ?? 30
+    cutoff.setDate(cutoff.getDate() - days)
+    currentRuns.value = currentRuns.value.filter(
+      (r) => new Date(r.started_at) > cutoff,
+    )
+  }
+
   return {
     // State
     alerts,
@@ -91,5 +102,6 @@ export const useAlertsStore = defineStore('alerts', () => {
     update,
     remove,
     test,
+    clearHistory,
   }
 })

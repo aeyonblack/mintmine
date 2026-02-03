@@ -28,7 +28,7 @@ from app.database import get_db
 from app.models.alert import Alert, AlertRun, NotificationDelivery
 from pydantic import BaseModel, Field, validator, field_serializer
 from typing import List, Optional, Dict, Any
-from datetime import datetime
+from datetime import datetime, timedelta
 import uuid
 
 router = APIRouter(prefix="/api/alerts", tags=["alerts"])
@@ -399,6 +399,49 @@ async def get_run_results(
         raise HTTPException(status_code=404, detail="Run not found")
 
     return run.results or []
+
+
+CLEAR_PERIODS = {
+    "7d": 7,
+    "30d": 30,
+    "90d": 90,
+}
+
+
+@router.delete("/{alert_id}/runs", status_code=status.HTTP_204_NO_CONTENT)
+async def clear_run_history(
+    alert_id: str,
+    period: str = "30d",
+    db: Session = Depends(get_db),
+):
+    """
+    Clear run history for an alert within a time window.
+
+    Query params:
+        - period: How far back to clear.  Valid values: 7d, 30d, 90d.
+
+    Deletes matching AlertRun rows; child NotificationDelivery rows
+    are removed automatically via CASCADE on the foreign key.
+    """
+    if period not in CLEAR_PERIODS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid period '{period}'. Must be one of: {list(CLEAR_PERIODS.keys())}",
+        )
+
+    alert = db.query(Alert).filter(Alert.id == alert_id).first()
+    if not alert:
+        raise HTTPException(status_code=404, detail="Alert not found")
+
+    cutoff = datetime.utcnow() - timedelta(days=CLEAR_PERIODS[period])
+
+    db.query(AlertRun).filter(
+        AlertRun.alert_id == alert_id,
+        AlertRun.started_at <= cutoff,
+    ).delete(synchronize_session="fetch")
+
+    db.commit()
+    return None
 
 
 @router.post("/{alert_id}/test", status_code=status.HTTP_202_ACCEPTED)

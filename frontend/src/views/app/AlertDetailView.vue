@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount, watch, provide } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { PanelRight, Trash2, ChevronRight, CheckCircle, XCircle, Clock, Loader } from 'lucide-vue-next'
+import { PanelRight, Trash2, ChevronRight, CheckCircle, XCircle, Clock, Loader, Eraser } from 'lucide-vue-next'
 import AppLayout from '@/layouts/AppLayout.vue'
 import SearchCanvasPanel from '@/components/search/SearchCanvasPanel.vue'
 import { useToast } from '@/composables/useToast'
@@ -94,6 +94,40 @@ async function handleDeleteAlert() {
     }
   }
 }
+
+// Clear history menu
+const clearMenuOpen = ref(false)
+const clearPeriods = [
+  { label: 'Last 7 days', value: '7d' },
+  { label: 'Last 30 days', value: '30d' },
+  { label: 'Last 90 days', value: '90d' },
+]
+
+async function handleClearHistory(period: string) {
+  clearMenuOpen.value = false
+  if (!displayAlert.value) return
+  try {
+    await alertsStore.clearHistory(displayAlert.value.id, period)
+    showSuccessToast('History Cleared', `Runs older than ${period} have been removed`)
+  } catch (e: unknown) {
+    showErrorToast('Failed to clear history', e instanceof Error ? e.message : 'Unknown error')
+  }
+}
+
+function handleClearMenuClickOutside(e: MouseEvent) {
+  const target = e.target as HTMLElement
+  if (!target.closest('.clear-history-menu')) {
+    clearMenuOpen.value = false
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('click', handleClearMenuClickOutside)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('click', handleClearMenuClickOutside)
+})
 
 // Format timestamps
 function formatTime(iso: string | null): string {
@@ -194,14 +228,40 @@ watch(
                 <span>{{ displayAlert.sources.join(', ') }}</span>
               </p>
             </div>
-            <button
-              v-if="!isAllAlerts"
-              @click="handleDeleteAlert"
-              class="flex bg-strata-800 items-center gap-2 px-4 py-2 rounded-xl transition-all hover:bg-strata-700"
-            >
-              <Trash2 :size="16" />
-              <span class="text-sm font-medium">Delete Alert</span>
-            </button>
+            <div v-if="!isAllAlerts" class="flex items-center gap-2">
+              <!-- Clear history dropdown -->
+              <div class="relative clear-history-menu">
+                <button
+                  @click.stop="clearMenuOpen = !clearMenuOpen"
+                  class="flex bg-strata-800 items-center gap-2 px-4 py-2 rounded-xl transition-all hover:bg-strata-700"
+                >
+                  <Eraser :size="16" />
+                  <span class="text-sm font-medium">Clear history</span>
+                </button>
+                <div
+                  v-if="clearMenuOpen"
+                  class="absolute right-0 top-full mt-1.5 w-44 bg-elevated border border-strata-700 rounded-xl shadow-2xl overflow-hidden z-[50] p-1.5"
+                >
+                  <button
+                    v-for="p in clearPeriods"
+                    :key="p.value"
+                    @click="handleClearHistory(p.value)"
+                    class="w-full text-left px-3 py-2 rounded-lg text-sm text-secondary hover:text-primary hover:bg-strata-700 transition-colors"
+                  >
+                    {{ p.label }}
+                  </button>
+                </div>
+              </div>
+
+              <!-- Delete alert -->
+              <button
+                @click="handleDeleteAlert"
+                class="flex bg-strata-800 items-center gap-2 px-4 py-2 rounded-xl transition-all hover:bg-strata-700"
+              >
+                <Trash2 :size="16" />
+                <span class="text-sm font-medium">Delete Alert</span>
+              </button>
+            </div>
           </div>
 
           <!-- Keywords / query pill row -->
