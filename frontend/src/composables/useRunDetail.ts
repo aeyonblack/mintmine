@@ -32,8 +32,8 @@ export function useRunDetail() {
   const canvasState = ref({
     open: false,
     width: 50,
-    activeTab: 'trends',
   })
+  const activeCanvasTab = ref('trends')
 
   const canvasTabs = [
     { id: 'trends', label: 'Trends' },
@@ -129,12 +129,7 @@ export function useRunDetail() {
     canvasState,
     canvasOpen: computed(() => canvasState.value.open),
     canvasWidth: computed(() => canvasState.value.width),
-    activeCanvasTab: computed({
-      get: () => canvasState.value.activeTab,
-      set: (val: string) => {
-        canvasState.value.activeTab = val
-      },
-    }),
+    activeCanvasTab,
     canvasTabs,
     // Computed
     displayAlert,
