@@ -1,0 +1,35 @@
+/**
+ * Alerts Service
+ *
+ * Domain-specific API layer for alert CRUD and execution operations.
+ */
+import { get, post, put, del, ENDPOINTS } from './api'
+import type { Alert, AlertCreate, AlertRun, AlertUpdate } from '@/types/alert'
+
+export async function listAlerts(enabledOnly = false): Promise<Alert[]> {
+  return get<Alert[]>(`${ENDPOINTS.alerts}?enabled_only=${enabledOnly}`)
+}
+
+export async function getAlert(alertId: string): Promise<Alert> {
+  return get<Alert>(`${ENDPOINTS.alerts}/${alertId}`)
+}
+
+export async function createAlert(payload: AlertCreate): Promise<Alert> {
+  return post<Alert>(ENDPOINTS.alerts, payload)
+}
+
+export async function updateAlert(alertId: string, payload: AlertUpdate): Promise<Alert> {
+  return put<Alert>(`${ENDPOINTS.alerts}/${alertId}`, payload)
+}
+
+export async function deleteAlert(alertId: string): Promise<void> {
+  return del(`${ENDPOINTS.alerts}/${alertId}`)
+}
+
+export async function testAlert(alertId: string): Promise<{ message: string; alert_id: string }> {
+  return post(`${ENDPOINTS.alerts}/${alertId}/test`, {})
+}
+
+export async function getAlertRuns(alertId: string): Promise<AlertRun[]> {
+  return get<AlertRun[]>(`${ENDPOINTS.alerts}/${alertId}/runs`)
+}
