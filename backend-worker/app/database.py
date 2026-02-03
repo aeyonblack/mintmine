@@ -56,10 +56,28 @@ def init_db():
     Initialize database tables.
 
     Call this on application startup to create all tables
-    defined in models.
+    defined in models.  Also runs any one-off column migrations
+    that can't be expressed via create_all (which only creates
+    missing tables, never alters existing ones).
     """
     # Import models to register them with Base
     from app.models.alert import Alert, AlertRun, NotificationDelivery
 
     Base.metadata.create_all(bind=engine)
+    _migrate_alert_runs_results()
     print("✅ Database tables created successfully!")
+
+
+def _migrate_alert_runs_results():
+    """Add alert_runs.results JSONB column if it doesn't exist yet."""
+    from sqlalchemy import text
+
+    with engine.connect() as conn:
+        row = conn.execute(text(
+            "SELECT 1 FROM information_schema.columns "
+            "WHERE table_name = 'alert_runs' AND column_name = 'results'"
+        )).first()
+        if row is None:
+            conn.execute(text("ALTER TABLE alert_runs ADD COLUMN results JSONB"))
+            conn.commit()
+            print("✅ Migrated: added alert_runs.results column")
