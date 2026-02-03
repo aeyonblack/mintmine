@@ -1,0 +1,278 @@
+"""
+Notification Task
+
+Celery task for sending notifications via channels.
+
+Flow:
+1. Load alert and run details
+2. Get notifier for channel (via factory)
+3. Format message for channel
+4. Send message to recipient
+5. Record delivery status in database
+
+Design:
+- One task per channel (parallel delivery)
+- Retry on transient failures (3 attempts)
+- Track delivery in NotificationDelivery table
+- Handle both transient and permanent errors gracefully
+
+Example task flow:
+    execute_alert(alert_id)
+    → enqueues send_notification.delay(alert_id, run_id, "email", results)
+    → formats email via EmailNotifier
+    → sends via Resend API
+    → records delivery status
+"""
+
+from app.celery_app import app
+from app.database import SessionLocal
+from app.models.alert import Alert, AlertRun, NotificationDelivery
+from app.services.alerts.notifiers.factory import NotifierFactory
+from app.services.alerts.notifiers.base import (
+    TransientNotificationError,
+    PermanentNotificationError,
+)
+from datetime import datetime
+from typing import List, Dict
+import logging
+import uuid
+import asyncio
+
+logger = logging.getLogger(__name__)
+
+
+@app.task(
+    name="app.services.alerts.notifier.send_notification",
+    bind=True,
+    max_retries=3,
+    default_retry_delay=300,  # 5 minutes
+)
+def send_notification(
+    self,
+    alert_id: str,
+    run_id: str,
+    channel: str,
+    results: List[Dict],
+):
+    """
+    Send notification via specified channel.
+
+    Args:
+        alert_id: UUID of alert
+        run_id: UUID of alert run
+        channel: Channel name (e.g., "email", "telegram")
+        results: List of search results to include
+
+    Returns:
+        Delivery ID if successful, None if failed
+
+    Retry strategy:
+    - TransientError: Retry 3 times with 5-minute delay
+    - PermanentError: Don't retry, mark as failed
+    - Unknown error: Retry (conservative approach)
+
+    This task is called by execute_alert after search completes.
+    """
+    # Run async logic in sync Celery task
+    return asyncio.run(_send_notification_async(self, alert_id, run_id, channel, results))
+
+
+async def _send_notification_async(
+    celery_task,
+    alert_id: str,
+    run_id: str,
+    channel: str,
+    results: List[Dict],
+):
+    """
+    Async implementation of notification sending.
+
+    Separated from Celery task to allow async/await operations.
+    """
+    db = SessionLocal()
+    delivery_id = str(uuid.uuid4())
+    start_time = datetime.utcnow()
+
+    try:
+        # 1. Load alert configuration
+        alert = db.query(Alert).filter(Alert.id == alert_id).first()
+        if not alert:
+            logger.error(f"Alert {alert_id} not found")
+            return None
+
+        # 2. Load alert run
+        run = db.query(AlertRun).filter(AlertRun.id == run_id).first()
+        if not run:
+            logger.error(f"AlertRun {run_id} not found")
+            return None
+
+        # 3. Get recipient based on channel
+        recipient = _get_recipient(alert, channel)
+        if not recipient:
+            logger.warning(f"No recipient configured for channel {channel}")
+            _record_delivery_failure(
+                db, delivery_id, alert_id, run_id, channel, "No recipient configured"
+            )
+            return None
+
+        # 4. Get notifier for channel
+        notifier = NotifierFactory.get_notifier(channel)
+        if not notifier:
+            logger.error(f"Notifier not available for channel: {channel}")
+            _record_delivery_failure(
+                db, delivery_id, alert_id, run_id, channel, "Notifier not available"
+            )
+            return None
+
+        logger.info(
+            f"Sending {channel} notification for alert {alert_id} to {recipient}"
+        )
+
+        # 5. Format message
+        try:
+            message = await notifier.format_message(alert, results)
+        except Exception as e:
+            logger.error(f"Failed to format message: {e}")
+            _record_delivery_failure(
+                db, delivery_id, alert_id, run_id, channel, f"Format error: {str(e)}"
+            )
+            return None
+
+        # 6. Send message
+        try:
+            provider_message_id = await notifier.send(message, recipient)
+
+            # 7. Record successful delivery
+            delivery = NotificationDelivery(
+                id=uuid.UUID(delivery_id),
+                alert_run_id=uuid.UUID(run_id),
+                channel=channel,
+                status="sent",
+                provider_id=provider_message_id,
+                sent_at=datetime.utcnow(),
+            )
+            db.add(delivery)
+            db.commit()
+
+            logger.info(
+                f"Notification sent successfully: {channel} → {recipient} "
+                f"(delivery_id={delivery_id}, provider_id={provider_message_id})"
+            )
+
+            return delivery_id
+
+        except TransientNotificationError as e:
+            # Transient error: network issue, rate limit, etc.
+            logger.warning(f"Transient error sending notification: {e}")
+            _record_delivery_failure(
+                db,
+                delivery_id,
+                alert_id,
+                run_id,
+                channel,
+                f"Transient error: {str(e)}",
+            )
+
+            # Retry if notifier supports it
+            if notifier.supports_retry():
+                logger.info(f"Retrying notification (attempt {celery_task.request.retries + 1}/3)")
+                celery_task.retry(exc=e)
+            return None
+
+        except PermanentNotificationError as e:
+            # Permanent error: invalid recipient, blocked, etc.
+            logger.error(f"Permanent error sending notification: {e}")
+            _record_delivery_failure(
+                db,
+                delivery_id,
+                alert_id,
+                run_id,
+                channel,
+                f"Permanent error: {str(e)}",
+            )
+            # Don't retry
+            return None
+
+        except Exception as e:
+            # Unknown error: treat as transient (conservative)
+            logger.error(f"Unknown error sending notification: {e}")
+            _record_delivery_failure(
+                db, delivery_id, alert_id, run_id, channel, f"Unknown error: {str(e)}"
+            )
+
+            # Retry
+            celery_task.retry(exc=e)
+            return None
+
+    except Exception as e:
+        logger.error(f"Fatal error in send_notification: {e}")
+        db.rollback()
+        raise
+
+    finally:
+        db.close()
+
+
+def _get_recipient(alert: Alert, channel: str) -> str:
+    """
+    Get recipient identifier for channel.
+
+    For testing: Uses environment variables.
+    In production: Will get from user profile after auth is implemented.
+
+    Args:
+        alert: Alert model instance
+        channel: Channel name
+
+    Returns:
+        Recipient identifier (email, phone, chat_id, etc.)
+    """
+    import os
+
+    if channel == "email":
+        # For testing: Use env variable
+        # TODO: Get from user.email after auth is implemented
+        return os.getenv("ALERT_RECIPIENT_EMAIL", "tanyamasvitaog@gmail.com")
+
+    elif channel == "telegram":
+        # TODO: Get from user profile after auth
+        return os.getenv("ALERT_TELEGRAM_CHAT_ID")
+
+    elif channel == "whatsapp":
+        # TODO: Get from user profile after auth
+        return os.getenv("ALERT_WHATSAPP_NUMBER")
+
+    else:
+        return None
+
+
+def _record_delivery_failure(
+    db,
+    delivery_id: str,
+    alert_id: str,
+    run_id: str,
+    channel: str,
+    error_message: str,
+):
+    """
+    Record failed delivery in database.
+
+    Used for:
+    - Debugging delivery issues
+    - Monitoring delivery rates
+    - User notifications about failures
+    """
+    try:
+        delivery = NotificationDelivery(
+            id=uuid.UUID(delivery_id),
+            alert_run_id=uuid.UUID(run_id),
+            channel=channel,
+            status="failed",
+            error_message=error_message[:1000],  # Truncate long errors
+            sent_at=datetime.utcnow(),
+        )
+        db.add(delivery)
+        db.commit()
+    except Exception as e:
+        logger.error(f"Failed to record delivery failure: {e}")
+        db.rollback()
