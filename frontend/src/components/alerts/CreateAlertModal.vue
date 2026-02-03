@@ -34,6 +34,11 @@ const emailEnabled = ref(true)
 const telegramEnabled = ref(false)
 const whatsappEnabled = ref(false)
 
+// Filters (Step 1)
+const subreddits = ref<string[]>([])
+const subredditInput = ref('')
+const minEngagement = ref<number | null>(null)
+
 // Dropdown states
 const dayDropdownOpen = ref(false)
 const timeDropdownOpen = ref(false)
@@ -82,6 +87,9 @@ watch(
       emailEnabled.value = true
       telegramEnabled.value = false
       whatsappEnabled.value = false
+      subreddits.value = []
+      subredditInput.value = ''
+      minEngagement.value = null
       dayDropdownOpen.value = false
       timeDropdownOpen.value = false
     }
@@ -180,20 +188,44 @@ function toggleChannel(channelId: string) {
   if (channelId === 'whatsapp') whatsappEnabled.value = !whatsappEnabled.value
 }
 
+// Subreddit tag management
+function addSubreddit() {
+  const value = subredditInput.value.trim().replace(/^r\//, '')
+  if (value && !subreddits.value.includes(value)) {
+    subreddits.value.push(value)
+  }
+  subredditInput.value = ''
+}
+
+function removeSubreddit(index: number) {
+  subreddits.value.splice(index, 1)
+}
+
+function handleSubredditKeydown(e: KeyboardEvent) {
+  if (e.key === 'Enter') {
+    e.preventDefault()
+    addSubreddit()
+  } else if (e.key === 'Backspace' && !subredditInput.value && subreddits.value.length > 0) {
+    subreddits.value.pop()
+  }
+}
+
 function createAlert() {
+  const filters: Record<string, any> = {}
+  if (subreddits.value.length > 0) filters.subreddits = subreddits.value
+  if (minEngagement.value != null && minEngagement.value > 0) filters.min_engagement = minEngagement.value
+
   emit('create', {
-    name: alertName.value || props.query,
-    query: props.query,
-    keywords: props.keywords,
+    name: alertName.value || props.query || 'My Alert',
+    query: props.query || alertName.value,
     sources: selectedSources.value,
+    mode: props.mode,
     frequency: frequency.value,
-    weekDay: frequency.value === 'weekly' ? weekDay.value : null,
-    dailyTime: frequency.value === 'daily' ? dailyTime.value : null,
-    channels: {
-      email: emailEnabled.value,
-      telegram: telegramEnabled.value,
-      whatsapp: whatsappEnabled.value,
-    },
+    filters,
+    email_enabled: emailEnabled.value,
+    telegram_enabled: telegramEnabled.value,
+    whatsapp_enabled: whatsappEnabled.value,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
   })
   emit('close')
 }
@@ -350,6 +382,53 @@ const selectedDayLabel = computed(
                     </div>
                   </button>
                 </div>
+              </div>
+
+              <!-- Subreddit filter (only shown when Reddit is selected) -->
+              <div v-if="selectedSources.includes('reddit')">
+                <label class="block text-xs font-medium uppercase tracking-wide mb-2"
+                  >Subreddits <span class="text-tertiary normal-case font-normal">(optional)</span></label
+                >
+                <div class="min-h-[44px] px-3 py-2 bg-strata-800 border border-strata-700 rounded-lg flex flex-wrap gap-2 items-center">
+                  <span
+                    v-for="(sub, idx) in subreddits"
+                    :key="idx"
+                    class="inline-flex items-center gap-1 px-2 py-0.5 bg-strata-850 border border-strata-700 text-tertiary text-xs font-medium rounded-md"
+                  >
+                    r/{{ sub }}
+                    <button
+                      type="button"
+                      @click="removeSubreddit(idx)"
+                      class="text-tertiary hover:text-primary transition-colors"
+                    >
+                      <X :size="10" />
+                    </button>
+                  </span>
+                  <input
+                    v-model="subredditInput"
+                    type="text"
+                    placeholder="e.g. startups"
+                    class="flex-1 min-w-[80px] bg-transparent border-none outline-none text-sm text-primary placeholder-tertiary"
+                    @keydown="handleSubredditKeydown"
+                    @blur="addSubreddit"
+                  />
+                </div>
+                <p class="text-xs text-tertiary mt-1">Press Enter to add • leave empty to search all</p>
+              </div>
+
+              <!-- Min engagement filter -->
+              <div>
+                <label class="block text-xs font-medium uppercase tracking-wide mb-2"
+                  >Min engagement <span class="text-tertiary normal-case font-normal">(optional)</span></label
+                >
+                <input
+                  v-model.number="minEngagement"
+                  type="number"
+                  min="1"
+                  placeholder="e.g. 5"
+                  class="w-full px-3 py-2.5 bg-strata-800 border border-strata-700 rounded-lg text-sm text-primary placeholder-tertiary focus:outline-none focus:border-blue-500 transition-colors"
+                />
+                <p class="text-xs text-tertiary mt-1">Only include results with at least this many upvotes</p>
               </div>
             </div>
 
