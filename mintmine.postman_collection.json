@@ -1,0 +1,263 @@
+{
+  "info": {
+    "name": "Mintmine API",
+    "description": "Mintmine backend API collection.\n\n**Setup**\n1. Import this collection and the accompanying environment file (`mintmine.postman_environment.json`)\n2. Select the **Mintmine – Local** environment in the top-right dropdown\n3. Make sure the backend is running: `uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload`\n\n**Variable chaining**\n- `Create Alert` automatically writes the new alert's `id` into `{{alertId}}`\n- `Get Runs` automatically writes the first run's `id` into `{{runId}}`\n- Subsequent requests use those variables so you can run the folder top-to-bottom without copy-pasting IDs.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Alerts",
+      "description": "CRUD operations for keyword / conversation / review-mining alerts, plus execution history and manual trigger.",
+      "item": [
+        {
+          "name": "Create Alert",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.id) {",
+                  "  pm.collectionVariables.set('alertId', res.id);",
+                  "  console.log('alertId set to ' + res.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"AI Coding Tools\",\n  \"query\": \"vibe coding; coding agents; claude code\",\n  \"sources\": [\"reddit\", \"hackernews\"],\n  \"mode\": \"keyword\",\n  \"frequency\": \"daily\",\n  \"filters\": {\n    \"time_range\": \"week\",\n    \"min_engagement\": 5\n  },\n  \"email_enabled\": true,\n  \"telegram_enabled\": false,\n  \"whatsapp_enabled\": false,\n  \"timezone\": \"UTC\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/alerts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "alerts"
+              ]
+            },
+            "description": "Creates a new alert.\n\n**Required fields:** `name`, `query`, `sources`\n\n**`mode`** – controls which search pipeline runs:\n| mode | query format |\n|---|---|\n| `keyword` | semicolon-separated keywords e.g. `\"vibe coding; coding agents\"` |\n| `conversation` | natural-language question |\n| `review_mining` | product / topic name |\n\n**`sources`** – one or more of: `reddit`, `hackernews`, `twitter`, `producthunt`\n\n**`frequency`** – `daily`, `weekly`, or `realtime` (15-min polling)\n\nThe response `id` is automatically saved to the `{{alertId}}` variable."
+          },
+          "response": []
+        },
+        {
+          "name": "List Alerts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/alerts?enabled_only=false&skip=0&limit=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "alerts"
+              ],
+              "query": [
+                {
+                  "key": "enabled_only",
+                  "value": "false",
+                  "description": "Return only enabled alerts"
+                },
+                {
+                  "key": "skip",
+                  "value": "0",
+                  "description": "Pagination offset"
+                },
+                {
+                  "key": "limit",
+                  "value": "100",
+                  "description": "Max results"
+                }
+              ]
+            },
+            "description": "Returns all alerts for the current user, sorted by `created_at` descending.\n\nAll three query-params are optional."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Alert",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/alerts/{{alertId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "{{alertId}}"
+              ]
+            },
+            "description": "Returns a single alert by ID.\n\nUses the `{{alertId}}` variable — run **Create Alert** first, or paste an ID directly."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Alert",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"AI Coding Tools – updated\",\n  \"frequency\": \"weekly\",\n  \"email_enabled\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/alerts/{{alertId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "{{alertId}}"
+              ]
+            },
+            "description": "Partial update – every field in the body is optional.\n\nChanging `frequency` or `enabled` recalculates `next_run_at`.\n\nAvailable fields: `name`, `query`, `sources`, `frequency`, `filters`, `enabled`, `email_enabled`, `telegram_enabled`, `whatsapp_enabled`"
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Alert",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/alerts/{{alertId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "{{alertId}}"
+              ]
+            },
+            "description": "**Soft delete** – sets `enabled = false`. Historical runs and deliveries are preserved.\n\nReturns `204 No Content` on success."
+          },
+          "response": []
+        },
+        {
+          "name": "Test Alert",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/alerts/{{alertId}}/test",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "{{alertId}}",
+                "test"
+              ]
+            },
+            "description": "Triggers an immediate execution of the alert — useful for debugging or previewing results without waiting for the next scheduled run.\n\nReturns `202 Accepted` and enqueues the task on Celery. Check **Get Runs** shortly after to see the result."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Runs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const runs = pm.response.json();",
+                  "if (Array.isArray(runs) && runs.length > 0) {",
+                  "  pm.collectionVariables.set('runId', runs[0].id);",
+                  "  console.log('runId set to ' + runs[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/alerts/{{alertId}}/runs?skip=0&limit=50",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "{{alertId}}",
+                "runs"
+              ],
+              "query": [
+                {
+                  "key": "skip",
+                  "value": "0"
+                },
+                {
+                  "key": "limit",
+                  "value": "50"
+                }
+              ]
+            },
+            "description": "Returns the execution history for a single alert, most-recent first.\n\n`status` will be one of: `success`, `no_results`, `error`\n\nThe first run's `id` is automatically saved to `{{runId}}`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Deliveries",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/alerts/{{alertId}}/runs/{{runId}}/deliveries",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "{{alertId}}",
+                "runs",
+                "{{runId}}",
+                "deliveries"
+              ]
+            },
+            "description": "Returns notification delivery records for a specific run.\n\n`status` will be one of: `pending`, `sent`, `delivered`, `opened`, `clicked`, `failed`\n\n`provider_id` is the message ID returned by the provider (e.g. Resend) – useful for debugging delivery issues."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
