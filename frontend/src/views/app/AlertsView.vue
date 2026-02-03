@@ -17,134 +17,29 @@ import ToastContainer from '@/components/ui/ToastContainer.vue'
 import StackedSourceIcons from '@/components/ui/StackedSourceIcons.vue'
 import DeliveryChannelIcons from '@/components/ui/DeliveryChannelIcons.vue'
 import { useToast } from '@/composables/useToast'
+import { useAlertsStore } from '@/stores/alerts'
+import type { Alert } from '@/types/alert'
 
 const router = useRouter()
+const alertsStore = useAlertsStore()
 
-/**
- * Smart Alerts View
- * Monitor important mentions, keywords, and competitor activity
- */
+// Derive keywords from the semicolon-separated query for keyword-mode alerts
+function deriveKeywords(alert: Alert): string[] {
+  if (alert.mode !== 'keyword') return []
+  return alert.query
+    .split(';')
+    .map((k) => k.trim())
+    .filter(Boolean)
+}
 
-// Mock alert data
-const alerts = ref([
-  {
-    id: 1,
-    name: 'SaaS Marketing Mentions',
-    query: 'saas marketing tools',
-    mode: 'keyword' as const,
-    keywords: ['saas', 'marketing', 'tools'],
-    sources: ['reddit', 'hackernews', 'producthunt'],
-    channels: ['email'],
-    frequency: 'daily' as const,
-    nextAlert: '2026-02-02T09:00:00',
-    status: 'active' as const,
-    mentions: 24,
-  },
-  {
-    id: 2,
-    name: 'Competitor Activity',
-    query: 'How does Ahrefs compare to Semrush?',
-    mode: 'conversation' as const,
-    keywords: [],
-    sources: ['reddit', 'producthunt'],
-    channels: ['email', 'whatsapp'],
-    frequency: 'weekly' as const,
-    nextAlert: '2026-02-03T09:00:00',
-    status: 'active' as const,
-    mentions: 12,
-  },
-  {
-    id: 3,
-    name: 'Product Launch Feedback',
-    query: 'new product launch feedback',
-    mode: 'keyword' as const,
-    keywords: ['product', 'launch', 'feedback'],
-    sources: ['reddit', 'hackernews'],
-    channels: ['email', 'telegram'],
-    frequency: 'daily' as const,
-    nextAlert: '2026-02-02T17:00:00',
-    status: 'paused' as const,
-    mentions: 8,
-  },
-  {
-    id: 4,
-    name: 'AI Tools Discussion',
-    query: 'What are the best AI productivity tools?',
-    mode: 'conversation' as const,
-    keywords: [],
-    sources: ['reddit', 'hackernews'],
-    channels: ['email'],
-    frequency: 'daily' as const,
-    nextAlert: '2026-02-02T10:00:00',
-    status: 'active' as const,
-    mentions: 45,
-  },
-  {
-    id: 5,
-    name: 'Customer Pain Points',
-    query: 'customer pain points saas',
-    mode: 'keyword' as const,
-    keywords: ['customer', 'pain', 'points', 'saas'],
-    sources: ['reddit', 'producthunt'],
-    channels: ['email', 'whatsapp'],
-    frequency: 'weekly' as const,
-    nextAlert: '2026-02-04T09:00:00',
-    status: 'active' as const,
-    mentions: 18,
-  },
-  {
-    id: 6,
-    name: 'Startup Funding News',
-    query: 'startup funding seed series',
-    mode: 'keyword' as const,
-    keywords: ['startup', 'funding', 'seed', 'series'],
-    sources: ['hackernews', 'producthunt'],
-    channels: ['telegram'],
-    frequency: 'daily' as const,
-    nextAlert: '2026-02-02T08:00:00',
-    status: 'active' as const,
-    mentions: 31,
-  },
-  {
-    id: 7,
-    name: 'Remote Work Trends',
-    query: 'What are the latest remote work trends?',
-    mode: 'conversation' as const,
-    keywords: [],
-    sources: ['reddit'],
-    channels: ['email'],
-    frequency: 'weekly' as const,
-    nextAlert: '2026-02-05T09:00:00',
-    status: 'paused' as const,
-    mentions: 5,
-  },
-  {
-    id: 8,
-    name: 'Developer Tools Mentions',
-    query: 'developer tools productivity',
-    mode: 'keyword' as const,
-    keywords: ['developer', 'tools', 'productivity'],
-    sources: ['reddit', 'hackernews', 'producthunt'],
-    channels: ['email', 'telegram'],
-    frequency: 'daily' as const,
-    nextAlert: '2026-02-02T12:00:00',
-    status: 'active' as const,
-    mentions: 52,
-  },
-  {
-    id: 9,
-    name: 'E-commerce Platform Reviews',
-    query: 'best ecommerce platforms for small business',
-    mode: 'keyword' as const,
-    keywords: ['ecommerce', 'platform', 'small', 'business'],
-    sources: ['reddit', 'producthunt'],
-    channels: ['email', 'whatsapp'],
-    frequency: 'weekly' as const,
-    nextAlert: '2026-02-06T09:00:00',
-    status: 'active' as const,
-    mentions: 14,
-  },
-])
+// Derive delivery channels from enabled flags
+function deriveChannels(alert: Alert): string[] {
+  const channels: string[] = []
+  if (alert.email_enabled) channels.push('email')
+  if (alert.telegram_enabled) channels.push('telegram')
+  if (alert.whatsapp_enabled) channels.push('whatsapp')
+  return channels
+}
 
 // Filter state
 const filterTab = ref<'all' | 'active' | 'paused'>('all')
@@ -154,59 +49,46 @@ const searchQuery = ref('')
 const currentPage = ref(1)
 const itemsPerPage = 3
 
-// Filtered alerts (all matching filters)
+// Filtered alerts
 const filteredAlerts = computed(() => {
-  let filtered = alerts.value
+  let filtered = alertsStore.alerts
 
-  // Filter by status
   if (filterTab.value === 'active') {
-    filtered = filtered.filter((a) => a.status === 'active')
+    filtered = filtered.filter((a) => a.enabled)
   } else if (filterTab.value === 'paused') {
-    filtered = filtered.filter((a) => a.status === 'paused')
+    filtered = filtered.filter((a) => !a.enabled)
   }
 
-  // Filter by search query
   if (searchQuery.value.trim()) {
-    const query = searchQuery.value.toLowerCase()
+    const q = searchQuery.value.toLowerCase()
     filtered = filtered.filter(
       (a) =>
-        a.name.toLowerCase().includes(query) ||
-        a.query.toLowerCase().includes(query) ||
-        a.keywords.some((k) => k.toLowerCase().includes(query)),
+        a.name.toLowerCase().includes(q) ||
+        a.query.toLowerCase().includes(q) ||
+        deriveKeywords(a).some((k) => k.toLowerCase().includes(q)),
     )
   }
 
   return filtered
 })
 
-// Paginated alerts (only current page)
 const paginatedAlerts = computed(() => {
   const start = (currentPage.value - 1) * itemsPerPage
-  const end = start + itemsPerPage
-  return filteredAlerts.value.slice(start, end)
+  return filteredAlerts.value.slice(start, start + itemsPerPage)
 })
 
-// Total pages
-const totalPages = computed(() => {
-  return Math.ceil(filteredAlerts.value.length / itemsPerPage)
-})
+const totalPages = computed(() => Math.ceil(filteredAlerts.value.length / itemsPerPage))
 
-// Reset to page 1 when filters change
 watch([filterTab, searchQuery], () => {
   currentPage.value = 1
 })
 
-// Pagination handlers
 function nextPage() {
-  if (currentPage.value < totalPages.value) {
-    currentPage.value++
-  }
+  if (currentPage.value < totalPages.value) currentPage.value++
 }
 
 function prevPage() {
-  if (currentPage.value > 1) {
-    currentPage.value--
-  }
+  if (currentPage.value > 1) currentPage.value--
 }
 
 function goToPage(page: number) {
@@ -214,26 +96,26 @@ function goToPage(page: number) {
 }
 
 // Stats
-const activeCount = computed(() => alerts.value.filter((a) => a.status === 'active').length)
-const totalMentions = computed(() => alerts.value.reduce((sum, a) => sum + a.mentions, 0))
+const activeCount = computed(() => alertsStore.alerts.filter((a) => a.enabled).length)
+const totalMentions = computed(() =>
+  alertsStore.alerts.reduce((sum, a) => sum + a.total_results_sent, 0),
+)
 
 // Modal state
 const createAlertModalOpen = ref(false)
-const { success: showSuccessToast } = useToast()
+const { success: showSuccessToast, error: showErrorToast } = useToast()
 
 function handleCreateAlert() {
   createAlertModalOpen.value = true
 }
 
-function handleAlertCreated(alertConfig: any) {
-  console.log('Alert created:', alertConfig)
-  let nextAlertTime = ''
-  if (alertConfig.frequency === 'daily') {
-    nextAlertTime = `Tomorrow at ${alertConfig.time}`
-  } else if (alertConfig.frequency === 'weekly') {
-    nextAlertTime = `${alertConfig.day} at ${alertConfig.time}`
+async function handleAlertCreated(payload: any) {
+  try {
+    await alertsStore.create(payload)
+    showSuccessToast('Alert Created', 'Your new alert is now active')
+  } catch (e: unknown) {
+    showErrorToast('Failed to create alert', e instanceof Error ? e.message : 'Unknown error')
   }
-  showSuccessToast('Alert Created Successfully!', `Next alert: ${nextAlertTime}`)
 }
 
 // Format date
@@ -260,10 +142,10 @@ function formatNextAlert(date: string) {
 }
 
 // Alert action menu state
-const openMenuId = ref<number | null>(null)
-const menuPositions = ref<Record<number, { top: number; left: number }>>({})
+const openMenuId = ref<string | null>(null)
+const menuPositions = ref<Record<string, { top: number; left: number }>>({})
 
-function toggleMenu(alertId: number, event: MouseEvent) {
+function toggleMenu(alertId: string, event: MouseEvent) {
   event.stopPropagation()
 
   if (openMenuId.value === alertId) {
@@ -276,35 +158,40 @@ function toggleMenu(alertId: number, event: MouseEvent) {
 
   menuPositions.value[alertId] = {
     top: rect.bottom + 8,
-    left: rect.right - 200, // 200px is menu width, align to right
+    left: rect.right - 200,
   }
 
   openMenuId.value = alertId
 }
 
-function handleEdit(alertId: number) {
-  console.log('Edit alert:', alertId)
+function handleEdit(alertId: string) {
   openMenuId.value = null
   showSuccessToast('Edit Alert', 'Opening edit modal...')
 }
 
-function handleDelete(alertId: number) {
-  console.log('Delete alert:', alertId)
+async function handleDelete(alertId: string) {
   openMenuId.value = null
-  showSuccessToast('Delete Alert', 'Alert deleted successfully')
+  try {
+    await alertsStore.remove(alertId)
+    showSuccessToast('Alert Deleted', 'Alert deleted successfully')
+  } catch (e: unknown) {
+    showErrorToast('Failed to delete alert', e instanceof Error ? e.message : 'Unknown error')
+  }
 }
 
-function handleTogglePause(alertId: number) {
-  const alert = alerts.value.find((a) => a.id === alertId)
-  if (alert) {
-    const wasPaused = alert.status === 'paused'
-    alert.status = wasPaused ? 'active' : 'paused'
-    showSuccessToast(
-      wasPaused ? 'Alert Resumed' : 'Alert Paused',
-      wasPaused ? 'Alert is now active' : 'Alert notifications paused',
-    )
-  }
+async function handleTogglePause(alertId: string) {
+  const alert = alertsStore.alerts.find((a) => a.id === alertId)
+  if (!alert) return
   openMenuId.value = null
+  try {
+    await alertsStore.update(alertId, { enabled: !alert.enabled })
+    showSuccessToast(
+      alert.enabled ? 'Alert Paused' : 'Alert Resumed',
+      alert.enabled ? 'Alert notifications paused' : 'Alert is now active',
+    )
+  } catch (e: unknown) {
+    showErrorToast('Failed to update alert', e instanceof Error ? e.message : 'Unknown error')
+  }
 }
 
 function handleClickOutside(event: MouseEvent) {
@@ -316,14 +203,14 @@ function handleClickOutside(event: MouseEvent) {
 
 onMounted(() => {
   document.addEventListener('click', handleClickOutside)
+  alertsStore.fetchAlerts()
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('click', handleClickOutside)
 })
 
-// Navigate to alert detail view
-function handleAlertClick(alertId: number) {
+function handleAlertClick(alertId: string) {
   router.push(`/app/alerts/${alertId}`)
 }
 </script>
@@ -332,8 +219,15 @@ function handleAlertClick(alertId: number) {
   <AppLayout>
     <!-- Breadcrumbs -->
     <template #breadcrumbs>
-      <div class="flex items-center gap-1.5 text-sm">
+      <div class="flex items-center justify-between gap-1.5 text-sm flex-1">
         <span class="text-primary font-medium">Smart Alerts</span>
+        <button
+          @click="handleCreateAlert"
+          class="flex items-center gap-1.5 px-3 py-1.5 bg-mint hover:bg-mint-dim text-strata-950 rounded-full transition-all text-xs font-semibold shadow-sm shadow-mint/20"
+        >
+          <Plus :size="14" />
+          <span>New Alert</span>
+        </button>
       </div>
     </template>
 
@@ -381,29 +275,35 @@ function handleAlertClick(alertId: number) {
         </div>
       </div>
 
-      <!-- Info Bar - Below Search -->
-      <div
-        v-if="filteredAlerts.length > 0"
-        class="flex items-center justify-between px-4 py-3 bg-strata-850 border border-strata-800 rounded-xl"
-      >
-        <div class="flex items-center gap-4 text-xs text-secondary">
-          <span>{{ activeCount }} active {{ activeCount === 1 ? 'alert' : 'alerts' }}</span>
-          <span class="text-tertiary">•</span>
-          <span>{{ totalMentions }} total mentions</span>
-          <span class="text-tertiary">•</span>
-          <span>Page {{ currentPage }} of {{ totalPages }}</span>
-        </div>
-        <button
-          @click="router.push('/app/alerts/all')"
-          class="flex items-center gap-1 text-xs text-secondary hover:text-primary transition-colors"
-        >
-          <span>View all</span>
-          <ChevronRight :size="14" />
-        </button>
+      <!-- Loading skeleton -->
+      <div v-if="alertsStore.loading" class="space-y-4">
+        <div class="h-12 bg-strata-850 rounded-xl animate-pulse" />
+        <div class="h-32 bg-strata-850 rounded-xl animate-pulse" />
+        <div class="h-32 bg-strata-850 rounded-xl animate-pulse" />
       </div>
 
-      <!-- Alert List -->
-      <div v-if="filteredAlerts.length > 0" class="flex-1 flex flex-col">
+      <!-- Alerts present -->
+      <template v-else-if="filteredAlerts.length > 0">
+        <!-- Info Bar -->
+        <div class="flex items-center justify-between px-4 py-3 bg-strata-850 border border-strata-800 rounded-xl">
+          <div class="flex items-center gap-4 text-xs text-secondary">
+            <span>{{ activeCount }} active {{ activeCount === 1 ? 'alert' : 'alerts' }}</span>
+            <span class="text-tertiary">•</span>
+            <span>{{ totalMentions }} total mentions</span>
+            <span class="text-tertiary">•</span>
+            <span>Page {{ currentPage }} of {{ totalPages }}</span>
+          </div>
+          <button
+            @click="router.push('/app/alerts/all')"
+            class="flex items-center gap-1 text-xs text-secondary hover:text-primary transition-colors"
+          >
+            <span>View all</span>
+            <ChevronRight :size="14" />
+          </button>
+        </div>
+
+        <!-- Alert List -->
+        <div class="flex-1 flex flex-col">
         <div class="flex-1">
           <div
             v-for="(alert, index) in paginatedAlerts"
@@ -417,14 +317,13 @@ function handleAlertClick(alertId: number) {
               <div class="flex items-center gap-3 flex-1 min-w-0">
                 <!-- Pulsing Status Indicator with Ripple -->
                 <div class="relative shrink-0 mt-1">
-                  <!-- Ripple effect for active alerts -->
                   <div
-                    v-if="alert.status === 'active'"
+                    v-if="alert.enabled"
                     class="absolute inset-0 rounded-full bg-mint animate-ping opacity-75"
                   ></div>
                   <div
                     class="relative w-2 h-2 rounded-full"
-                    :class="alert.status === 'active' ? 'bg-mint' : 'bg-yellow-500'"
+                    :class="alert.enabled ? 'bg-mint' : 'bg-yellow-500'"
                   ></div>
                 </div>
                 <h3 class="text-sm font-semibold text-primary truncate">{{ alert.name }}</h3>
@@ -466,12 +365,12 @@ function handleAlertClick(alertId: number) {
                         class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-all hover:bg-strata-700 text-secondary hover:text-primary"
                       >
                         <component
-                          :is="alert.status === 'active' ? Pause : Play"
+                          :is="alert.enabled ? Pause : Play"
                           :size="16"
                           class="shrink-0"
                         />
                         <span class="text-sm font-medium">
-                          {{ alert.status === 'active' ? 'Pause' : 'Resume' }}
+                          {{ alert.enabled ? 'Pause' : 'Resume' }}
                         </span>
                       </button>
 
@@ -491,40 +390,35 @@ function handleAlertClick(alertId: number) {
 
             <!-- Row 1: Keywords (pills) or Query text -->
             <div class="mb-3 pl-5">
-              <!-- Keyword Mode: Pills -->
               <div v-if="alert.mode === 'keyword'" class="flex flex-wrap gap-2">
                 <span
-                  v-for="(keyword, idx) in alert.keywords"
+                  v-for="(keyword, idx) in deriveKeywords(alert)"
                   :key="idx"
                   class="inline-flex items-center px-2.5 py-1 bg-strata-800 border border-strata-700 text-primary text-xs font-medium rounded-2xl"
                 >
                   {{ keyword }}
                 </span>
               </div>
-
-              <!-- Conversation Mode: Query Text -->
               <p v-else class="text-sm text-secondary italic line-clamp-2">"{{ alert.query }}"</p>
             </div>
 
             <!-- Row 2: Sources -->
             <div class="mb-3 pl-5 flex items-center gap-2">
-              <!-- <span class="text-xs text-muted shrink-0">Sources:</span> -->
               <StackedSourceIcons :sources="alert.sources" size="sm" />
             </div>
 
             <!-- Row 3: Channels -->
             <div class="mb-3 pl-5 flex items-center gap-2">
-              <!-- <span class="text-xs text-muted shrink-0">Channels:</span> -->
-              <DeliveryChannelIcons :channels="alert.channels" size="sm" />
+              <DeliveryChannelIcons :channels="deriveChannels(alert)" size="sm" />
             </div>
 
             <!-- Row 4: Metadata -->
             <div class="pl-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
               <span class="capitalize">{{ alert.frequency }}</span>
               <span class="text-tertiary">•</span>
-              <span>{{ alert.mentions }} mentions</span>
+              <span>{{ alert.total_results_sent }} mentions</span>
               <span class="text-tertiary">•</span>
-              <span>{{ formatNextAlert(alert.nextAlert) }}</span>
+              <span>{{ formatNextAlert(alert.next_run_at) }}</span>
             </div>
           </div>
         </div>
@@ -577,6 +471,7 @@ function handleAlertClick(alertId: number) {
           </button>
         </div>
       </div>
+      </template>
 
       <!-- Empty State -->
       <div v-else class="flex-1 flex flex-col items-center justify-center py-16 px-4 text-center">
@@ -605,6 +500,17 @@ function handleAlertClick(alertId: number) {
         </button>
       </div>
     </div>
+
+    <!-- Create Alert Modal -->
+    <CreateAlertModal
+      :open="createAlertModalOpen"
+      mode="keyword"
+      query=""
+      :keywords="[]"
+      :sources="[]"
+      @close="createAlertModalOpen = false"
+      @create="handleAlertCreated"
+    />
 
     <!-- Toast Notifications -->
     <ToastContainer />
