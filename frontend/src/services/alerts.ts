@@ -31,6 +31,10 @@ export async function testAlert(alertId: string): Promise<{ message: string; ale
   return post(`${ENDPOINTS.alerts}/${alertId}/test`, {})
 }
 
+export async function getAllRuns(): Promise<AlertRun[]> {
+  return get<AlertRun[]>(`${ENDPOINTS.alerts}/runs`)
+}
+
 export async function getAlertRuns(alertId: string): Promise<AlertRun[]> {
   return get<AlertRun[]>(`${ENDPOINTS.alerts}/${alertId}/runs`)
 }
