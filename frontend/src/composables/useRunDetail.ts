@@ -6,6 +6,9 @@
  */
 import { ref, computed } from 'vue'
 import { useAlertsStore } from '@/stores/alerts'
+import { useCanvasFilters } from '@/stores/canvasFilters'
+import { useKeywordAnalytics } from '@/stores/keywordAnalytics'
+import { useResultsFilter } from '@/composables/useResultsFilter'
 import { getRunResults } from '@/services/alerts'
 import type { Alert, AlertRun } from '@/types/alert'
 import type { NormalizedResult } from '@/types/search'
@@ -19,6 +22,25 @@ export function useRunDetail() {
   const runResults = ref<NormalizedResult[]>([])
   const loading = ref(false)
   const error = ref<string | null>(null)
+
+  // Canvas filter + keyword analytics stores (scoped reset on each run load)
+  const canvasFilterStore = useCanvasFilters()
+  const keywordAnalyticsStore = useKeywordAnalytics()
+
+  // Reactive filtered results driven by canvas filters — same wiring as SearchView
+  const { filteredResults, activeFilters, hasFilters, filterCount } = useResultsFilter({
+    results: runResults,
+    dateRange: computed(() => canvasFilterStore.dateRange),
+    sentiments: computed(() => canvasFilterStore.sentiments),
+    sources: computed(() => canvasFilterStore.sources),
+    appStoreRatings: computed(() => canvasFilterStore.appStoreRatings),
+    googlePlayRatings: computed(() => canvasFilterStore.googlePlayRatings),
+    engagementRange: computed(() => {
+      if (!canvasFilterStore.commentRange) return null
+      return { min: canvasFilterStore.commentRange[0], max: canvasFilterStore.commentRange[1] }
+    }),
+    keywordWords: computed(() => canvasFilterStore.keywordWords),
+  })
 
   // Sort state
   const currentSort = ref('Most Relevant')
@@ -91,6 +113,19 @@ export function useRunDetail() {
 
       // Fetch persisted results from backend
       runResults.value = await getRunResults(alertId, runId)
+
+      // New context — clear any stale canvas filters carried over from Search
+      canvasFilterStore.resetAll()
+
+      // Trigger fresh keyword analysis for this run's results
+      keywordAnalyticsStore.reset()
+      if (runResults.value.length > 0) {
+        keywordAnalyticsStore.analyzeKeywords(
+          runResults.value,
+          alert.query,
+          1, // reset() set lastAnalyzedSearchId to -1, so 1 will always pass the guard
+        )
+      }
     } catch (e: unknown) {
       error.value = e instanceof Error ? e.message : 'Failed to load run'
       // Still set empty state to show error UI
@@ -129,6 +164,10 @@ export function useRunDetail() {
     displayAlert,
     displayRun,
     displayResults,
+    filteredResults,
+    activeFilters,
+    hasFilters,
+    filterCount,
     breadcrumbTitle,
     keywords,
     // Actions
