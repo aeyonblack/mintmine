@@ -164,9 +164,8 @@ function formatDuration(ms: number | null): string {
   return `${(ms / 1000).toFixed(1)}s`
 }
 
-function handleRunClick(runId: string) {
-  if (!displayAlert.value) return
-  router.push(`/app/alerts/${displayAlert.value.id}/runs/${runId}`)
+function handleRunClick(run: AlertRun) {
+  router.push(`/app/alerts/${run.alert_id}/runs/${run.id}`)
 }
 
 // Window resize handler
@@ -186,7 +185,9 @@ onBeforeUnmount(() => {
 watch(
   () => route.params.id,
   (newId) => {
-    if (newId && newId !== 'all') {
+    if (newId === 'all') {
+      alertsStore.fetchAllRuns()
+    } else if (newId) {
       alertsStore.fetchAlert(newId as string)
     }
   },
@@ -215,9 +216,65 @@ watch(
       <!-- Main Content -->
       <div class="space-y-6 mt-6 max-w-5xl mx-auto px-2 md:px-0">
         <!-- Loading skeleton -->
-        <div v-if="alertsStore.detailLoading" class="space-y-4">
-          <div class="h-10 bg-strata-850 rounded-xl animate-pulse" />
-          <div class="h-40 bg-strata-850 rounded-xl animate-pulse" />
+        <div v-if="alertsStore.detailLoading" class="space-y-6">
+          <!-- Header: name + action buttons -->
+          <div class="flex items-center justify-between">
+            <div class="space-y-2">
+              <div class="h-6 w-48 shimmer rounded" />
+              <div class="h-4 w-56 shimmer rounded" />
+            </div>
+            <div class="flex gap-2">
+              <div class="h-9 w-32 shimmer rounded-xl" />
+              <div class="h-9 w-28 shimmer rounded-xl" />
+            </div>
+          </div>
+
+          <!-- Keywords -->
+          <div class="flex flex-wrap gap-2">
+            <div class="h-7 w-20 shimmer rounded-2xl" />
+            <div class="h-7 w-28 shimmer rounded-2xl" />
+            <div class="h-7 w-16 shimmer rounded-2xl" />
+          </div>
+
+          <!-- Run rows -->
+          <div class="space-y-0">
+            <div class="py-4 border-b border-subtle">
+              <div class="flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                  <div class="w-5 h-5 rounded-full shimmer shrink-0" />
+                  <div class="space-y-1.5">
+                    <div class="h-4 w-48 shimmer rounded" />
+                    <div class="h-3 w-28 shimmer rounded" />
+                  </div>
+                </div>
+                <div class="h-5 w-12 shimmer rounded-md shrink-0" />
+              </div>
+            </div>
+            <div class="py-4 border-b border-subtle">
+              <div class="flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                  <div class="w-5 h-5 rounded-full shimmer shrink-0" />
+                  <div class="space-y-1.5">
+                    <div class="h-4 w-40 shimmer rounded" />
+                    <div class="h-3 w-32 shimmer rounded" />
+                  </div>
+                </div>
+                <div class="h-5 w-12 shimmer rounded-md shrink-0" />
+              </div>
+            </div>
+            <div class="py-4">
+              <div class="flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                  <div class="w-5 h-5 rounded-full shimmer shrink-0" />
+                  <div class="space-y-1.5">
+                    <div class="h-4 w-44 shimmer rounded" />
+                    <div class="h-3 w-24 shimmer rounded" />
+                  </div>
+                </div>
+                <div class="h-5 w-12 shimmer rounded-md shrink-0" />
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- Error state -->
@@ -230,7 +287,76 @@ watch(
           <p class="text-sm text-secondary">{{ alertsStore.error }}</p>
         </div>
 
-        <!-- Alert loaded -->
+        <!-- All-alerts aggregate view -->
+        <template v-else-if="isAllAlerts">
+          <!-- Header -->
+          <div>
+            <h2 class="text-lg font-semibold text-primary">All Alerts</h2>
+            <p class="text-sm text-secondary mt-0.5">
+              {{ runs.length }} run{{ runs.length !== 1 ? 's' : '' }} across all alerts
+            </p>
+          </div>
+
+          <!-- Runs list -->
+          <div v-if="runs.length > 0" class="space-y-0">
+            <div
+              v-for="run in runs"
+              :key="run.id"
+              class="py-4 border-b border-subtle cursor-pointer hover:bg-strata-900/30 transition-colors"
+              @click="handleRunClick(run)"
+            >
+              <div class="flex items-center justify-between gap-4">
+                <div class="flex items-center gap-3 flex-1 min-w-0">
+                  <div class="shrink-0">
+                    <CheckCircle v-if="run.status === 'success'" :size="20" class="text-mint" />
+                    <Clock v-else-if="run.status === 'no_results'" :size="20" class="text-tertiary" />
+                    <XCircle v-else :size="20" class="text-error" />
+                  </div>
+                  <div class="min-w-0">
+                    <span class="inline-block text-xs font-medium text-secondary bg-strata-800 px-2 py-0.5 rounded-md mb-1">
+                      {{ run.alert_name }}
+                    </span>
+                    <p class="text-sm font-medium text-primary">
+                      <span v-if="run.status === 'success'">
+                        {{ run.results_found }} result{{ run.results_found !== 1 ? 's' : '' }} found
+                        <span class="text-tertiary font-normal mx-1.5">•</span>
+                        {{ run.results_sent }} sent
+                      </span>
+                      <span v-else-if="run.status === 'no_results'" class="text-secondary font-normal">
+                        No results found
+                      </span>
+                      <span v-else class="text-error font-normal">
+                        {{ run.error_message || 'Execution failed' }}
+                      </span>
+                    </p>
+                    <p class="text-xs text-tertiary mt-0.5">{{ formatTime(run.started_at) }}</p>
+                  </div>
+                </div>
+                <span
+                  v-if="run.execution_time_ms != null"
+                  class="text-xs text-tertiary bg-strata-850 px-2 py-0.5 rounded-md shrink-0"
+                >
+                  {{ formatDuration(run.execution_time_ms) }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Empty state -->
+          <div v-else class="flex flex-col items-center justify-center py-16 px-4 text-center">
+            <div
+              class="w-16 h-16 rounded-full bg-strata-850 border border-strata-800 flex items-center justify-center mb-4"
+            >
+              <Clock :size="24" class="text-tertiary" />
+            </div>
+            <h3 class="text-base font-medium text-primary mb-1">No runs yet</h3>
+            <p class="text-sm text-secondary max-w-sm">
+              None of your alerts have executed yet. They will run automatically on their schedules.
+            </p>
+          </div>
+        </template>
+
+        <!-- Single alert loaded -->
         <template v-else-if="displayAlert">
           <!-- Header row: alert name + delete -->
           <div class="flex items-center justify-between">
@@ -300,7 +426,7 @@ watch(
               v-for="run in runs"
               :key="run.id"
               class="py-4 border-b border-subtle cursor-pointer hover:bg-strata-900/30 transition-colors"
-              @click="handleRunClick(run.id)"
+              @click="handleRunClick(run)"
             >
               <div class="flex items-center justify-between gap-4">
                 <!-- Status icon + summary -->

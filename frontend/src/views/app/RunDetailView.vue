@@ -267,10 +267,73 @@ watch([() => route.params.alertId, () => route.params.runId], ([newAlertId, newR
       </template>
 
       <!-- Loading state -->
-      <div v-if="loading" class="flex flex-col min-h-full max-w-5xl mx-auto px-2 md:px-0 space-y-6">
-        <div class="h-6 w-48 bg-strata-850 rounded-lg animate-pulse" />
-        <div class="h-12 w-full bg-strata-850 rounded-xl animate-pulse" />
-        <div class="h-40 bg-strata-850 rounded-xl animate-pulse" />
+      <div v-if="loading" class="flex flex-col mt-6 min-h-full max-w-5xl mx-auto px-2 md:px-0 space-y-6">
+        <!-- Header + stats + keywords -->
+        <div class="space-y-3">
+          <div class="flex items-center gap-3">
+            <div class="w-5 h-5 rounded-full shimmer shrink-0" />
+            <div class="h-5 w-44 shimmer rounded" />
+            <div class="h-4 w-20 shimmer rounded" />
+          </div>
+          <!-- Stats row: Found / Sent / Sources -->
+          <div class="flex items-center gap-8 py-2.5">
+            <div class="space-y-1.5">
+              <div class="h-3 w-12 shimmer rounded" />
+              <div class="h-4 w-8 shimmer rounded" />
+            </div>
+            <div class="space-y-1.5">
+              <div class="h-3 w-8 shimmer rounded" />
+              <div class="h-4 w-12 shimmer rounded" />
+            </div>
+            <div class="space-y-1.5">
+              <div class="h-3 w-16 shimmer rounded" />
+              <div class="h-5 w-20 shimmer rounded" />
+            </div>
+          </div>
+          <!-- Keywords -->
+          <div class="flex flex-wrap gap-1.5">
+            <div class="h-7 w-20 shimmer rounded-2xl" />
+            <div class="h-7 w-24 shimmer rounded-2xl" />
+            <div class="h-7 w-16 shimmer rounded-2xl" />
+          </div>
+        </div>
+
+        <!-- Sort bar -->
+        <div class="flex items-center justify-between border-t border-subtle pt-3">
+          <div class="h-4 w-28 shimmer rounded" />
+          <div class="h-3 w-16 shimmer rounded" />
+        </div>
+
+        <!-- Result cards -->
+        <div class="space-y-4">
+          <div class="border-b border-subtle pb-4 space-y-2.5">
+            <div class="flex items-center gap-2">
+              <div class="h-4 w-16 shimmer rounded-full" />
+              <div class="h-3 w-12 shimmer rounded" />
+            </div>
+            <div class="h-4 w-3/4 shimmer rounded" />
+            <div class="h-3 w-full shimmer rounded" />
+            <div class="h-3 w-5/6 shimmer rounded" />
+          </div>
+          <div class="border-b border-subtle pb-4 space-y-2.5">
+            <div class="flex items-center gap-2">
+              <div class="h-4 w-20 shimmer rounded-full" />
+              <div class="h-3 w-14 shimmer rounded" />
+            </div>
+            <div class="h-4 w-2/3 shimmer rounded" />
+            <div class="h-3 w-full shimmer rounded" />
+            <div class="h-3 w-4/5 shimmer rounded" />
+          </div>
+          <div class="pb-4 space-y-2.5">
+            <div class="flex items-center gap-2">
+              <div class="h-4 w-16 shimmer rounded-full" />
+              <div class="h-3 w-10 shimmer rounded" />
+            </div>
+            <div class="h-4 w-4/5 shimmer rounded" />
+            <div class="h-3 w-full shimmer rounded" />
+            <div class="h-3 w-3/4 shimmer rounded" />
+          </div>
+        </div>
       </div>
 
       <!-- Error state -->

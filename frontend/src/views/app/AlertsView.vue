@@ -236,9 +236,37 @@ function handleAlertClick(alertId: string) {
 
       <!-- Loading skeleton -->
       <div v-if="alertsStore.loading" class="mt-4 space-y-4">
-        <div class="h-12 bg-strata-850 rounded-xl animate-pulse" />
-        <div class="h-32 bg-strata-850 rounded-xl animate-pulse" />
-        <div class="h-32 bg-strata-850 rounded-xl animate-pulse" />
+        <!-- Info bar -->
+        <div class="h-11 shimmer rounded-xl" />
+
+        <!-- Alert row 1 -->
+        <div class="py-5 border-b border-subtle space-y-3">
+          <div class="flex items-center gap-3">
+            <div class="w-2 h-2 rounded-full shimmer shrink-0" />
+            <div class="h-4 w-36 shimmer rounded" />
+          </div>
+          <div class="pl-5 flex gap-2">
+            <div class="h-6 w-20 shimmer rounded-2xl" />
+            <div class="h-6 w-24 shimmer rounded-2xl" />
+            <div class="h-6 w-16 shimmer rounded-2xl" />
+          </div>
+          <div class="pl-5 h-5 w-28 shimmer rounded" />
+          <div class="pl-5 h-3 w-44 shimmer rounded" />
+        </div>
+
+        <!-- Alert row 2 -->
+        <div class="py-5 space-y-3">
+          <div class="flex items-center gap-3">
+            <div class="w-2 h-2 rounded-full shimmer shrink-0" />
+            <div class="h-4 w-44 shimmer rounded" />
+          </div>
+          <div class="pl-5 flex gap-2">
+            <div class="h-6 w-24 shimmer rounded-2xl" />
+            <div class="h-6 w-16 shimmer rounded-2xl" />
+          </div>
+          <div class="pl-5 h-5 w-32 shimmer rounded" />
+          <div class="pl-5 h-3 w-40 shimmer rounded" />
+        </div>
       </div>
 
       <!-- Alerts present -->
