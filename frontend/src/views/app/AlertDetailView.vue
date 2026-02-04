@@ -1,7 +1,16 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount, watch, provide } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { PanelRight, Trash2, ChevronRight, CheckCircle, XCircle, Clock, Loader, Eraser } from 'lucide-vue-next'
+import {
+  PanelRight,
+  Trash2,
+  ChevronRight,
+  CheckCircle,
+  XCircle,
+  Clock,
+  Loader,
+  Eraser,
+} from 'lucide-vue-next'
 import AppLayout from '@/layouts/AppLayout.vue'
 import SearchCanvasPanel from '@/components/search/SearchCanvasPanel.vue'
 import { useToast } from '@/composables/useToast'
@@ -56,9 +65,18 @@ const canvasTabs = [
 ]
 
 // Provide empty search results for canvas panel (no result-level data from runs endpoint)
-provide('searchResults', computed(() => []))
-provide('totalResults', computed(() => runs.value.reduce((s, r) => s + r.results_found, 0)))
-provide('searchQuery', computed(() => displayAlert.value?.query ?? ''))
+provide(
+  'searchResults',
+  computed(() => []),
+)
+provide(
+  'totalResults',
+  computed(() => runs.value.reduce((s, r) => s + r.results_found, 0)),
+)
+provide(
+  'searchQuery',
+  computed(() => displayAlert.value?.query ?? ''),
+)
 provide('threadDetail', threadDetail)
 provide('isThreadViewActive', isThreadViewActive)
 provide('isThreadLoading', isThreadLoading)
@@ -186,21 +204,16 @@ watch(
       <!-- Breadcrumbs -->
       <template #breadcrumbs>
         <div class="flex items-center gap-2 text-sm">
-          <router-link
-            to="/app/alerts"
-            class="text-secondary hover:text-primary transition-colors"
-          >
+          <router-link to="/app/alerts" class="text-secondary hover:text-primary transition-colors">
             Smart Alerts
           </router-link>
           <ChevronRight :size="14" class="text-tertiary" />
-          <span class="text-primary font-medium truncate max-w-[200px]">{{
-            breadcrumbTitle
-          }}</span>
+          <span class="text-primary font-medium truncate max-w-[200px]">{{ breadcrumbTitle }}</span>
         </div>
       </template>
 
       <!-- Main Content -->
-      <div class="space-y-6 max-w-5xl mx-auto px-2 md:px-0">
+      <div class="space-y-6 mt-6 max-w-5xl mx-auto px-2 md:px-0">
         <!-- Loading skeleton -->
         <div v-if="alertsStore.detailLoading" class="space-y-4">
           <div class="h-10 bg-strata-850 rounded-xl animate-pulse" />
@@ -208,7 +221,10 @@ watch(
         </div>
 
         <!-- Error state -->
-        <div v-else-if="alertsStore.error" class="flex flex-col items-center justify-center py-16 px-4 text-center">
+        <div
+          v-else-if="alertsStore.error"
+          class="flex flex-col items-center justify-center py-16 px-4 text-center"
+        >
           <XCircle :size="40" class="text-error mb-4" />
           <h3 class="text-base font-medium text-primary mb-1">Failed to load alert</h3>
           <p class="text-sm text-secondary">{{ alertsStore.error }}</p>
@@ -273,10 +289,9 @@ watch(
             >
               {{ kw }}
             </span>
-            <span
-              v-if="displayAlert.mode !== 'keyword'"
-              class="text-sm text-secondary italic"
-            >"{{ displayAlert.query }}"</span>
+            <span v-if="displayAlert.mode !== 'keyword'" class="text-sm text-secondary italic"
+              >"{{ displayAlert.query }}"</span
+            >
           </div>
 
           <!-- Runs list -->
@@ -292,7 +307,11 @@ watch(
                 <div class="flex items-center gap-3 flex-1 min-w-0">
                   <div class="shrink-0">
                     <CheckCircle v-if="run.status === 'success'" :size="20" class="text-mint" />
-                    <Clock v-else-if="run.status === 'no_results'" :size="20" class="text-tertiary" />
+                    <Clock
+                      v-else-if="run.status === 'no_results'"
+                      :size="20"
+                      class="text-tertiary"
+                    />
                     <XCircle v-else :size="20" class="text-error" />
                   </div>
                   <div class="min-w-0">
@@ -302,7 +321,10 @@ watch(
                         <span class="text-tertiary font-normal mx-1.5">•</span>
                         {{ run.results_sent }} sent
                       </span>
-                      <span v-else-if="run.status === 'no_results'" class="text-secondary font-normal">
+                      <span
+                        v-else-if="run.status === 'no_results'"
+                        class="text-secondary font-normal"
+                      >
                         No results found
                       </span>
                       <span v-else class="text-error font-normal">

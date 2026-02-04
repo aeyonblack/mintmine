@@ -246,7 +246,7 @@ watch([() => route.params.alertId, () => route.params.runId], ([newAlertId, newR
       <!-- Run content -->
       <div
         v-else-if="displayRun && displayAlert"
-        class="flex flex-col min-h-full max-w-5xl mx-auto px-2 md:px-0"
+        class="flex flex-col mt-6 min-h-full max-w-5xl mx-auto px-2 md:px-0"
       >
         <!-- Header block -->
         <div class="mb-5">
@@ -316,7 +316,9 @@ watch([() => route.params.alertId, () => route.params.runId], ([newAlertId, newR
         </div>
 
         <!-- Divider + sort row (sticky below breadcrumbs) -->
-        <div class="flex items-center justify-between border-t border-subtle pt-3 pb-4 sticky top-16 z-[9] bg-base">
+        <div
+          class="flex items-center justify-between border-t border-subtle pt-3 pb-4 sticky top-16 z-[9] bg-base"
+        >
           <div class="relative dropdown-sort">
             <button
               ref="sortButtonRef"
