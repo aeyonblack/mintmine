@@ -35,7 +35,12 @@ export const useAlertsStore = defineStore('alerts', () => {
   }
 
   async function fetchAlert(alertId: string) {
-    detailLoading.value = true
+    // Only show the loading skeleton when switching to a *different* alert.
+    // If we already have this alert's data (e.g. navigating back from run detail)
+    // keep it visible and let the refetch update it in the background.
+    if (currentAlert.value?.id !== alertId) {
+      detailLoading.value = true
+    }
     error.value = null
     try {
       const [alert, runs] = await Promise.all([
@@ -46,6 +51,19 @@ export const useAlertsStore = defineStore('alerts', () => {
       currentRuns.value = runs
     } catch (e: unknown) {
       error.value = isApiError(e) ? e.message : 'Failed to load alert'
+    } finally {
+      detailLoading.value = false
+    }
+  }
+
+  async function fetchAllRuns() {
+    detailLoading.value = true
+    currentAlert.value = null
+    error.value = null
+    try {
+      currentRuns.value = await alertsApi.getAllRuns()
+    } catch (e: unknown) {
+      error.value = isApiError(e) ? e.message : 'Failed to load runs'
     } finally {
       detailLoading.value = false
     }
@@ -98,6 +116,7 @@ export const useAlertsStore = defineStore('alerts', () => {
     // Actions
     fetchAlerts,
     fetchAlert,
+    fetchAllRuns,
     create,
     update,
     remove,
