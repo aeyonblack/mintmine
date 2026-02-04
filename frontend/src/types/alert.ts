@@ -52,6 +52,8 @@ export interface Alert {
 export interface AlertRun {
   id: string
   alert_id: string
+  /** Present only when fetched via the /runs aggregate endpoint */
+  alert_name?: string
   results_found: number
   results_sent: number
   status: 'success' | 'no_results' | 'error'
