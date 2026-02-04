@@ -11,6 +11,8 @@ import FilterIndicator from '@/components/search/FilterIndicator.vue'
 import CreateAlertModal from '@/components/alerts/CreateAlertModal.vue'
 import ToastContainer from '@/components/ui/ToastContainer.vue'
 import { useToast } from '@/composables/useToast'
+import { useAlertsStore } from '@/stores/alerts'
+import { formatNextAlert } from '@/utils/alerts'
 import { useSearch } from '@/composables/useSearch'
 import { useReviewPagination } from '@/composables/useReviewPagination'
 import { useResultsFilter } from '@/composables/useResultsFilter'
@@ -19,6 +21,7 @@ import { useKeywordAnalytics } from '@/stores/keywordAnalytics'
 import { useSearchState } from '@/stores/searchState'
 import { sortResults, SORT_OPTIONS } from '@/utils/sortResults'
 import type { SourceId, SearchMode, TimeRange, SearchReach } from '@/types/search'
+import type { AlertCreate } from '@/types/alert'
 import type { ThreadSource } from '@/types/thread'
 import { ChevronRight, Feather, Hash, ArrowUp, Star } from 'lucide-vue-next'
 import RedditIcon from '@/assets/reddit-color-svgrepo-com.svg'
@@ -313,7 +316,8 @@ const appSelectorOpen = ref(false)
 
 // Create Alert Modal state
 const createAlertModalOpen = ref(false)
-const { success: showSuccessToast } = useToast()
+const { success: showSuccessToast, error: showErrorToast } = useToast()
+const alertsStore = useAlertsStore()
 
 // Handle create alert button click
 function handleCreateAlertClick() {
@@ -321,36 +325,17 @@ function handleCreateAlertClick() {
 }
 
 // Handle alert creation
-function handleAlertCreated(alertConfig: any) {
-  console.log('Alert created:', alertConfig)
-
-  // Calculate next alert time based on frequency
-  const now = new Date()
-  let nextAlertTime = ''
-
-  if (alertConfig.frequency === 'daily') {
-    const tomorrow = new Date(now)
-    tomorrow.setDate(tomorrow.getDate() + 1)
-    tomorrow.setHours(9, 0, 0, 0)
-    nextAlertTime = `Tomorrow at ${tomorrow.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}`
-  } else if (alertConfig.frequency === 'weekly') {
-    const nextWeek = new Date(now)
-    nextWeek.setDate(nextWeek.getDate() + 7)
-    nextWeek.setHours(9, 0, 0, 0)
-    const dayName = nextWeek.toLocaleDateString('en-US', { weekday: 'long' })
-    nextAlertTime = `${dayName} at ${nextWeek.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}`
-  } else {
-    nextAlertTime = 'In 15 minutes'
+async function handleAlertCreated(alertConfig: AlertCreate) {
+  try {
+    const created = await alertsStore.create(alertConfig)
+    const nextAlert = created?.next_run_at ? formatNextAlert(created.next_run_at) : 'Scheduled'
+    showSuccessToast('Alert Created Successfully!', `Next alert: ${nextAlert}`)
+  } catch (e: unknown) {
+    showErrorToast(
+      'Failed to create alert',
+      e instanceof Error ? e.message : 'Unknown error'
+    )
   }
-
-  // Show success toast
-  showSuccessToast(
-    'Alert Created Successfully!',
-    `Next alert: ${nextAlertTime}`
-  )
-
-  // TODO: Send to backend API
-  // await createAlert(alertConfig)
 }
 
 // Check if app stores are selected
@@ -857,6 +842,8 @@ watch(() => searchStore.selectedMode, (newMode) => {
         :query="searchStore.selectedMode === 'keyword' ? searchStore.keywords.join(' ') : searchStore.searchQuery"
         :keywords="searchStore.keywords"
         :sources="searchStore.selectedSources"
+        :subreddits="searchStore.selectedSubreddits"
+        :subreddit-options="popularSubreddits"
         @close="createAlertModalOpen = false"
         @create="handleAlertCreated"
       />

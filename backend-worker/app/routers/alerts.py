@@ -27,9 +27,49 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.alert import Alert, AlertRun, NotificationDelivery
 from pydantic import BaseModel, Field, validator, field_serializer
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Literal
 from datetime import datetime, timedelta
 import uuid
+import pytz
+
+
+WEEKDAY_MAP: Dict[str, int] = {
+    "monday": 0,
+    "tuesday": 1,
+    "wednesday": 2,
+    "thursday": 3,
+    "friday": 4,
+    "saturday": 5,
+    "sunday": 6,
+}
+
+
+def _parse_schedule_time(value: Optional[str]) -> tuple[int, int]:
+    """Parse schedule_time (HH:MM 24h) into hour, minute."""
+    if not value:
+        return 9, 0
+
+    parts = value.split(":")
+    if len(parts) != 2:
+        raise ValueError("schedule_time must be in HH:MM 24h format")
+
+    hour = int(parts[0])
+    minute = int(parts[1])
+
+    if hour < 0 or hour > 23 or minute < 0 or minute > 59:
+        raise ValueError("schedule_time must be in HH:MM 24h format")
+
+    return hour, minute
+
+
+def _parse_schedule_day(value: Optional[str]) -> Optional[int]:
+    """Parse weekday string into 0-6 index (Monday=0)."""
+    if not value:
+        return None
+    key = value.lower().strip()
+    if key not in WEEKDAY_MAP:
+        raise ValueError("schedule_day must be a valid weekday name")
+    return WEEKDAY_MAP[key]
 
 router = APIRouter(prefix="/api/alerts", tags=["alerts"])
 
@@ -45,6 +85,21 @@ class AlertCreate(BaseModel):
     sources: List[str] = Field(..., min_items=1)
     mode: str = Field(default="keyword", pattern="^(keyword|conversation|review_mining)$")
     frequency: str = Field(default="daily", pattern="^(daily|weekly|realtime)$")
+    schedule_time: Optional[str] = Field(
+        default="09:00",
+        description="Time of day in HH:MM (24h)",
+        pattern="^([01]\\d|2[0-3]):[0-5]\\d$",
+    )
+    schedule_day: Optional[Literal[
+        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"
+    ]] = Field(
+        default="monday",
+        description="Day of week for weekly alerts",
+    )
+    schedule_interval_minutes: Optional[int] = Field(
+        default=15,
+        description="Realtime interval in minutes (15/30/45/60)",
+    )
     filters: Optional[Dict] = Field(default_factory=dict)
     email_enabled: bool = Field(default=True)
     telegram_enabled: bool = Field(default=False)
@@ -59,6 +114,36 @@ class AlertCreate(BaseModel):
                 raise ValueError(f"Invalid source: {source}")
         return v
 
+    @validator("schedule_time")
+    def validate_schedule_time(cls, v):
+        _parse_schedule_time(v)
+        return v
+
+    @validator("schedule_day")
+    def validate_schedule_day(cls, v, values):
+        frequency = values.get("frequency")
+        if frequency == "weekly" and not v:
+            raise ValueError("schedule_day is required for weekly alerts")
+        if v:
+            _parse_schedule_day(v)
+        return v
+
+    @validator("schedule_interval_minutes")
+    def validate_schedule_interval_minutes(cls, v):
+        if v is None:
+            return 15
+        if v not in (15, 30, 45, 60):
+            raise ValueError("schedule_interval_minutes must be 15, 30, 45, or 60")
+        return v
+
+    @validator("timezone")
+    def validate_timezone(cls, v):
+        try:
+            pytz.timezone(v)
+        except Exception:
+            raise ValueError("Invalid timezone")
+        return v
+
 
 class AlertUpdate(BaseModel):
     """Request model for updating alert."""
@@ -67,11 +152,53 @@ class AlertUpdate(BaseModel):
     query: Optional[str] = Field(None, min_length=1)
     sources: Optional[List[str]] = None
     frequency: Optional[str] = Field(None, pattern="^(daily|weekly|realtime)$")
+    schedule_time: Optional[str] = Field(
+        default=None,
+        description="Time of day in HH:MM (24h)",
+        pattern="^([01]\\d|2[0-3]):[0-5]\\d$",
+    )
+    schedule_day: Optional[Literal[
+        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"
+    ]] = None
+    schedule_interval_minutes: Optional[int] = None
     filters: Optional[Dict] = None
     enabled: Optional[bool] = None
     email_enabled: Optional[bool] = None
     telegram_enabled: Optional[bool] = None
     whatsapp_enabled: Optional[bool] = None
+    timezone: Optional[str] = None
+
+    @validator("schedule_time")
+    def validate_schedule_time(cls, v):
+        if v is None:
+            return v
+        _parse_schedule_time(v)
+        return v
+
+    @validator("schedule_day")
+    def validate_schedule_day(cls, v):
+        if v is None:
+            return v
+        _parse_schedule_day(v)
+        return v
+
+    @validator("timezone")
+    def validate_timezone(cls, v):
+        if v is None:
+            return v
+        try:
+            pytz.timezone(v)
+        except Exception:
+            raise ValueError("Invalid timezone")
+        return v
+
+    @validator("schedule_interval_minutes")
+    def validate_schedule_interval_minutes(cls, v):
+        if v is None:
+            return v
+        if v not in (15, 30, 45, 60):
+            raise ValueError("schedule_interval_minutes must be 15, 30, 45, or 60")
+        return v
 
 
 class AlertResponse(BaseModel):
@@ -84,6 +211,9 @@ class AlertResponse(BaseModel):
     sources: List[str]
     mode: str
     frequency: str
+    schedule_time: str
+    schedule_day: Optional[str] = None
+    schedule_interval_minutes: int
     filters: Dict
     enabled: bool
     email_enabled: bool
@@ -167,6 +297,10 @@ async def create_alert(alert: AlertCreate, db: Session = Depends(get_db)):
     # TODO: Get user_id from JWT token
     user_id = "00000000-0000-0000-0000-000000000000"  # Placeholder
 
+    schedule_hour, schedule_minute = _parse_schedule_time(alert.schedule_time)
+    schedule_weekday = _parse_schedule_day(alert.schedule_day) if alert.frequency == "weekly" else None
+    schedule_interval = alert.schedule_interval_minutes or 15
+
     # Create alert
     new_alert = Alert(
         id=uuid.uuid4(),
@@ -182,6 +316,10 @@ async def create_alert(alert: AlertCreate, db: Session = Depends(get_db)):
         telegram_enabled=alert.telegram_enabled,
         whatsapp_enabled=alert.whatsapp_enabled,
         timezone=alert.timezone,
+        schedule_hour=schedule_hour,
+        schedule_minute=schedule_minute,
+        schedule_weekday=schedule_weekday,
+        schedule_interval_minutes=schedule_interval,
         next_run_at=datetime.utcnow(),  # Will be calculated
     )
 
@@ -270,12 +408,37 @@ async def update_alert(
 
     # Update fields
     update_data = updates.dict(exclude_unset=True)
+
+    # Handle schedule updates (time/day)
+    schedule_time = update_data.pop("schedule_time", None)
+    if schedule_time is not None:
+        schedule_hour, schedule_minute = _parse_schedule_time(schedule_time)
+        alert.schedule_hour = schedule_hour
+        alert.schedule_minute = schedule_minute
+
+    schedule_day = update_data.pop("schedule_day", None)
+    if schedule_day is not None:
+        alert.schedule_weekday = _parse_schedule_day(schedule_day)
+
+    schedule_interval = update_data.pop("schedule_interval_minutes", None)
+    if schedule_interval is not None:
+        alert.schedule_interval_minutes = schedule_interval
+
     for field, value in update_data.items():
         setattr(alert, field, value)
 
     # Recalculate next run if frequency changed
-    if "frequency" in update_data or "enabled" in update_data:
+    if (
+        "frequency" in update_data
+        or "enabled" in update_data
+        or schedule_time is not None
+        or schedule_day is not None
+        or "timezone" in update_data
+        or schedule_interval is not None
+    ):
         if alert.enabled:
+            if alert.frequency != "weekly":
+                alert.schedule_weekday = None
             alert.next_run_at = alert.calculate_next_run()
 
     alert.updated_at = datetime.utcnow()

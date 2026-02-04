@@ -17,6 +17,7 @@ import ToastContainer from '@/components/ui/ToastContainer.vue'
 import StackedSourceIcons from '@/components/ui/StackedSourceIcons.vue'
 import DeliveryChannelIcons from '@/components/ui/DeliveryChannelIcons.vue'
 import { useToast } from '@/composables/useToast'
+import { formatNextAlert } from '@/utils/alerts'
 import { useAlertsStore } from '@/stores/alerts'
 import type { Alert } from '@/types/alert'
 
@@ -103,27 +104,6 @@ async function handleAlertUpdated(alertId: string, payload: any) {
 }
 
 // Format date
-function formatNextAlert(date: string) {
-  const d = new Date(date)
-  const today = new Date()
-  const tomorrow = new Date(today)
-  tomorrow.setDate(tomorrow.getDate() + 1)
-
-  const timeStr = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
-
-  if (d.toDateString() === today.toDateString()) {
-    return `Today at ${timeStr}`
-  } else if (d.toDateString() === tomorrow.toDateString()) {
-    return `Tomorrow at ${timeStr}`
-  } else {
-    const dayStr = d.toLocaleDateString('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-    })
-    return `${dayStr} at ${timeStr}`
-  }
-}
 
 // Alert action menu state
 const openMenuId = ref<string | null>(null)

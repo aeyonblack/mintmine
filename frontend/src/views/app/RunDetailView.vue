@@ -15,9 +15,11 @@ import SearchResultsSection from '@/components/search/SearchResultsSection.vue'
 import SearchCanvasPanel from '@/components/search/SearchCanvasPanel.vue'
 import StackedSourceIcons from '@/components/ui/StackedSourceIcons.vue'
 import DeliveryChannelIcons from '@/components/ui/DeliveryChannelIcons.vue'
+import FilterIndicator from '@/components/search/FilterIndicator.vue'
 import { useToast } from '@/composables/useToast'
 import { useThreadDetail } from '@/composables/useThreadDetail'
 import { useRunDetail } from '@/composables/useRunDetail'
+import { useCanvasFilters } from '@/stores/canvasFilters'
 import { sortResults, SORT_OPTIONS } from '@/utils/sortResults'
 import type { ThreadSource } from '@/types/thread'
 
@@ -33,6 +35,8 @@ const { success: showSuccessToast } = useToast()
 // Destructure composable — top-level refs/computeds are auto-unwrapped in templates
 const {
   displayResults,
+  filteredResults,
+  activeFilters,
   displayAlert,
   displayRun,
   currentSort,
@@ -65,6 +69,9 @@ const {
   retry: retryThreadFetch,
 } = useThreadDetail()
 
+// Canvas filter store (for clear-filter handlers)
+const canvasFilterStore = useCanvasFilters()
+
 // Window size
 const windowWidth = ref(window.innerWidth)
 
@@ -78,14 +85,25 @@ provide(
   'searchQuery',
   computed(() => displayAlert.value?.query ?? ''),
 )
+// Canvas tabs inject these — provide filtered (for Sources) and unfiltered (for Trends timeline)
+provide('filteredResults', filteredResults)
+provide('trendResults', displayResults)
 provide('threadDetail', threadDetail)
 provide('isThreadViewActive', isThreadViewActive)
 provide('isThreadLoading', isThreadLoading)
 provide('threadError', threadError)
 
-// Sorted results
+// Sorted results — reads from filteredResults so canvas interactions filter the list
 const sortedResults = computed(() => {
-  return sortResults(displayResults.value, currentSort.value)
+  return sortResults(filteredResults.value, currentSort.value)
+})
+
+// Keyword highlighting: canvas keyword selections take priority over alert keywords
+const highlightKeywords = computed(() => {
+  if (canvasFilterStore.keywordWords.length > 0) {
+    return canvasFilterStore.keywordWords
+  }
+  return keywords.value
 })
 
 // Delivery channels derived from alert flags
@@ -126,6 +144,31 @@ function handleClickOutside(event: MouseEvent) {
 function handleSaveResult(resultId: string) {
   console.log('Save result:', resultId)
   showSuccessToast('Saved to Library', 'Result saved successfully')
+}
+
+function handleClearFilter(type: string, label: string) {
+  if (type === 'dateRange') {
+    canvasFilterStore.setDateRange(null)
+  } else if (type === 'sentiment') {
+    canvasFilterStore.toggleSentiment(label.toLowerCase() as 'positive' | 'neutral' | 'negative')
+  } else if (type === 'source') {
+    canvasFilterStore.toggleSource(label.toLowerCase().replace(' ', ''))
+  } else if (type === 'appstoreRating') {
+    canvasFilterStore.toggleAppStoreRating(parseInt(label.match(/(\d+)/)?.[1] || '0'))
+  } else if (type === 'googleplayRating') {
+    canvasFilterStore.toggleGooglePlayRating(parseInt(label.match(/(\d+)/)?.[1] || '0'))
+  } else if (type === 'engagement') {
+    canvasFilterStore.setCommentRange(null)
+  } else if (type === 'keyword') {
+    const idx = canvasFilterStore.keywordWords.indexOf(label)
+    if (idx > -1) {
+      canvasFilterStore.keywordWords.splice(idx, 1)
+    }
+  }
+}
+
+function handleClearAllFilters() {
+  canvasFilterStore.resetTrends()
 }
 
 async function handleResultClick(result: any) {
@@ -372,12 +415,22 @@ watch([() => route.params.alertId, () => route.params.runId], ([newAlertId, newR
           >
         </div>
 
+        <!-- Active filter indicator bar -->
+        <FilterIndicator
+          v-if="activeFilters.length > 0"
+          :active-filters="activeFilters"
+          :total-results="displayResults.length"
+          :filtered-results="sortedResults.length"
+          @clear-filter="handleClearFilter"
+          @clear-all="handleClearAllFilters"
+        />
+
         <!-- Results Section -->
         <div v-if="sortedResults.length > 0" class="flex-1">
           <SearchResultsSection
             :results="sortedResults"
             :has-searched="true"
-            :keywords="keywords"
+            :keywords="highlightKeywords"
             :active-result-id="activeResultId"
             @save="handleSaveResult"
             @result-click="handleResultClick"

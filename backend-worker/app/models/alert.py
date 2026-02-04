@@ -62,6 +62,10 @@ class Alert(Base):
     # Scheduling
     frequency = Column(String(20), nullable=False)  # daily | weekly | realtime
     timezone = Column(String(50), nullable=False, default="UTC")
+    schedule_hour = Column(Integer, nullable=False, default=9)
+    schedule_minute = Column(Integer, nullable=False, default=0)
+    schedule_weekday = Column(Integer, nullable=True)  # 0=Monday ... 6=Sunday (weekly only)
+    schedule_interval_minutes = Column(Integer, nullable=False, default=15)  # realtime only
     next_run_at = Column(DateTime(timezone=True), nullable=False, index=True)
 
     # Status
@@ -121,35 +125,56 @@ class Alert(Base):
             Next run time in UTC
 
         Frequencies:
-        - daily: Next day at 9 AM user timezone
-        - weekly: Next Monday at 9 AM user timezone
+        - daily: Next occurrence at user's selected time
+        - weekly: Next occurrence on selected weekday/time
         - realtime: 15 minutes from now
         """
         user_tz = pytz.timezone(self.timezone)
         now = datetime.now(user_tz)
+        hour = self.schedule_hour if self.schedule_hour is not None else 9
+        minute = self.schedule_minute if self.schedule_minute is not None else 0
 
         if self.frequency == "daily":
-            # Next day at 9 AM
-            next_run = (now + timedelta(days=1)).replace(
-                hour=9, minute=0, second=0, microsecond=0
-            )
+            # Next occurrence at selected time
+            next_run = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
+            if next_run <= now:
+                next_run = next_run + timedelta(days=1)
         elif self.frequency == "weekly":
-            # Next Monday at 9 AM
-            days_ahead = 7 - now.weekday()  # 0 = Monday
-            if days_ahead <= 0:
-                days_ahead += 7
+            # Next selected weekday at selected time
+            target_weekday = self.schedule_weekday if self.schedule_weekday is not None else 0
+            days_ahead = (target_weekday - now.weekday()) % 7
             next_run = (now + timedelta(days=days_ahead)).replace(
-                hour=9, minute=0, second=0, microsecond=0
+                hour=hour, minute=minute, second=0, microsecond=0
             )
+            if days_ahead == 0 and next_run <= now:
+                next_run = next_run + timedelta(days=7)
         elif self.frequency == "realtime":
             # 15 minutes from now
-            next_run = now + timedelta(minutes=15)
+            interval = self.schedule_interval_minutes or 15
+            next_run = now + timedelta(minutes=interval)
         else:
             # Default: 1 day
             next_run = now + timedelta(days=1)
 
         # Convert to UTC for storage
         return next_run.astimezone(pytz.UTC).replace(tzinfo=None)
+
+    @property
+    def schedule_time(self) -> str:
+        """Return schedule time as HH:MM (24h)."""
+        hour = self.schedule_hour if self.schedule_hour is not None else 9
+        minute = self.schedule_minute if self.schedule_minute is not None else 0
+        return f"{hour:02d}:{minute:02d}"
+
+    @property
+    def schedule_day(self) -> str | None:
+        """Return schedule weekday as lowercase name (weekly only)."""
+        if self.schedule_weekday is None:
+            return None
+        days = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+        if 0 <= self.schedule_weekday < len(days):
+            return days[self.schedule_weekday]
+        return None
 
     def __repr__(self):
         return f"<Alert {self.id} '{self.name}' user={self.user_id} enabled={self.enabled}>"

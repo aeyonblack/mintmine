@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
-import { X, Check, ChevronLeft, ChevronRight, ChevronDown, Clock } from 'lucide-vue-next'
+import { X, Check, ChevronLeft, ChevronRight, ChevronDown, Clock, Hash } from 'lucide-vue-next'
 import type { SearchMode } from '@/types/search'
 import type { Alert } from '@/types/alert'
 import RedditIcon from '@/assets/reddit-color-svgrepo-com.svg'
@@ -14,6 +14,8 @@ const props = defineProps<{
   query: string
   keywords: string[]
   sources: string[]
+  subreddits?: string[]
+  subredditOptions?: string[]
   alert?: Alert // When provided, modal operates in edit mode
 }>()
 
@@ -22,6 +24,8 @@ const emit = defineEmits<{
   (e: 'create', alert: any): void
   (e: 'update', alertId: string, payload: any): void
 }>()
+
+const userTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 
 const isEditing = computed(() => !!props.alert)
 
@@ -33,25 +37,37 @@ const totalSteps = 3
 const alertName = ref('')
 const queryValue = ref('') // Editable in edit mode; read-only in create mode
 const selectedSources = ref<string[]>([])
-const frequency = ref<'daily' | 'weekly'>('weekly')
+const frequency = ref<'daily' | 'weekly' | 'realtime'>('weekly')
 const weekDay = ref<'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday'>('monday')
 const dailyTime = ref('09:00')
+const weeklyTime = ref('09:00')
+const realtimeInterval = ref<15 | 30 | 45 | 60>(15)
 const emailEnabled = ref(true)
 const telegramEnabled = ref(false)
 const whatsappEnabled = ref(false)
 
 // Filters (Step 1)
 const subreddits = ref<string[]>([])
-const subredditInput = ref('')
-const minEngagement = ref<number | null>(null)
+const minEngagement = ref(1)
+
+// Subreddit dropdown
+const subredditSearch = ref('')
+const subredditDropdownOpen = ref(false)
+const subredditButtonRef = ref<HTMLElement | null>(null)
+const subredditPopupPos = ref({ top: 0, left: 0, maxHeight: 420 })
 
 // Dropdown states
 const dayDropdownOpen = ref(false)
-const timeDropdownOpen = ref(false)
 const dayButtonRef = ref<HTMLElement | null>(null)
-const timeButtonRef = ref<HTMLElement | null>(null)
 const dayPopupPos = ref({ top: 0, left: 0 })
-const timePopupPos = ref({ top: 0, left: 0 })
+
+// Time picker
+const dailyTimePickerOpen = ref(false)
+const weeklyTimePickerOpen = ref(false)
+const dailyTimeButtonRef = ref<HTMLElement | null>(null)
+const weeklyTimeButtonRef = ref<HTMLElement | null>(null)
+const dailyTimePopupPos = ref({ top: 0, left: 0 })
+const weeklyTimePopupPos = ref({ top: 0, left: 0 })
 
 // Sources
 const availableSources = [
@@ -76,8 +92,72 @@ const weekDays = [
   { value: 'friday', label: 'Friday' },
 ]
 
-// Times (5 good times)
-const timeOptions = ['09:00', '13:00', '17:00', '21:00']
+const realtimeIntervals = [
+  { value: 15, label: 'Every 15 min' },
+  { value: 30, label: 'Every 30 min' },
+  { value: 45, label: 'Every 45 min' },
+  { value: 60, label: 'Every hour' },
+]
+
+// Subreddit dropdown helpers (scale to large lists)
+const MAX_VISIBLE_DEFAULT = 80
+const MAX_VISIBLE_SEARCH = 200
+
+const allSubredditOptions = computed(() => {
+  const options = props.subredditOptions ?? []
+  if (options.length > 0) return options
+  return subreddits.value
+})
+const normalizedSubredditSearch = computed(() => subredditSearch.value.trim().toLowerCase())
+
+const filteredSubreddits = computed(() => {
+  const query = normalizedSubredditSearch.value
+  if (!query) return allSubredditOptions.value
+  return allSubredditOptions.value.filter((sub) => sub.toLowerCase().includes(query))
+})
+
+const visibleSubreddits = computed(() => {
+  const limit = normalizedSubredditSearch.value ? MAX_VISIBLE_SEARCH : MAX_VISIBLE_DEFAULT
+  return filteredSubreddits.value.slice(0, limit)
+})
+
+const isSubredditListTruncated = computed(
+  () => visibleSubreddits.value.length < filteredSubreddits.value.length,
+)
+
+const subredditButtonText = computed(() => {
+  if (subreddits.value.length === 0) return 'All Subreddits'
+  if (subreddits.value.length === 1) return `r/${subreddits.value[0]}`
+  return `${subreddits.value.length} Subreddits`
+})
+
+const hourOptions = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'))
+const minuteOptions = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0'))
+
+const parseTime = (value: string) => {
+  const [h, m] = value.split(':').map((part) => Number(part))
+  const hour24 = Number.isFinite(h) ? h : 9
+  const minute = Number.isFinite(m) ? m : 0
+  const snappedMinute = Math.floor(minute / 5) * 5
+  const normalizedMinute = snappedMinute >= 60 ? 55 : snappedMinute
+  return { hour24, minute: normalizedMinute }
+}
+
+const formatTimeDisplay = (value: string) => {
+  const { hour24, minute } = parseTime(value)
+  return `${String(hour24).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+}
+
+const buildTimeValue = (base: string, updates: Partial<{ hour24: number; minute: number }>) => {
+  const parsed = parseTime(base)
+  const hour24 = updates.hour24 ?? parsed.hour24
+  const minute = updates.minute ?? parsed.minute
+  return `${String(hour24).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+}
+
+const dailyTimeParts = computed(() => parseTime(dailyTime.value))
+const weeklyTimeParts = computed(() => parseTime(weeklyTime.value))
+
 
 // Watch for modal open
 watch(
@@ -86,7 +166,8 @@ watch(
     if (isOpen) {
       currentStep.value = 1
       dayDropdownOpen.value = false
-      timeDropdownOpen.value = false
+      subredditDropdownOpen.value = false
+      subredditSearch.value = ''
 
       if (props.alert) {
         // Edit mode — pre-fill from existing alert
@@ -97,28 +178,47 @@ watch(
         emailEnabled.value = props.alert.email_enabled
         telegramEnabled.value = props.alert.telegram_enabled
         whatsappEnabled.value = props.alert.whatsapp_enabled
+        dailyTime.value = props.alert.schedule_time || '09:00'
+        weeklyTime.value = props.alert.schedule_time || '09:00'
+        if (props.alert.schedule_day) {
+          weekDay.value = props.alert.schedule_day as any
+        }
+        realtimeInterval.value = (props.alert.schedule_interval_minutes as any) || 15
         subreddits.value = props.alert.filters?.subreddits
           ? [...props.alert.filters.subreddits]
           : []
-        minEngagement.value = props.alert.filters?.min_engagement ?? null
+        minEngagement.value = Math.max(props.alert.filters?.min_engagement ?? 1, 1)
+        dailyTime.value = dailyTime.value || '09:00'
+        weeklyTime.value = weeklyTime.value || '09:00'
       } else {
         // Create mode — initialise from search context
-        alertName.value = props.query || ''
-        queryValue.value = props.query || ''
+        const defaultQuery =
+          props.mode === 'keyword' && props.keywords?.length
+            ? props.keywords.join('; ')
+            : props.query || ''
+        alertName.value = defaultQuery || ''
+        queryValue.value = defaultQuery || ''
         selectedSources.value = props.sources ? [...props.sources] : []
         frequency.value = 'weekly'
         weekDay.value = 'monday'
         dailyTime.value = '09:00'
+        weeklyTime.value = '09:00'
         emailEnabled.value = true
         telegramEnabled.value = false
         whatsappEnabled.value = false
-        subreddits.value = []
-        minEngagement.value = null
+        subreddits.value = props.subreddits ? [...props.subreddits] : []
+        minEngagement.value = 1
+        realtimeInterval.value = 15
       }
-      subredditInput.value = ''
     }
   },
 )
+
+watch(selectedSources, (sources) => {
+  if (!sources.includes('reddit')) {
+    subredditDropdownOpen.value = false
+  }
+})
 
 // Step validation
 const canProceed = computed(() => {
@@ -128,6 +228,42 @@ const canProceed = computed(() => {
     return emailEnabled.value || telegramEnabled.value || whatsappEnabled.value
   return true
 })
+
+// Subreddit dropdown
+const toggleSubredditDropdown = () => {
+  if (!subredditButtonRef.value) return
+  if (!subredditDropdownOpen.value) {
+    const rect = subredditButtonRef.value.getBoundingClientRect()
+    const maxHeight = Math.min(420, window.innerHeight - rect.bottom - 24)
+    subredditPopupPos.value = {
+      top: rect.bottom + 8,
+      left: rect.left,
+      maxHeight,
+    }
+  }
+  subredditDropdownOpen.value = !subredditDropdownOpen.value
+  dayDropdownOpen.value = false
+  dailyTimePickerOpen.value = false
+  weeklyTimePickerOpen.value = false
+}
+
+const toggleSubreddit = (subreddit: string) => {
+  if (subreddit === '') {
+    subreddits.value = []
+    return
+  }
+  const index = subreddits.value.indexOf(subreddit)
+  if (index > -1) {
+    subreddits.value.splice(index, 1)
+  } else {
+    subreddits.value.push(subreddit)
+  }
+}
+
+const isSubredditSelected = (subreddit: string) => {
+  if (subreddit === '') return subreddits.value.length === 0
+  return subreddits.value.includes(subreddit)
+}
 
 // Day dropdown
 const toggleDayDropdown = () => {
@@ -140,7 +276,9 @@ const toggleDayDropdown = () => {
     }
   }
   dayDropdownOpen.value = !dayDropdownOpen.value
-  timeDropdownOpen.value = false
+  subredditDropdownOpen.value = false
+  dailyTimePickerOpen.value = false
+  weeklyTimePickerOpen.value = false
 }
 
 const selectDay = (day: string) => {
@@ -148,31 +286,78 @@ const selectDay = (day: string) => {
   dayDropdownOpen.value = false
 }
 
-// Time dropdown
-const toggleTimeDropdown = () => {
-  if (!timeButtonRef.value) return
-  if (!timeDropdownOpen.value) {
-    const rect = timeButtonRef.value.getBoundingClientRect()
-    timePopupPos.value = {
+const toggleTimePicker = (mode: 'daily' | 'weekly') => {
+  const refEl = mode === 'daily' ? dailyTimeButtonRef.value : weeklyTimeButtonRef.value
+  if (!refEl) return
+  const isOpen = mode === 'daily' ? dailyTimePickerOpen.value : weeklyTimePickerOpen.value
+  if (!isOpen) {
+    const rect = refEl.getBoundingClientRect()
+    const popupPos = {
       top: rect.bottom + 8,
       left: rect.left,
     }
+    if (mode === 'daily') {
+      dailyTimePopupPos.value = popupPos
+    } else {
+      weeklyTimePopupPos.value = popupPos
+    }
   }
-  timeDropdownOpen.value = !timeDropdownOpen.value
+  if (mode === 'daily') {
+    dailyTimePickerOpen.value = !dailyTimePickerOpen.value
+    weeklyTimePickerOpen.value = false
+  } else {
+    weeklyTimePickerOpen.value = !weeklyTimePickerOpen.value
+    dailyTimePickerOpen.value = false
+  }
+  subredditDropdownOpen.value = false
   dayDropdownOpen.value = false
 }
 
-const selectTime = (time: string) => {
-  dailyTime.value = time
-  timeDropdownOpen.value = false
+const setTimePart = (mode: 'daily' | 'weekly', updates: Partial<{ hour24: number; minute: number }>) => {
+  if (mode === 'daily') {
+    dailyTime.value = buildTimeValue(dailyTime.value, updates)
+  } else {
+    weeklyTime.value = buildTimeValue(weeklyTime.value, updates)
+  }
+}
+
+const setTimeNow = (mode: 'daily' | 'weekly') => {
+  const now = new Date()
+  const minute = Math.floor(now.getMinutes() / 5) * 5
+  const value = `${String(now.getHours()).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+  if (mode === 'daily') {
+    dailyTime.value = value
+  } else {
+    weeklyTime.value = value
+  }
+}
+
+const handleModalClick = (event: MouseEvent) => {
+  const target = event.target as HTMLElement
+  if (!target.closest('.dropdown-subreddits')) {
+    subredditDropdownOpen.value = false
+  }
+  if (!target.closest('.dropdown-day')) {
+    dayDropdownOpen.value = false
+  }
+  if (!target.closest('.dropdown-time-picker')) {
+    dailyTimePickerOpen.value = false
+    weeklyTimePickerOpen.value = false
+  }
 }
 
 // Click outside handler
 const handleClickOutside = (event: MouseEvent) => {
   const target = event.target as HTMLElement
-  if (!target.closest('.dropdown-day') && !target.closest('.dropdown-time')) {
+  if (
+    !target.closest('.dropdown-day') &&
+    !target.closest('.dropdown-subreddits') &&
+    !target.closest('.dropdown-time-picker')
+  ) {
     dayDropdownOpen.value = false
-    timeDropdownOpen.value = false
+    subredditDropdownOpen.value = false
+    dailyTimePickerOpen.value = false
+    weeklyTimePickerOpen.value = false
   }
 }
 
@@ -212,32 +397,28 @@ function toggleChannel(channelId: string) {
   if (channelId === 'whatsapp') whatsappEnabled.value = !whatsappEnabled.value
 }
 
-// Subreddit tag management
-function addSubreddit() {
-  const value = subredditInput.value.trim().replace(/^r\//, '')
-  if (value && !subreddits.value.includes(value)) {
-    subreddits.value.push(value)
-  }
-  subredditInput.value = ''
-}
-
-function removeSubreddit(index: number) {
-  subreddits.value.splice(index, 1)
-}
-
-function handleSubredditKeydown(e: KeyboardEvent) {
-  if (e.key === 'Enter') {
-    e.preventDefault()
-    addSubreddit()
-  } else if (e.key === 'Backspace' && !subredditInput.value && subreddits.value.length > 0) {
-    subreddits.value.pop()
-  }
-}
-
 function submitAlert() {
   const filters: Record<string, any> = {}
   if (subreddits.value.length > 0) filters.subreddits = subreddits.value
-  if (minEngagement.value != null && minEngagement.value > 0) filters.min_engagement = minEngagement.value
+  filters.min_engagement = Math.max(minEngagement.value, 1)
+  if (frequency.value === 'daily') {
+    filters.time_range = 'day'
+  } else if (frequency.value === 'weekly') {
+    filters.time_range = 'week'
+  } else if (frequency.value === 'realtime') {
+    filters.time_range = 'day'
+  }
+  const scheduleTime =
+    frequency.value === 'daily'
+      ? dailyTime.value
+      : frequency.value === 'weekly'
+        ? weeklyTime.value
+        : undefined
+  const scheduleDay = frequency.value === 'weekly' ? weekDay.value : undefined
+  const keywordQuery =
+    props.mode === 'keyword' && props.keywords?.length
+      ? props.keywords.join('; ')
+      : undefined
 
   if (isEditing.value) {
     emit('update', props.alert!.id, {
@@ -245,6 +426,10 @@ function submitAlert() {
       query: queryValue.value,
       sources: selectedSources.value,
       frequency: frequency.value,
+      schedule_time: scheduleTime,
+      schedule_day: scheduleDay,
+      schedule_interval_minutes: frequency.value === 'realtime' ? realtimeInterval.value : undefined,
+      timezone: userTimeZone,
       filters,
       email_enabled: emailEnabled.value,
       telegram_enabled: telegramEnabled.value,
@@ -253,15 +438,18 @@ function submitAlert() {
   } else {
     emit('create', {
       name: alertName.value || props.query || 'My Alert',
-      query: queryValue.value || props.query || alertName.value,
+      query: keywordQuery || queryValue.value || props.query || alertName.value,
       sources: selectedSources.value,
       mode: props.mode,
       frequency: frequency.value,
+      schedule_time: scheduleTime,
+      schedule_day: scheduleDay,
+      schedule_interval_minutes: frequency.value === 'realtime' ? realtimeInterval.value : undefined,
       filters,
       email_enabled: emailEnabled.value,
       telegram_enabled: telegramEnabled.value,
       whatsapp_enabled: whatsappEnabled.value,
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+      timezone: userTimeZone,
     })
   }
   emit('close')
@@ -298,7 +486,7 @@ const selectedDayLabel = computed(
       <div v-if="open" class="fixed inset-0 z-[80] flex items-center justify-center p-4">
         <div
           class="bg-strata-900 rounded-2xl shadow-2xl border border-strata-700 w-full max-w-xl flex flex-col"
-          @click.stop
+          @click.stop="handleModalClick"
         >
           <!-- Header -->
           <div class="px-6 pt-6 pb-4 border-b border-strata-800">
@@ -433,48 +621,85 @@ const selectedDayLabel = computed(
               <!-- Subreddit filter (only shown when Reddit is selected) -->
               <div v-if="selectedSources.includes('reddit')">
                 <label class="block text-xs font-medium uppercase tracking-wide mb-2"
-                  >Subreddits <span class="text-tertiary normal-case font-normal">(optional)</span></label
+                  >Subreddits</label
                 >
-                <div class="min-h-[44px] px-3 py-2 bg-strata-800 border border-strata-700 rounded-lg flex flex-wrap gap-2 items-center">
-                  <span
-                    v-for="(sub, idx) in subreddits"
-                    :key="idx"
-                    class="inline-flex items-center gap-1 px-2 py-0.5 bg-strata-850 border border-strata-700 text-tertiary text-xs font-medium rounded-md"
+                <div class="relative dropdown-subreddits">
+                  <button
+                    ref="subredditButtonRef"
+                    @click.stop="toggleSubredditDropdown"
+                    class="w-full flex items-center gap-2 px-3 py-2.5 bg-strata-800 border border-strata-700 rounded-lg hover:border-strata-600 transition-colors text-left"
                   >
-                    r/{{ sub }}
-                    <button
-                      type="button"
-                      @click="removeSubreddit(idx)"
-                      class="text-tertiary hover:text-primary transition-colors"
-                    >
-                      <X :size="10" />
-                    </button>
-                  </span>
-                  <input
-                    v-model="subredditInput"
-                    type="text"
-                    placeholder="e.g. startups"
-                    class="flex-1 min-w-[80px] bg-transparent border-none outline-none text-sm text-primary placeholder-tertiary"
-                    @keydown="handleSubredditKeydown"
-                    @blur="addSubreddit"
-                  />
-                </div>
-                <p class="text-xs text-tertiary mt-1">Press Enter to add • leave empty to search all</p>
-              </div>
+                    <Hash :size="16" class="text-tertiary flex-shrink-0" />
+                    <span class="flex-1 text-sm font-medium text-primary">{{ subredditButtonText }}</span>
+                    <ChevronDown :size="14" class="text-tertiary flex-shrink-0" />
+                  </button>
 
-              <!-- Min engagement filter -->
-              <div>
-                <label class="block text-xs font-medium uppercase tracking-wide mb-2"
-                  >Min engagement <span class="text-tertiary normal-case font-normal">(optional)</span></label
-                >
-                <input
-                  v-model.number="minEngagement"
-                  type="number"
-                  min="1"
-                  placeholder="e.g. 5"
-                  class="w-full px-3 py-2.5 bg-strata-800 border border-strata-700 rounded-lg text-sm text-primary placeholder-tertiary focus:outline-none focus:border-blue-500 transition-colors"
-                />
-                <p class="text-xs text-tertiary mt-1">Only include results with at least this many upvotes</p>
+                  <Teleport to="body">
+                    <div
+                      v-if="subredditDropdownOpen"
+                      class="dropdown-subreddits fixed w-80 bg-elevated border border-strata-700 rounded-2xl shadow-2xl overflow-hidden z-[110] flex flex-col"
+                      :style="{
+                        top: `${subredditPopupPos.top}px`,
+                        left: `${subredditPopupPos.left}px`,
+                        maxHeight: `${subredditPopupPos.maxHeight}px`,
+                      }"
+                    >
+                      <div class="p-3">
+                        <input
+                          v-model="subredditSearch"
+                          type="text"
+                          placeholder="Search subreddits..."
+                          class="input-base text-sm focus-ring-brand"
+                          @click.stop
+                        />
+                      </div>
+
+                      <div class="flex-1 min-h-0 overflow-y-auto p-2 scrollbar-hide">
+                        <button
+                          @click.stop="toggleSubreddit('')"
+                          class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary text-secondary"
+                        >
+                          <Hash :size="16" class="shrink-0 text-tertiary" />
+                          <span class="text-sm flex-1 font-medium">All Subreddits</span>
+                          <div class="w-5 h-5 shrink-0 flex items-center justify-center">
+                            <div
+                              v-if="isSubredditSelected('')"
+                              class="w-5 h-5 rounded-md bg-info flex items-center justify-center"
+                            >
+                              <Check :size="14" class="text-primary" />
+                            </div>
+                            <div v-else class="w-5 h-5 rounded-md border-2 border-strata-600" />
+                          </div>
+                        </button>
+
+                        <button
+                          v-for="subreddit in visibleSubreddits"
+                          :key="subreddit"
+                          @click.stop="toggleSubreddit(subreddit)"
+                          class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary text-secondary"
+                        >
+                          <Hash :size="16" class="shrink-0 text-tertiary" />
+                          <span class="text-sm flex-1 font-medium">r/{{ subreddit }}</span>
+                          <div class="w-5 h-5 shrink-0 flex items-center justify-center">
+                            <div
+                              v-if="isSubredditSelected(subreddit)"
+                              class="w-5 h-5 rounded-md bg-info flex items-center justify-center"
+                            >
+                              <Check :size="14" class="text-primary" />
+                            </div>
+                            <div v-else class="w-5 h-5 rounded-md border-2 border-strata-600" />
+                          </div>
+                        </button>
+
+                        <div v-if="isSubredditListTruncated" class="px-4 pt-2 pb-3 text-xs text-tertiary">
+                          Showing first {{ visibleSubreddits.length }} of {{ filteredSubreddits.length }} ·
+                          Type to narrow
+                        </div>
+                      </div>
+                    </div>
+                  </Teleport>
+                </div>
+                <p class="text-xs text-tertiary mt-1">Search and select the communities to monitor</p>
               </div>
             </div>
 
@@ -557,91 +782,248 @@ const selectedDayLabel = computed(
                   >
                     Daily
                   </button>
+                  <button
+                    @click="frequency = 'realtime'"
+                    class="flex-1 px-3 py-2.5 rounded-lg border text-sm font-medium transition-all"
+                    :class="
+                      frequency === 'realtime'
+                        ? 'border-blue-500 bg-blue-500/5 text-blue-400'
+                        : 'border-strata-700 bg-strata-800 hover:border-strata-600'
+                    "
+                  >
+                    Real-time
+                  </button>
                 </div>
               </div>
 
-              <!-- Weekly: Day Selection -->
-              <div v-if="frequency === 'weekly'">
-                <label class="block text-xs font-medium uppercase tracking-wide mb-2">Day</label>
-                <div class="relative dropdown-day">
-                  <button
-                    ref="dayButtonRef"
-                    @click.stop="toggleDayDropdown"
-                    class="w-full flex items-center gap-3 px-3 py-2.5 bg-strata-800 border border-strata-700 rounded-lg hover:border-strata-600 transition-colors text-left"
-                  >
-                    <span class="flex-1 text-sm font-medium text-primary">{{
-                      selectedDayLabel
-                    }}</span>
-                    <ChevronDown :size="14" class="text-tertiary flex-shrink-0" />
-                  </button>
-
-                  <!-- Day Dropdown -->
-                  <Teleport to="body">
-                    <div
-                      v-if="dayDropdownOpen"
-                      class="dropdown-day fixed w-56 bg-elevated border border-strata-700 rounded-2xl shadow-2xl overflow-hidden z-[110]"
-                      :style="{ top: `${dayPopupPos.top}px`, left: `${dayPopupPos.left}px` }"
+              <!-- Weekly: Day + Time Selection -->
+              <div v-if="frequency === 'weekly'" class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div>
+                  <label class="block text-xs font-medium uppercase tracking-wide mb-2">Day</label>
+                  <div class="relative dropdown-day">
+                    <button
+                      ref="dayButtonRef"
+                      @click.stop="toggleDayDropdown"
+                      class="w-full flex items-center gap-3 px-3 py-2.5 bg-strata-800 border border-strata-700 rounded-lg hover:border-strata-600 transition-colors text-left"
                     >
-                      <div class="p-2">
-                        <button
-                          v-for="day in weekDays"
-                          :key="day.value"
-                          @click.stop="selectDay(day.value)"
-                          class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary text-secondary"
-                        >
-                          <span class="text-sm flex-1 font-medium">{{ day.label }}</span>
-                          <Check
-                            v-if="weekDay === day.value"
-                            :size="16"
-                            class="text-blue-500 flex-shrink-0"
-                          />
-                        </button>
+                      <span class="flex-1 text-sm font-medium text-primary">{{
+                        selectedDayLabel
+                      }}</span>
+                      <ChevronDown :size="14" class="text-tertiary flex-shrink-0" />
+                    </button>
+
+                    <!-- Day Dropdown -->
+                    <Teleport to="body">
+                      <div
+                        v-if="dayDropdownOpen"
+                        class="dropdown-day fixed w-56 bg-elevated border border-strata-700 rounded-2xl shadow-2xl overflow-hidden z-[110]"
+                        :style="{ top: `${dayPopupPos.top}px`, left: `${dayPopupPos.left}px` }"
+                      >
+                        <div class="p-2">
+                          <button
+                            v-for="day in weekDays"
+                            :key="day.value"
+                            @click.stop="selectDay(day.value)"
+                            class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary text-secondary"
+                          >
+                            <span class="text-sm flex-1 font-medium">{{ day.label }}</span>
+                            <Check
+                              v-if="weekDay === day.value"
+                              :size="16"
+                              class="text-blue-500 flex-shrink-0"
+                            />
+                          </button>
+                        </div>
+                      </div>
+                    </Teleport>
+                  </div>
+                </div>
+
+                <div>
+                  <label class="block text-xs font-medium uppercase tracking-wide mb-2">Time</label>
+                  <div class="relative dropdown-time-picker">
+                    <button
+                      ref="weeklyTimeButtonRef"
+                      @click.stop="toggleTimePicker('weekly')"
+                      class="w-full flex items-center gap-2 px-3 py-2.5 bg-strata-800 border border-strata-700 rounded-lg hover:border-strata-600 transition-colors text-left"
+                    >
+                      <Clock :size="16" class="text-tertiary flex-shrink-0" />
+                      <span class="flex-1 text-sm font-medium text-primary">{{ formatTimeDisplay(weeklyTime) }}</span>
+                      <ChevronDown :size="14" class="text-tertiary flex-shrink-0" />
+                    </button>
+
+                    <Teleport to="body">
+                      <div
+                        v-if="weeklyTimePickerOpen"
+                        class="dropdown-time-picker fixed w-[18rem] bg-elevated border border-strata-700 rounded-2xl shadow-2xl overflow-hidden z-[120]"
+                        :style="{ top: `${weeklyTimePopupPos.top}px`, left: `${weeklyTimePopupPos.left}px` }"
+                      >
+                        <div class="px-4 py-3 border-b border-strata-800">
+                          <div class="text-[11px] uppercase tracking-wide text-tertiary">Selected time</div>
+                          <div class="text-lg font-semibold text-primary">{{ formatTimeDisplay(weeklyTime) }}</div>
+                        </div>
+                        <div class="grid grid-cols-3 gap-3 p-3">
+                          <div>
+                            <div class="text-[11px] uppercase text-tertiary mb-2">Hour</div>
+                            <div class="max-h-36 overflow-y-auto space-y-1 scrollbar-hide">
+                          <button
+                            v-for="hour in hourOptions"
+                            :key="hour"
+                            @click.stop="setTimePart('weekly', { hour24: Number(hour) })"
+                            class="w-full px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
+                            :class="
+                              weeklyTimeParts.hour24 === Number(hour)
+                                ? 'bg-info/15 text-info border border-info/30'
+                                : 'text-secondary hover:bg-strata-800'
+                            "
+                          >
+                            {{ hour }}
+                          </button>
+                            </div>
+                          </div>
+                          <div>
+                            <div class="text-[11px] uppercase text-tertiary mb-2">Minute</div>
+                            <div class="max-h-36 overflow-y-auto space-y-1 scrollbar-hide">
+                          <button
+                            v-for="minute in minuteOptions"
+                            :key="minute"
+                            @click.stop="setTimePart('weekly', { minute: Number(minute) })"
+                            class="w-full px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
+                            :class="
+                              weeklyTimeParts.minute === Number(minute)
+                                ? 'bg-info/15 text-info border border-info/30'
+                                : 'text-secondary hover:bg-strata-800'
+                            "
+                          >
+                            {{ minute }}
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </Teleport>
+                        <div class="px-3 py-3 border-t border-strata-800 flex items-center justify-between">
+                          <button
+                            @click.stop="setTimeNow('weekly')"
+                            class="text-xs font-medium text-secondary hover:text-primary transition-colors"
+                          >
+                            Set to now
+                          </button>
+                          <button
+                            @click.stop="weeklyTimePickerOpen = false"
+                            class="text-xs font-medium text-info hover:text-info/80 transition-colors"
+                          >
+                            Done
+                          </button>
+                        </div>
+                      </div>
+                    </Teleport>
+                  </div>
+                  <p class="text-xs text-tertiary mt-1">Local time · {{ userTimeZone }}</p>
                 </div>
               </div>
 
               <!-- Daily: Time Selection -->
               <div v-if="frequency === 'daily'">
                 <label class="block text-xs font-medium uppercase tracking-wide mb-2">Time</label>
-                <div class="relative dropdown-time">
+                <div class="relative dropdown-time-picker">
                   <button
-                    ref="timeButtonRef"
-                    @click.stop="toggleTimeDropdown"
-                    class="w-full flex items-center gap-3 px-3 py-2.5 bg-strata-800 border border-strata-700 rounded-lg hover:border-strata-600 transition-colors text-left"
+                    ref="dailyTimeButtonRef"
+                    @click.stop="toggleTimePicker('daily')"
+                    class="w-full flex items-center gap-2 px-3 py-2.5 bg-strata-800 border border-strata-700 rounded-lg hover:border-strata-600 transition-colors text-left"
                   >
                     <Clock :size="16" class="text-tertiary flex-shrink-0" />
-                    <span class="flex-1 text-sm font-medium text-primary">{{ dailyTime }}</span>
+                    <span class="flex-1 text-sm font-medium text-primary">{{ formatTimeDisplay(dailyTime) }}</span>
                     <ChevronDown :size="14" class="text-tertiary flex-shrink-0" />
                   </button>
 
-                  <!-- Time Dropdown -->
                   <Teleport to="body">
                     <div
-                      v-if="timeDropdownOpen"
-                      class="dropdown-time fixed w-56 bg-elevated border border-strata-700 rounded-2xl shadow-2xl overflow-hidden z-[110]"
-                      :style="{ top: `${timePopupPos.top}px`, left: `${timePopupPos.left}px` }"
+                      v-if="dailyTimePickerOpen"
+                      class="dropdown-time-picker fixed w-[18rem] bg-elevated border border-strata-700 rounded-2xl shadow-2xl overflow-hidden z-[120]"
+                      :style="{ top: `${dailyTimePopupPos.top}px`, left: `${dailyTimePopupPos.left}px` }"
                     >
-                      <div class="p-2">
+                      <div class="px-4 py-3 border-b border-strata-800">
+                        <div class="text-[11px] uppercase tracking-wide text-tertiary">Selected time</div>
+                        <div class="text-lg font-semibold text-primary">{{ formatTimeDisplay(dailyTime) }}</div>
+                      </div>
+                      <div class="grid grid-cols-2 gap-3 p-3">
+                        <div>
+                          <div class="text-[11px] uppercase text-tertiary mb-2">Hour</div>
+                          <div class="max-h-36 overflow-y-auto space-y-1 scrollbar-hide">
+                          <button
+                            v-for="hour in hourOptions"
+                            :key="hour"
+                            @click.stop="setTimePart('daily', { hour24: Number(hour) })"
+                            class="w-full px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
+                            :class="
+                              dailyTimeParts.hour24 === Number(hour)
+                                ? 'bg-info/15 text-info border border-info/30'
+                                : 'text-secondary hover:bg-strata-800'
+                            "
+                          >
+                            {{ hour }}
+                          </button>
+                          </div>
+                        </div>
+                        <div>
+                          <div class="text-[11px] uppercase text-tertiary mb-2">Minute</div>
+                          <div class="max-h-36 overflow-y-auto space-y-1 scrollbar-hide">
+                          <button
+                            v-for="minute in minuteOptions"
+                            :key="minute"
+                            @click.stop="setTimePart('daily', { minute: Number(minute) })"
+                            class="w-full px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
+                            :class="
+                              dailyTimeParts.minute === Number(minute)
+                                ? 'bg-info/15 text-info border border-info/30'
+                                : 'text-secondary hover:bg-strata-800'
+                            "
+                          >
+                            {{ minute }}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                      <div class="px-3 py-3 border-t border-strata-800 flex items-center justify-between">
                         <button
-                          v-for="time in timeOptions"
-                          :key="time"
-                          @click.stop="selectTime(time)"
-                          class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary text-secondary"
+                          @click.stop="setTimeNow('daily')"
+                          class="text-xs font-medium text-secondary hover:text-primary transition-colors"
                         >
-                          <Clock :size="16" class="shrink-0 text-tertiary" />
-                          <span class="text-sm flex-1 font-medium">{{ time }}</span>
-                          <Check
-                            v-if="dailyTime === time"
-                            :size="16"
-                            class="text-blue-500 flex-shrink-0"
-                          />
+                          Set to now
+                        </button>
+                        <button
+                          @click.stop="dailyTimePickerOpen = false"
+                          class="text-xs font-medium text-info hover:text-info/80 transition-colors"
+                        >
+                          Done
                         </button>
                       </div>
                     </div>
                   </Teleport>
                 </div>
+                <p class="text-xs text-tertiary mt-1">Local time · {{ userTimeZone }}</p>
+              </div>
+
+              <!-- Realtime: Interval Selection -->
+              <div v-if="frequency === 'realtime'">
+                <label class="block text-xs font-medium uppercase tracking-wide mb-2">Interval</label>
+                <div class="grid grid-cols-2 gap-2">
+                  <button
+                    v-for="interval in realtimeIntervals"
+                    :key="interval.value"
+                    @click="realtimeInterval = interval.value as any"
+                    class="px-3 py-2.5 rounded-lg border text-sm font-medium transition-all text-left"
+                    :class="
+                      realtimeInterval === interval.value
+                        ? 'border-blue-500 bg-blue-500/5 text-blue-400'
+                        : 'border-strata-700 bg-strata-800 hover:border-strata-600'
+                    "
+                  >
+                    {{ interval.label }}
+                  </button>
+                </div>
+                <p class="text-xs text-tertiary mt-1">
+                  Checks every {{ realtimeInterval }} minutes until stopped.
+                </p>
               </div>
             </div>
           </div>

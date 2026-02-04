@@ -16,6 +16,9 @@ export interface AlertCreate {
   sources: string[]
   mode: 'keyword' | 'conversation' | 'review_mining'
   frequency: 'daily' | 'weekly' | 'realtime'
+  schedule_time?: string
+  schedule_day?: 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday'
+  schedule_interval_minutes?: 15 | 30 | 45 | 60
   filters: AlertFilters
   email_enabled: boolean
   telegram_enabled: boolean
@@ -31,6 +34,9 @@ export interface Alert {
   sources: string[]
   mode: 'keyword' | 'conversation' | 'review_mining'
   frequency: 'daily' | 'weekly' | 'realtime'
+  schedule_time: string
+  schedule_day: string | null
+  schedule_interval_minutes: number
   filters: AlertFilters
   enabled: boolean
   email_enabled: boolean
@@ -60,9 +66,13 @@ export interface AlertUpdate {
   query?: string
   sources?: string[]
   frequency?: 'daily' | 'weekly' | 'realtime'
+  schedule_time?: string
+  schedule_day?: 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday'
+  schedule_interval_minutes?: 15 | 30 | 45 | 60
   filters?: AlertFilters
   enabled?: boolean
   email_enabled?: boolean
   telegram_enabled?: boolean
   whatsapp_enabled?: boolean
+  timezone?: string
 }
