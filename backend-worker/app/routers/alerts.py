@@ -255,6 +255,12 @@ class AlertRunResponse(BaseModel):
         from_attributes = True
 
 
+class AllRunsRunResponse(AlertRunResponse):
+    """AlertRunResponse with the parent alert's name attached."""
+
+    alert_name: str
+
+
 class NotificationDeliveryResponse(BaseModel):
     """Response model for notification delivery."""
 
@@ -362,6 +368,48 @@ async def list_alerts(
     alerts = query.order_by(Alert.created_at.desc()).offset(skip).limit(limit).all()
 
     return alerts
+
+
+@router.get("/runs", response_model=List[AllRunsRunResponse])
+async def get_all_runs(
+    skip: int = 0,
+    limit: int = 100,
+    db: Session = Depends(get_db),
+):
+    """
+    Get runs across every alert owned by the current user, newest first.
+
+    Each item includes the parent alert's name so the frontend can label
+    rows without a second request.
+    """
+    # TODO: Get user_id from JWT token
+    user_id = "00000000-0000-0000-0000-000000000000"
+
+    rows = (
+        db.query(AlertRun, Alert.name)
+        .join(Alert, AlertRun.alert_id == Alert.id)
+        .filter(Alert.user_id == user_id)
+        .order_by(AlertRun.started_at.desc())
+        .offset(skip)
+        .limit(limit)
+        .all()
+    )
+
+    return [
+        {
+            "id": run.id,
+            "alert_id": run.alert_id,
+            "alert_name": name,
+            "results_found": run.results_found,
+            "results_sent": run.results_sent,
+            "status": run.status,
+            "error_message": run.error_message,
+            "execution_time_ms": run.execution_time_ms,
+            "started_at": run.started_at,
+            "completed_at": run.completed_at,
+        }
+        for run, name in rows
+    ]
 
 
 @router.get("/{alert_id}", response_model=AlertResponse)
