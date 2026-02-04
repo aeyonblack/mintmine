@@ -302,18 +302,24 @@ watch(
             <div
               v-for="run in runs"
               :key="run.id"
-              class="py-4 border-b border-subtle cursor-pointer hover:bg-strata-900/30 transition-colors"
+              class="py-4 border-b border-subtle cursor-pointer hover:bg-strata-800/50 transition-colors"
               @click="handleRunClick(run)"
             >
               <div class="flex items-center justify-between gap-4">
                 <div class="flex items-center gap-3 flex-1 min-w-0">
                   <div class="shrink-0">
                     <CheckCircle v-if="run.status === 'success'" :size="20" class="text-mint" />
-                    <Clock v-else-if="run.status === 'no_results'" :size="20" class="text-tertiary" />
+                    <Clock
+                      v-else-if="run.status === 'no_results'"
+                      :size="20"
+                      class="text-tertiary"
+                    />
                     <XCircle v-else :size="20" class="text-error" />
                   </div>
                   <div class="min-w-0">
-                    <span class="inline-block text-xs font-medium text-secondary bg-strata-800 px-2 py-0.5 rounded-md mb-1">
+                    <span
+                      class="inline-block text-xs font-medium text-secondary bg-strata-800 px-2 py-0.5 rounded-md mb-1"
+                    >
                       {{ run.alert_name }}
                     </span>
                     <p class="text-sm font-medium text-primary">
@@ -322,7 +328,10 @@ watch(
                         <span class="text-tertiary font-normal mx-1.5">•</span>
                         {{ run.results_sent }} sent
                       </span>
-                      <span v-else-if="run.status === 'no_results'" class="text-secondary font-normal">
+                      <span
+                        v-else-if="run.status === 'no_results'"
+                        class="text-secondary font-normal"
+                      >
                         No results found
                       </span>
                       <span v-else class="text-error font-normal">
@@ -425,7 +434,7 @@ watch(
             <div
               v-for="run in runs"
               :key="run.id"
-              class="py-4 border-b border-subtle cursor-pointer hover:bg-strata-900/30 transition-colors"
+              class="py-4 border-b border-subtle cursor-pointer hover:bg-strata-800/50 transition-colors"
               @click="handleRunClick(run)"
             >
               <div class="flex items-center justify-between gap-4">

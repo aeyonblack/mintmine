@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   Plus,
@@ -68,6 +68,49 @@ const filteredAlerts = computed(() => {
 
   return filtered
 })
+
+// Pagination
+const itemsPerPage = 10
+const currentPage = ref(1)
+const totalPages = computed(() =>
+  Math.max(1, Math.ceil(filteredAlerts.value.length / itemsPerPage)),
+)
+const paginatedAlerts = computed(() => {
+  const start = (currentPage.value - 1) * itemsPerPage
+  return filteredAlerts.value.slice(start, start + itemsPerPage)
+})
+const pageStart = computed(() =>
+  filteredAlerts.value.length === 0 ? 0 : (currentPage.value - 1) * itemsPerPage + 1,
+)
+const pageEnd = computed(() =>
+  Math.min(currentPage.value * itemsPerPage, filteredAlerts.value.length),
+)
+
+function goToPage(page: number) {
+  const clamped = Math.max(1, Math.min(totalPages.value, page))
+  currentPage.value = clamped
+}
+
+function nextPage() {
+  goToPage(currentPage.value + 1)
+}
+
+function prevPage() {
+  goToPage(currentPage.value - 1)
+}
+
+watch([filterTab, searchQuery], () => {
+  currentPage.value = 1
+})
+
+watch(
+  () => filteredAlerts.value.length,
+  () => {
+    if (currentPage.value > totalPages.value) {
+      currentPage.value = 1
+    }
+  },
+)
 
 // Stats
 const activeCount = computed(() => alertsStore.alerts.filter((a) => a.enabled).length)
@@ -193,7 +236,9 @@ function handleAlertClick(alertId: string) {
     <!-- Main Content -->
     <div class="flex flex-col min-h-full">
       <!-- Filter Bar (sticky below breadcrumbs) -->
-      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sticky top-16 z-[9] bg-base pb-4">
+      <div
+        class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sticky top-16 z-[9] bg-base pb-4"
+      >
         <!-- Tabs -->
         <div class="flex bg-strata-850 rounded-lg p-1 border-strata-800">
           <button
@@ -235,44 +280,35 @@ function handleAlertClick(alertId: string) {
       </div>
 
       <!-- Loading skeleton -->
-      <div v-if="alertsStore.loading" class="mt-4 space-y-4">
-        <!-- Info bar -->
+      <div v-if="alertsStore.loading" class="mt-4">
         <div class="h-11 shimmer rounded-xl" />
-
-        <!-- Alert row 1 -->
-        <div class="py-5 border-b border-subtle space-y-3">
-          <div class="flex items-center gap-3">
-            <div class="w-2 h-2 rounded-full shimmer shrink-0" />
-            <div class="h-4 w-36 shimmer rounded" />
+        <div class="mt-4 rounded-2xl border border-strata-800 bg-strata-900/40 overflow-hidden">
+          <div class="px-4 py-3 border-b border-strata-800 flex items-center gap-6">
+            <div class="h-3 w-24 shimmer rounded" />
+            <div class="h-3 w-24 shimmer rounded hidden xl:block" />
+            <div class="h-3 w-20 shimmer rounded hidden xl:block" />
+            <div class="h-3 w-16 shimmer rounded" />
           </div>
-          <div class="pl-5 flex gap-2">
-            <div class="h-6 w-20 shimmer rounded-2xl" />
-            <div class="h-6 w-24 shimmer rounded-2xl" />
-            <div class="h-6 w-16 shimmer rounded-2xl" />
+          <div class="divide-y divide-strata-800">
+            <div v-for="i in 10" :key="i" class="px-4 py-4 flex items-center gap-6">
+              <div class="flex items-center gap-3 min-w-0 flex-1">
+                <div class="w-2 h-2 rounded-full shimmer shrink-0" />
+                <div class="h-4 w-40 shimmer rounded" />
+              </div>
+              <div class="h-4 w-20 shimmer rounded hidden xl:block" />
+              <div class="h-4 w-16 shimmer rounded hidden xl:block" />
+              <div class="h-5 w-16 shimmer rounded-2xl" />
+            </div>
           </div>
-          <div class="pl-5 h-5 w-28 shimmer rounded" />
-          <div class="pl-5 h-3 w-44 shimmer rounded" />
-        </div>
-
-        <!-- Alert row 2 -->
-        <div class="py-5 space-y-3">
-          <div class="flex items-center gap-3">
-            <div class="w-2 h-2 rounded-full shimmer shrink-0" />
-            <div class="h-4 w-44 shimmer rounded" />
-          </div>
-          <div class="pl-5 flex gap-2">
-            <div class="h-6 w-24 shimmer rounded-2xl" />
-            <div class="h-6 w-16 shimmer rounded-2xl" />
-          </div>
-          <div class="pl-5 h-5 w-32 shimmer rounded" />
-          <div class="pl-5 h-3 w-40 shimmer rounded" />
         </div>
       </div>
 
       <!-- Alerts present -->
       <template v-else-if="filteredAlerts.length > 0">
         <!-- Info Bar -->
-        <div class="mt-4 flex items-center justify-between px-4 py-3 bg-strata-850 border border-strata-800 rounded-xl">
+        <div
+          class="mt-4 flex items-center justify-between px-4 py-3 bg-strata-850 border border-strata-800 rounded-xl"
+        >
           <div class="flex items-center gap-4 text-xs text-secondary">
             <span>{{ activeCount }} active {{ activeCount === 1 ? 'alert' : 'alerts' }}</span>
             <span class="text-tertiary">•</span>
@@ -287,129 +323,165 @@ function handleAlertClick(alertId: string) {
           </button>
         </div>
 
-        <!-- Alert List -->
+        <!-- Alert Table -->
         <div class="mt-4 flex-1">
-          <div
-            v-for="(alert, index) in filteredAlerts"
-            :key="alert.id"
-            class="group relative py-5 border-b border-subtle transition-all duration-200 hover:bg-elevated/30 cursor-pointer"
-            :class="{ 'border-b-0': index === filteredAlerts.length - 1 }"
-            @click="handleAlertClick(alert.id)"
-          >
-            <div class="flex items-start justify-between gap-4">
-              <!-- Status Indicator + Name -->
-              <div class="flex items-center gap-3 flex-1 min-w-0">
-                <!-- Pulsing Status Indicator with Ripple -->
-                <div class="relative shrink-0 mt-1">
-                  <div
-                    v-if="alert.enabled"
-                    class="absolute inset-0 rounded-full bg-mint animate-ping opacity-75"
-                  ></div>
-                  <div
-                    class="relative w-2 h-2 rounded-full"
-                    :class="alert.enabled ? 'bg-mint' : 'bg-yellow-500'"
-                  ></div>
-                </div>
-                <h3 class="text-sm font-semibold text-primary truncate">{{ alert.name }}</h3>
-              </div>
-
-              <!-- Actions Menu -->
-              <div class="relative alert-menu shrink-0">
-                <button
-                  @click="toggleMenu(alert.id, $event)"
-                  class="opacity-0 group-hover:opacity-100 p-2 hover:bg-strata-800 rounded-lg transition-all text-tertiary hover:text-primary"
-                  :class="{ 'opacity-100 bg-strata-800': openMenuId === alert.id }"
+          <div class="rounded-2xl border border-strata-800 bg-strata-900/40 overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="min-w-full text-sm table-fixed">
+                <thead
+                  class="bg-strata-850/70 text-[12px] text-[#94a3b8] uppercase border-b border-strata-800 tracking-wide"
                 >
-                  <MoreVertical :size="16" />
-                </button>
-
-                <!-- Dropdown Menu -->
-                <Teleport to="body">
-                  <div
-                    v-if="openMenuId === alert.id"
-                    class="alert-menu fixed w-48 bg-elevated border border-strata-700 rounded-xl shadow-2xl overflow-hidden z-100"
-                    :style="{
-                      top: `${menuPositions[alert.id]?.top}px`,
-                      left: `${menuPositions[alert.id]?.left}px`,
-                    }"
+                  <tr>
+                    <th
+                      class="px-4 py-3 text-left font-medium w-[180px] max-w-[180px] sm:w-[220px] sm:max-w-[220px] lg:w-[260px] lg:max-w-[260px]"
+                    >
+                      Alert
+                    </th>
+                    <th class="px-4 py-3 text-left font-medium hidden xl:table-cell">Next Run</th>
+                    <th class="px-4 py-3 text-left font-medium hidden xl:table-cell">Mentions</th>
+                    <th class="px-3 py-3 text-right font-medium w-14">Actions</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-strata-800">
+                  <tr
+                    v-for="alert in paginatedAlerts"
+                    :key="alert.id"
+                    class="group transition-all hover:bg-strata-800/50 cursor-pointer"
+                    @click="handleAlertClick(alert.id)"
                   >
-                    <div class="p-1.5">
-                      <!-- Edit -->
-                      <button
-                        @click.stop="handleEdit(alert.id)"
-                        class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-all hover:bg-strata-700 text-secondary hover:text-primary"
-                      >
-                        <Pencil :size="16" class="shrink-0" />
-                        <span class="text-sm font-medium">Edit</span>
-                      </button>
+                    <td
+                      class="px-4 py-4 w-[180px] max-w-[180px] sm:w-[220px] sm:max-w-[220px] lg:w-[260px] lg:max-w-[260px]"
+                    >
+                      <div class="flex items-start gap-3 min-w-0">
+                        <div class="relative shrink-0">
+                          <div
+                            v-if="alert.enabled"
+                            class="absolute inset-0 rounded-full bg-mint/60 animate-ping opacity-70"
+                          ></div>
+                          <div
+                            class="relative w-2 h-2 rounded-full"
+                            :class="alert.enabled ? 'bg-mint' : 'bg-yellow-500'"
+                          ></div>
+                        </div>
+                        <div class="min-w-0 flex-1 space-y-1">
+                          <div class="text-sm font-semibold text-primary truncate">
+                            {{ alert.name }}
+                          </div>
+                          <div class="text-xs text-tertiary truncate">
+                            {{
+                              alert.mode === 'keyword'
+                                ? deriveKeywords(alert).join('; ')
+                                : alert.query
+                            }}
+                          </div>
+                          <div class="flex items-center gap-2 max-w-full overflow-hidden">
+                            <StackedSourceIcons :sources="alert.sources" size="sm" />
+                          </div>
+                          <div class="flex items-center gap-2 max-w-full overflow-hidden">
+                            <DeliveryChannelIcons :channels="deriveChannels(alert)" size="sm" />
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="px-4 py-4 hidden xl:table-cell">
+                      <div class="text-xs text-secondary">
+                        {{ formatNextAlert(alert.next_run_at) }}
+                      </div>
+                    </td>
+                    <td class="px-4 py-4 hidden xl:table-cell">
+                      <div class="text-xs text-secondary">{{ alert.total_results_sent }}</div>
+                    </td>
+                    <td class="px-3 py-4 text-right w-14">
+                      <div class="relative alert-menu inline-flex">
+                        <button
+                          @click="toggleMenu(alert.id, $event)"
+                          class="p-2 hover:bg-strata-800 rounded-lg transition-all text-tertiary hover:text-primary"
+                          :class="{ 'bg-strata-800 text-primary': openMenuId === alert.id }"
+                        >
+                          <MoreVertical :size="16" />
+                        </button>
 
-                      <!-- Pause/Resume -->
-                      <button
-                        @click.stop="handleTogglePause(alert.id)"
-                        class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-all hover:bg-strata-700 text-secondary hover:text-primary"
-                      >
-                        <component
-                          :is="alert.enabled ? Pause : Play"
-                          :size="16"
-                          class="shrink-0"
-                        />
-                        <span class="text-sm font-medium">
-                          {{ alert.enabled ? 'Pause' : 'Resume' }}
-                        </span>
-                      </button>
+                        <Teleport to="body">
+                          <div
+                            v-if="openMenuId === alert.id"
+                            class="alert-menu fixed w-48 bg-elevated border border-strata-700 rounded-xl shadow-2xl overflow-hidden z-100"
+                            :style="{
+                              top: `${menuPositions[alert.id]?.top}px`,
+                              left: `${menuPositions[alert.id]?.left}px`,
+                            }"
+                          >
+                            <div class="p-1.5">
+                              <button
+                                @click.stop="handleEdit(alert.id)"
+                                class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-all hover:bg-strata-700 text-secondary hover:text-primary"
+                              >
+                                <Pencil :size="16" class="shrink-0" />
+                                <span class="text-sm font-medium">Edit</span>
+                              </button>
 
-                      <!-- Delete -->
-                      <button
-                        @click.stop="handleDelete(alert.id)"
-                        class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-all hover:bg-strata-700 text-error hover:text-error"
-                      >
-                        <Trash2 :size="16" class="shrink-0" />
-                        <span class="text-sm font-medium">Delete</span>
-                      </button>
-                    </div>
-                  </div>
-                </Teleport>
-              </div>
+                              <button
+                                @click.stop="handleTogglePause(alert.id)"
+                                class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-all hover:bg-strata-700 text-secondary hover:text-primary"
+                              >
+                                <component
+                                  :is="alert.enabled ? Pause : Play"
+                                  :size="16"
+                                  class="shrink-0"
+                                />
+                                <span class="text-sm font-medium">
+                                  {{ alert.enabled ? 'Pause' : 'Resume' }}
+                                </span>
+                              </button>
+
+                              <button
+                                @click.stop="handleDelete(alert.id)"
+                                class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-all hover:bg-strata-700 text-error hover:text-error"
+                              >
+                                <Trash2 :size="16" class="shrink-0" />
+                                <span class="text-sm font-medium">Delete</span>
+                              </button>
+                            </div>
+                          </div>
+                        </Teleport>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
+          </div>
 
-            <!-- Row 1: Keywords (pills) or Query text -->
-            <div class="mb-3 pl-5">
-              <div v-if="alert.mode === 'keyword'" class="flex flex-wrap gap-2">
-                <span
-                  v-for="(keyword, idx) in deriveKeywords(alert)"
-                  :key="idx"
-                  class="inline-flex items-center px-2.5 py-1 bg-strata-800 border border-strata-700 text-primary text-xs font-medium rounded-2xl"
-                >
-                  {{ keyword }}
-                </span>
-              </div>
-              <p v-else class="text-sm text-secondary italic line-clamp-2">"{{ alert.query }}"</p>
-            </div>
-
-            <!-- Row 2: Sources -->
-            <div class="mb-3 pl-5 flex items-center gap-2">
-              <StackedSourceIcons :sources="alert.sources" size="sm" />
-            </div>
-
-            <!-- Row 3: Channels -->
-            <div class="mb-3 pl-5 flex items-center gap-2">
-              <DeliveryChannelIcons :channels="deriveChannels(alert)" size="sm" />
-            </div>
-
-            <!-- Row 4: Metadata -->
-            <div class="pl-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-              <span class="capitalize">{{ alert.frequency }}</span>
-              <span class="text-tertiary">•</span>
-              <span>{{ alert.total_results_sent }} mentions</span>
-              <span class="text-tertiary">•</span>
-              <span>{{ formatNextAlert(alert.next_run_at) }}</span>
+          <!-- Pagination -->
+          <div
+            class="mt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-sm text-[#cbd5e1]"
+          >
+            <div>Showing {{ pageStart }}–{{ pageEnd }} of {{ filteredAlerts.length }}</div>
+            <div class="flex items-center gap-2">
+              <button
+                @click="prevPage"
+                :disabled="currentPage === 1"
+                class="px-3 py-1.5 rounded-lg border border-strata-800 text-secondary hover:text-primary hover:border-strata-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              >
+                Prev
+              </button>
+              <span class="px-2 text-tertiary"> {{ currentPage }} / {{ totalPages }} </span>
+              <button
+                @click="nextPage"
+                :disabled="currentPage === totalPages"
+                class="px-3 py-1.5 rounded-lg border border-strata-800 text-secondary hover:text-primary hover:border-strata-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              >
+                Next
+              </button>
             </div>
           </div>
         </div>
       </template>
 
       <!-- Empty State -->
-      <div v-else class="mt-6 flex-1 flex flex-col items-center justify-center py-16 px-4 text-center">
+      <div
+        v-else
+        class="mt-6 flex-1 flex flex-col items-center justify-center py-16 px-4 text-center"
+      >
         <div
           class="w-16 h-16 rounded-full bg-strata-850 border border-strata-800 flex items-center justify-center mb-4"
         >
