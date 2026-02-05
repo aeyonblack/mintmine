@@ -235,7 +235,19 @@ def _get_recipient(alert: Alert, channel: str) -> str:
         return os.getenv("ALERT_RECIPIENT_EMAIL", "tanyamasvitaog@gmail.com")
 
     elif channel == "telegram":
-        # TODO: Get from user profile after auth
+        # Prefer linked chat_id if available, fallback to env for testing
+        try:
+            from app.database import SessionLocal
+            from app.services.telegram.links import get_active_link_by_user_id
+
+            db = SessionLocal()
+            link = get_active_link_by_user_id(db, alert.user_id)
+            db.close()
+            if link:
+                return link.chat_id
+        except Exception:
+            pass
+
         return os.getenv("ALERT_TELEGRAM_CHAT_ID")
 
     elif channel == "whatsapp":
