@@ -81,10 +81,10 @@ class NotifierFactory:
 
             return EmailNotifier()
 
-        # Future channels:
-        # elif channel == "telegram":
-        #     from app.services.alerts.notifiers.telegram import TelegramNotifier
-        #     return TelegramNotifier()
+        elif channel == "telegram":
+            from app.services.alerts.notifiers.telegram import TelegramNotifier
+
+            return TelegramNotifier()
         #
         # elif channel == "whatsapp":
         #     from app.services.alerts.notifiers.whatsapp import WhatsAppNotifier
@@ -107,7 +107,7 @@ class NotifierFactory:
         - UI dropdown options
         - Health checks
         """
-        return ["email"]  # Add more as we implement them
+        return ["email", "telegram"]  # Add more as we implement them
 
     @classmethod
     def clear_cache(cls):
