@@ -13,6 +13,7 @@ import {
 } from 'lucide-vue-next'
 import AppLayout from '@/layouts/AppLayout.vue'
 import SearchCanvasPanel from '@/components/search/SearchCanvasPanel.vue'
+import StackedSourceIcons from '@/components/ui/StackedSourceIcons.vue'
 import { useToast } from '@/composables/useToast'
 import { useThreadDetail } from '@/composables/useThreadDetail'
 import { useAlertsStore } from '@/stores/alerts'
@@ -376,7 +377,9 @@ watch(
                 <span class="text-tertiary mx-2">•</span>
                 <span class="capitalize">{{ displayAlert.mode }}</span>
                 <span class="text-tertiary mx-2">•</span>
-                <span>{{ displayAlert.sources.join(', ') }}</span>
+                <span class="inline-flex items-center">
+                  <StackedSourceIcons :sources="displayAlert.sources" size="sm" />
+                </span>
               </p>
             </div>
             <div v-if="!isAllAlerts" class="flex items-center gap-2">
