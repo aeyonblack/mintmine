@@ -364,7 +364,7 @@ function handleAlertClick(alertId: string) {
                           ></div>
                         </div>
                         <div class="min-w-0 flex-1 space-y-1">
-                          <div class="text-sm font-semibold text-primary truncate">
+                          <div class="text-[15px] font-semibold truncate">
                             {{ alert.name }}
                           </div>
                           <div class="text-xs text-tertiary truncate">
@@ -385,7 +385,7 @@ function handleAlertClick(alertId: string) {
                     </td>
                     <td class="px-4 py-4 hidden xl:table-cell">
                       <div class="text-xs text-secondary">
-                        {{ formatNextAlert(alert.next_run_at) }}
+                        {{ alert.enabled ? formatNextAlert(alert.next_run_at) : 'Paused' }}
                       </div>
                     </td>
                     <td class="px-4 py-4 hidden xl:table-cell">
