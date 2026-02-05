@@ -45,8 +45,13 @@ def _parse_command(text: str) -> tuple[str, str]:
     return command.lower(), args
 
 
-async def _send_text(client: TelegramClient, chat_id: str, text: str) -> None:
-    await client.send_message(chat_id=chat_id, text=text)
+async def _send_text(
+    client: TelegramClient,
+    chat_id: str,
+    text: str,
+    reply_markup: dict | None = None,
+) -> None:
+    await client.send_message(chat_id=chat_id, text=text, reply_markup=reply_markup)
 
 
 def _get_db() -> Session:
@@ -63,6 +68,94 @@ async def telegram_webhook(
     if secret and x_telegram_bot_api_secret_token != secret:
         raise HTTPException(status_code=401, detail="Invalid Telegram secret token")
 
+    callback = payload.get("callback_query")
+    if callback:
+        data = callback.get("data") or ""
+        message = callback.get("message") or {}
+        chat = message.get("chat", {})
+        chat_id = str(chat.get("id"))
+        callback_id = callback.get("id")
+
+        if not chat_id or not data:
+            return {"ok": True}
+
+        client = TelegramClient()
+
+        # Require link for actions
+        db = _get_db()
+        try:
+            link = get_active_link_by_chat_id(db, chat_id)
+        finally:
+            db.close()
+        if not link:
+            await client.answer_callback_query(callback_id, text="Please /start to link.")
+            return {"ok": True}
+
+        action, alert_id = data.split(":", 1) if ":" in data else (data, "")
+
+        if action in ("alert_pause", "alert_resume"):
+            db = _get_db()
+            try:
+                alert = (
+                    db.query(Alert)
+                    .filter(Alert.user_id == DEFAULT_USER_ID)
+                    .filter(Alert.id == alert_id)
+                    .first()
+                )
+                if not alert:
+                    await client.answer_callback_query(callback_id, text="Alert not found.")
+                    return {"ok": True}
+
+                should_enable = action == "alert_resume"
+                if alert.enabled == should_enable:
+                    await client.answer_callback_query(
+                        callback_id,
+                        text="Already resumed." if should_enable else "Already paused.",
+                    )
+                    return {"ok": True}
+
+                alert.enabled = should_enable
+                alert.updated_at = datetime.utcnow()
+                db.commit()
+
+                await client.answer_callback_query(
+                    callback_id,
+                    text="Resumed." if should_enable else "Paused.",
+                )
+                await _send_text(
+                    client,
+                    chat_id,
+                    f"{'Resumed' if should_enable else 'Paused'} \"{alert.name}\".",
+                )
+                return {"ok": True}
+            finally:
+                db.close()
+
+        if action == "alert_run":
+            db = _get_db()
+            try:
+                alert = (
+                    db.query(Alert)
+                    .filter(Alert.user_id == DEFAULT_USER_ID)
+                    .filter(Alert.id == alert_id)
+                    .first()
+                )
+                if not alert:
+                    await client.answer_callback_query(callback_id, text="Alert not found.")
+                    return {"ok": True}
+
+                from app.services.alerts.executor import execute_alert
+
+                execute_alert.delay(str(alert.id))
+                await client.answer_callback_query(callback_id, text="Run queued.")
+                await _send_text(client, chat_id, f"Queued \"{alert.name}\" to run now.")
+                return {"ok": True}
+            finally:
+                db.close()
+
+        await client.answer_callback_query(callback_id, text="Unknown action.")
+        return {"ok": True}
+
     message = payload.get("message") or payload.get("edited_message")
     if not message:
         return {"ok": True}
@@ -71,10 +164,14 @@ async def telegram_webhook(
     chat_id = str(chat.get("id"))
     text = (message.get("text") or "").strip()
 
-    if not chat_id or not text:
+    if not chat_id:
         return {"ok": True}
 
     client = TelegramClient()
+    if not text:
+        await _send_text(client, chat_id, "Send /help to see available commands.")
+        return {"ok": True}
+
     command, args = _parse_command(text)
 
     # Link on /start
@@ -106,7 +203,11 @@ async def telegram_webhook(
     finally:
         db.close()
     if not link:
-        await _send_text(client, chat_id, "Please /start to link your Mintmine account.")
+        await _send_text(
+            client,
+            chat_id,
+            "Please /start to link your Mintmine account before using commands.",
+        )
         return {"ok": True}
 
     # /help
@@ -116,9 +217,9 @@ async def telegram_webhook(
             chat_id,
             "Commands:\n"
             "/alerts - view active alerts\n"
-            "/run - run an on-demand search\n"
-            "/pause <alert_id> - pause an alert\n"
-            "/resume <alert_id> - resume an alert\n"
+            "/run <keywords> - run an on-demand search\n"
+            "/pause <alert_id|name> - pause an alert\n"
+            "/resume <alert_id|name> - resume an alert\n"
             "/settings - notification preferences",
         )
         return {"ok": True}
@@ -141,7 +242,7 @@ async def telegram_webhook(
             await _send_text(client, chat_id, "No alerts yet. Create one in the web app.")
             return {"ok": True}
 
-        lines = ["Your alerts:"]
+        lines = ["Your alerts (latest 10):"]
         for idx, alert in enumerate(alerts, start=1):
             status = " (paused)" if not alert.enabled else ""
             short_id = str(alert.id)[:8]
@@ -149,14 +250,56 @@ async def telegram_webhook(
                 f"{idx}) {alert.name} — {_format_frequency(alert)}{status} (id: {short_id})"
             )
         lines.append("")
-        lines.append("To pause or resume: /pause <alert_id> or /resume <alert_id>")
+        lines.append("To pause or resume: /pause or /resume")
+        lines.append("Optional: /pause <alert id|name> or /resume <alert id|name>")
         await _send_text(client, chat_id, "\n".join(lines))
         return {"ok": True}
 
     # /pause and /resume
     if command in ("/pause", "/resume"):
         if not args:
-            await _send_text(client, chat_id, f"Usage: {command} <alert_id>")
+            db = _get_db()
+            try:
+                base_query = db.query(Alert).filter(Alert.user_id == DEFAULT_USER_ID)
+                if command == "/pause":
+                    base_query = base_query.filter(Alert.enabled == True)
+                else:
+                    base_query = base_query.filter(Alert.enabled == False)
+
+                alerts = (
+                    base_query.order_by(Alert.created_at.desc())
+                    .limit(10)
+                    .all()
+                )
+            finally:
+                db.close()
+
+            if not alerts:
+                await _send_text(
+                    client,
+                    chat_id,
+                    "No alerts to pause." if command == "/pause" else "No alerts to resume.",
+                )
+                return {"ok": True}
+
+            keyboard: list[list[dict]] = []
+            for alert in alerts:
+                action = "alert_pause" if command == "/pause" else "alert_resume"
+                keyboard.append(
+                    [
+                        {
+                            "text": f"{alert.name[:24]}",
+                            "callback_data": f"{action}:{alert.id}",
+                        }
+                    ]
+                )
+
+            await _send_text(
+                client,
+                chat_id,
+                "Select an alert to pause:" if command == "/pause" else "Select an alert to resume:",
+                reply_markup={"inline_keyboard": keyboard},
+            )
             return {"ok": True}
 
         db = _get_db()
@@ -177,7 +320,11 @@ async def telegram_webhook(
                     .first()
                 )
             if not alert:
-                await _send_text(client, chat_id, "Alert not found.")
+                await _send_text(
+                    client,
+                    chat_id,
+                    "Alert not found. Use /alerts to see valid IDs or names.",
+                )
                 return {"ok": True}
 
             alert.enabled = command == "/resume"
@@ -194,11 +341,20 @@ async def telegram_webhook(
 
     # /run (stub for now)
     if command == "/run":
-        await _send_text(
-            client,
-            "Send /run <keywords separated by ;> to trigger a search. "
-            "On-demand search is coming soon in this channel.",
-        )
+        if not args:
+            await _send_text(
+                client,
+                chat_id,
+                "Send /run <keywords separated by ;> to trigger a search.\n"
+                "Example: /run ai coding agents; claude code; vscode extensions",
+            )
+        else:
+            await _send_text(
+                client,
+                chat_id,
+                "Got it. On-demand search is coming soon in this channel. "
+                "For now, use the web app to run searches.",
+            )
         return {"ok": True}
 
     # /settings
@@ -212,5 +368,6 @@ async def telegram_webhook(
         return {"ok": True}
 
     # Default fallback
-    await _send_text(client, chat_id, "Unknown command. Use /help to see options.")
+    if text.startswith("/"):
+        await _send_text(client, chat_id, "Unknown command. Use /help to see options.")
     return {"ok": True}

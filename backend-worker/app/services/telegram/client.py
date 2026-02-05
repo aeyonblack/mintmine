@@ -38,3 +38,21 @@ class TelegramClient:
             resp = await client.post(f"{self.base_url}/sendMessage", json=payload)
             resp.raise_for_status()
             return resp.json()
+
+    async def answer_callback_query(
+        self,
+        callback_query_id: str,
+        text: Optional[str] = None,
+        show_alert: bool = False,
+    ) -> Dict[str, Any]:
+        payload: Dict[str, Any] = {
+            "callback_query_id": callback_query_id,
+            "show_alert": show_alert,
+        }
+        if text:
+            payload["text"] = text
+
+        async with httpx.AsyncClient(timeout=10) as client:
+            resp = await client.post(f"{self.base_url}/answerCallbackQuery", json=payload)
+            resp.raise_for_status()
+            return resp.json()
