@@ -387,20 +387,20 @@ watch(
               <div class="relative clear-history-menu">
                 <button
                   @click.stop="clearMenuOpen = !clearMenuOpen"
-                  class="flex bg-strata-800 items-center gap-2 px-4 py-2 rounded-xl transition-all hover:bg-strata-700"
+                  class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-strata-800 bg-strata-850/70 text-xs font-medium text-secondary transition-all hover:bg-strata-800 hover:text-primary"
                 >
                   <Eraser :size="16" />
-                  <span class="text-sm font-medium">Clear history</span>
+                  <span>Clear history</span>
                 </button>
                 <div
                   v-if="clearMenuOpen"
-                  class="absolute right-0 top-full mt-1.5 w-44 bg-elevated border border-strata-700 rounded-xl shadow-2xl overflow-hidden z-[50] p-1.5"
+                  class="absolute right-0 top-full mt-1.5 w-44 bg-elevated border border-strata-700 rounded-lg shadow-2xl overflow-hidden z-[50] p-1"
                 >
                   <button
                     v-for="p in clearPeriods"
                     :key="p.value"
                     @click="handleClearHistory(p.value)"
-                    class="w-full text-left px-3 py-2 rounded-lg text-sm text-secondary hover:text-primary hover:bg-strata-700 transition-colors"
+                    class="w-full text-left px-3 py-2 rounded-md text-xs text-secondary hover:text-primary hover:bg-strata-700 transition-colors"
                   >
                     {{ p.label }}
                   </button>
@@ -410,10 +410,10 @@ watch(
               <!-- Delete alert -->
               <button
                 @click="handleDeleteAlert"
-                class="flex bg-strata-800 items-center gap-2 px-4 py-2 rounded-xl transition-all hover:bg-strata-700"
+                class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-strata-800 bg-strata-850/70 text-xs font-medium text-secondary transition-all hover:bg-strata-800 hover:text-primary"
               >
                 <Trash2 :size="16" />
-                <span class="text-sm font-medium">Delete Alert</span>
+                <span>Delete</span>
               </button>
             </div>
           </div>
