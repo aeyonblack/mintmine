@@ -3,13 +3,16 @@ MintMine Backend Worker - Content Mining Service
 Mine conversations and reviews from Reddit, Shopify, and more.
 """
 
+from pathlib import Path
 from dotenv import load_dotenv
-load_dotenv()  # Load environment variables from .env file
+
+# Load .env from backend-worker root regardless of cwd
+load_dotenv(dotenv_path=Path(__file__).resolve().parents[1] / ".env")
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routers import shopify, reddit, google_play, apple_app_store, hackernews, producthunt, chrome_web_store, search, apps, reviews, analytics, threads, alerts, health
+from app.routers import shopify, reddit, google_play, apple_app_store, hackernews, producthunt, chrome_web_store, search, apps, reviews, analytics, threads, alerts, health, telegram, notifications
 
 # Create FastAPI app
 app = FastAPI(
@@ -32,6 +35,8 @@ app.include_router(search.router)  # Unified search endpoint
 app.include_router(reviews.router)  # Paginated review fetching for review mining
 app.include_router(analytics.router)  # Analytics endpoints (keywords, features, etc.)
 app.include_router(alerts.router)  # Smart Alerts CRUD endpoints
+app.include_router(telegram.router)  # Telegram webhook
+app.include_router(notifications.router)  # Channel connection status
 app.include_router(health.router)  # Health check and monitoring
 app.include_router(shopify.router)
 app.include_router(reddit.router)
