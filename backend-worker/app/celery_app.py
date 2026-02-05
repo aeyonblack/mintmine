@@ -20,7 +20,12 @@ Configuration decisions:
 
 from celery import Celery
 from celery.schedules import crontab
+from pathlib import Path
+from dotenv import load_dotenv
 import os
+
+# Load .env from backend-worker root regardless of cwd
+load_dotenv(dotenv_path=Path(__file__).resolve().parents[1] / ".env")
 
 # Redis connection URLs
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
