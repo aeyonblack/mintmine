@@ -1,0 +1,40 @@
+"""
+Telegram API client helpers.
+
+Uses Bot API to send messages.
+"""
+
+from typing import Any, Dict, Optional
+import os
+import httpx
+
+
+class TelegramClient:
+    def __init__(self):
+        token = os.getenv("TELEGRAM_BOT_TOKEN")
+        if not token:
+            raise ValueError("TELEGRAM_BOT_TOKEN environment variable not set")
+        self.base_url = f"https://api.telegram.org/bot{token}"
+
+    async def send_message(
+        self,
+        chat_id: str,
+        text: str,
+        parse_mode: Optional[str] = None,
+        reply_markup: Optional[Dict[str, Any]] = None,
+        disable_web_page_preview: bool = True,
+    ) -> Dict[str, Any]:
+        payload: Dict[str, Any] = {
+            "chat_id": chat_id,
+            "text": text,
+            "disable_web_page_preview": disable_web_page_preview,
+        }
+        if parse_mode:
+            payload["parse_mode"] = parse_mode
+        if reply_markup:
+            payload["reply_markup"] = reply_markup
+
+        async with httpx.AsyncClient(timeout=15) as client:
+            resp = await client.post(f"{self.base_url}/sendMessage", json=payload)
+            resp.raise_for_status()
+            return resp.json()
