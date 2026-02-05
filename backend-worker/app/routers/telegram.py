@@ -113,6 +113,7 @@ async def telegram_webhook(
     if command == "/help":
         await _send_text(
             client,
+            chat_id,
             "Commands:\n"
             "/alerts - view active alerts\n"
             "/run - run an on-demand search\n"
@@ -204,6 +205,7 @@ async def telegram_webhook(
     if command == "/settings":
         await _send_text(
             client,
+            chat_id,
             "Telegram alerts are enabled for this chat. "
             "Manage channels and frequency in the web app.",
         )
