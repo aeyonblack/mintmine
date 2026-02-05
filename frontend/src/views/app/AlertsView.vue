@@ -120,11 +120,11 @@ const totalMentions = computed(() =>
 
 // Modal state
 const alertModalOpen = ref(false)
-const editAlert = ref<Alert | null>(null) // null = create mode, Alert = edit mode
+const editAlert = ref<Alert | undefined>(undefined) // undefined = create mode, Alert = edit mode
 const { success: showSuccessToast, error: showErrorToast } = useToast()
 
 function handleCreateAlert() {
-  editAlert.value = null
+  editAlert.value = undefined
   alertModalOpen.value = true
 }
 

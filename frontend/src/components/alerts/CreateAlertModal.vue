@@ -182,7 +182,9 @@ const hourOptions = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '
 const minuteOptions = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0'))
 
 const parseTime = (value: string) => {
-  const [h, m] = value.split(':').map((part) => Number(part))
+  const parts = value.split(':')
+  const h = Number(parts[0])
+  const m = Number(parts[1] ?? '0')
   const hour24 = Number.isFinite(h) ? h : 9
   const minute = Number.isFinite(m) ? m : 0
   const snappedMinute = Math.floor(minute / 5) * 5
@@ -204,7 +206,6 @@ const buildTimeValue = (base: string, updates: Partial<{ hour24: number; minute:
 
 const dailyTimeParts = computed(() => parseTime(dailyTime.value))
 const weeklyTimeParts = computed(() => parseTime(weeklyTime.value))
-
 
 // Watch for modal open
 watch(
@@ -362,7 +363,10 @@ const toggleTimePicker = (mode: 'daily' | 'weekly') => {
   dayDropdownOpen.value = false
 }
 
-const setTimePart = (mode: 'daily' | 'weekly', updates: Partial<{ hour24: number; minute: number }>) => {
+const setTimePart = (
+  mode: 'daily' | 'weekly',
+  updates: Partial<{ hour24: number; minute: number }>,
+) => {
   if (mode === 'daily') {
     dailyTime.value = buildTimeValue(dailyTime.value, updates)
   } else {
@@ -446,8 +450,7 @@ function toggleChannel(channelId: string) {
     telegramEnabled.value = !telegramEnabled.value
   if (channelId === 'whatsapp' && whatsappConnected.value)
     whatsappEnabled.value = !whatsappEnabled.value
-  if (channelId === 'slack' && slackConnected.value)
-    slackEnabled.value = !slackEnabled.value
+  if (channelId === 'slack' && slackConnected.value) slackEnabled.value = !slackEnabled.value
   if (channelId === 'discord' && discordConnected.value)
     discordEnabled.value = !discordEnabled.value
 }
@@ -471,9 +474,7 @@ function submitAlert() {
         : undefined
   const scheduleDay = frequency.value === 'weekly' ? weekDay.value : undefined
   const keywordQuery =
-    props.mode === 'keyword' && props.keywords?.length
-      ? props.keywords.join('; ')
-      : undefined
+    props.mode === 'keyword' && props.keywords?.length ? props.keywords.join('; ') : undefined
 
   if (isEditing.value) {
     emit('update', props.alert!.id, {
@@ -483,7 +484,8 @@ function submitAlert() {
       frequency: frequency.value,
       schedule_time: scheduleTime,
       schedule_day: scheduleDay,
-      schedule_interval_minutes: frequency.value === 'realtime' ? realtimeInterval.value : undefined,
+      schedule_interval_minutes:
+        frequency.value === 'realtime' ? realtimeInterval.value : undefined,
       timezone: userTimeZone,
       filters,
       email_enabled: emailEnabled.value,
@@ -499,7 +501,8 @@ function submitAlert() {
       frequency: frequency.value,
       schedule_time: scheduleTime,
       schedule_day: scheduleDay,
-      schedule_interval_minutes: frequency.value === 'realtime' ? realtimeInterval.value : undefined,
+      schedule_interval_minutes:
+        frequency.value === 'realtime' ? realtimeInterval.value : undefined,
       filters,
       email_enabled: emailEnabled.value,
       telegram_enabled: telegramEnabled.value,
@@ -581,7 +584,9 @@ async function loadChannelStatus() {
           <!-- Header -->
           <div class="px-6 pt-6 pb-4 border-b border-strata-800">
             <div class="flex items-center justify-between mb-6">
-              <h2 class="text-lg font-semibold text-primary">{{ isEditing ? 'Edit Alert' : 'Create Alert' }}</h2>
+              <h2 class="text-lg font-semibold text-primary">
+                {{ isEditing ? 'Edit Alert' : 'Create Alert' }}
+              </h2>
               <button
                 @click="emit('close')"
                 class="w-8 h-8 rounded-lg hover:bg-strata-800 flex items-center justify-center text-tertiary hover:text-primary transition-colors"
@@ -720,7 +725,9 @@ async function loadChannelStatus() {
                     class="w-full flex items-center gap-2 px-3 py-2.5 bg-strata-800 border border-strata-700 rounded-lg hover:border-strata-600 transition-colors text-left"
                   >
                     <Hash :size="16" class="text-tertiary flex-shrink-0" />
-                    <span class="flex-1 text-sm font-medium text-primary">{{ subredditButtonText }}</span>
+                    <span class="flex-1 text-sm font-medium text-primary">{{
+                      subredditButtonText
+                    }}</span>
                     <ChevronDown :size="14" class="text-tertiary flex-shrink-0" />
                   </button>
 
@@ -781,15 +788,20 @@ async function loadChannelStatus() {
                           </div>
                         </button>
 
-                        <div v-if="isSubredditListTruncated" class="px-4 pt-2 pb-3 text-xs text-tertiary">
-                          Showing first {{ visibleSubreddits.length }} of {{ filteredSubreddits.length }} ·
-                          Type to narrow
+                        <div
+                          v-if="isSubredditListTruncated"
+                          class="px-4 pt-2 pb-3 text-xs text-tertiary"
+                        >
+                          Showing first {{ visibleSubreddits.length }} of
+                          {{ filteredSubreddits.length }} · Type to narrow
                         </div>
                       </div>
                     </div>
                   </Teleport>
                 </div>
-                <p class="text-xs text-tertiary mt-1">Search and select the communities to monitor</p>
+                <p class="text-xs text-tertiary mt-1">
+                  Search and select the communities to monitor
+                </p>
               </div>
             </div>
 
@@ -845,7 +857,11 @@ async function loadChannelStatus() {
                       class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg bg-strata-850/60 border border-strata-800"
                     >
                       <div class="w-5 h-5 flex-shrink-0 flex items-center justify-center">
-                        <img :src="channel.icon" :alt="channel.name" class="w-5 h-5 object-contain" />
+                        <img
+                          :src="channel.icon"
+                          :alt="channel.name"
+                          class="w-5 h-5 object-contain"
+                        />
                       </div>
                       <span class="flex-1 text-sm font-medium text-secondary text-left">
                         {{ channel.name }}
@@ -968,7 +984,9 @@ async function loadChannelStatus() {
                       class="w-full flex items-center gap-2 px-3 py-2.5 bg-strata-800 border border-strata-700 rounded-lg hover:border-strata-600 transition-colors text-left"
                     >
                       <Clock :size="16" class="text-tertiary flex-shrink-0" />
-                      <span class="flex-1 text-sm font-medium text-primary">{{ formatTimeDisplay(weeklyTime) }}</span>
+                      <span class="flex-1 text-sm font-medium text-primary">{{
+                        formatTimeDisplay(weeklyTime)
+                      }}</span>
                       <ChevronDown :size="14" class="text-tertiary flex-shrink-0" />
                     </button>
 
@@ -976,51 +994,60 @@ async function loadChannelStatus() {
                       <div
                         v-if="weeklyTimePickerOpen"
                         class="dropdown-time-picker fixed w-[18rem] bg-elevated border border-strata-700 rounded-2xl shadow-2xl overflow-hidden z-[120]"
-                        :style="{ top: `${weeklyTimePopupPos.top}px`, left: `${weeklyTimePopupPos.left}px` }"
+                        :style="{
+                          top: `${weeklyTimePopupPos.top}px`,
+                          left: `${weeklyTimePopupPos.left}px`,
+                        }"
                       >
                         <div class="px-4 py-3 border-b border-strata-800">
-                          <div class="text-[11px] uppercase tracking-wide text-tertiary">Selected time</div>
-                          <div class="text-lg font-semibold text-primary">{{ formatTimeDisplay(weeklyTime) }}</div>
+                          <div class="text-[11px] uppercase tracking-wide text-tertiary">
+                            Selected time
+                          </div>
+                          <div class="text-lg font-semibold text-primary">
+                            {{ formatTimeDisplay(weeklyTime) }}
+                          </div>
                         </div>
                         <div class="grid grid-cols-3 gap-3 p-3">
                           <div>
                             <div class="text-[11px] uppercase text-tertiary mb-2">Hour</div>
                             <div class="max-h-36 overflow-y-auto space-y-1 scrollbar-hide">
-                          <button
-                            v-for="hour in hourOptions"
-                            :key="hour"
-                            @click.stop="setTimePart('weekly', { hour24: Number(hour) })"
-                            class="w-full px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
-                            :class="
-                              weeklyTimeParts.hour24 === Number(hour)
-                                ? 'bg-info/15 text-info border border-info/30'
-                                : 'text-secondary hover:bg-strata-800'
-                            "
-                          >
-                            {{ hour }}
-                          </button>
+                              <button
+                                v-for="hour in hourOptions"
+                                :key="hour"
+                                @click.stop="setTimePart('weekly', { hour24: Number(hour) })"
+                                class="w-full px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
+                                :class="
+                                  weeklyTimeParts.hour24 === Number(hour)
+                                    ? 'bg-info/15 text-info border border-info/30'
+                                    : 'text-secondary hover:bg-strata-800'
+                                "
+                              >
+                                {{ hour }}
+                              </button>
                             </div>
                           </div>
                           <div>
                             <div class="text-[11px] uppercase text-tertiary mb-2">Minute</div>
                             <div class="max-h-36 overflow-y-auto space-y-1 scrollbar-hide">
-                          <button
-                            v-for="minute in minuteOptions"
-                            :key="minute"
-                            @click.stop="setTimePart('weekly', { minute: Number(minute) })"
-                            class="w-full px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
-                            :class="
-                              weeklyTimeParts.minute === Number(minute)
-                                ? 'bg-info/15 text-info border border-info/30'
-                                : 'text-secondary hover:bg-strata-800'
-                            "
-                          >
-                            {{ minute }}
-                          </button>
+                              <button
+                                v-for="minute in minuteOptions"
+                                :key="minute"
+                                @click.stop="setTimePart('weekly', { minute: Number(minute) })"
+                                class="w-full px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
+                                :class="
+                                  weeklyTimeParts.minute === Number(minute)
+                                    ? 'bg-info/15 text-info border border-info/30'
+                                    : 'text-secondary hover:bg-strata-800'
+                                "
+                              >
+                                {{ minute }}
+                              </button>
+                            </div>
+                          </div>
                         </div>
-                      </div>
-                    </div>
-                        <div class="px-3 py-3 border-t border-strata-800 flex items-center justify-between">
+                        <div
+                          class="px-3 py-3 border-t border-strata-800 flex items-center justify-between"
+                        >
                           <button
                             @click.stop="setTimeNow('weekly')"
                             class="text-xs font-medium text-secondary hover:text-primary transition-colors"
@@ -1051,7 +1078,9 @@ async function loadChannelStatus() {
                     class="w-full flex items-center gap-2 px-3 py-2.5 bg-strata-800 border border-strata-700 rounded-lg hover:border-strata-600 transition-colors text-left"
                   >
                     <Clock :size="16" class="text-tertiary flex-shrink-0" />
-                    <span class="flex-1 text-sm font-medium text-primary">{{ formatTimeDisplay(dailyTime) }}</span>
+                    <span class="flex-1 text-sm font-medium text-primary">{{
+                      formatTimeDisplay(dailyTime)
+                    }}</span>
                     <ChevronDown :size="14" class="text-tertiary flex-shrink-0" />
                   </button>
 
@@ -1059,51 +1088,60 @@ async function loadChannelStatus() {
                     <div
                       v-if="dailyTimePickerOpen"
                       class="dropdown-time-picker fixed w-[18rem] bg-elevated border border-strata-700 rounded-2xl shadow-2xl overflow-hidden z-[120]"
-                      :style="{ top: `${dailyTimePopupPos.top}px`, left: `${dailyTimePopupPos.left}px` }"
+                      :style="{
+                        top: `${dailyTimePopupPos.top}px`,
+                        left: `${dailyTimePopupPos.left}px`,
+                      }"
                     >
                       <div class="px-4 py-3 border-b border-strata-800">
-                        <div class="text-[11px] uppercase tracking-wide text-tertiary">Selected time</div>
-                        <div class="text-lg font-semibold text-primary">{{ formatTimeDisplay(dailyTime) }}</div>
+                        <div class="text-[11px] uppercase tracking-wide text-tertiary">
+                          Selected time
+                        </div>
+                        <div class="text-lg font-semibold text-primary">
+                          {{ formatTimeDisplay(dailyTime) }}
+                        </div>
                       </div>
                       <div class="grid grid-cols-2 gap-3 p-3">
                         <div>
                           <div class="text-[11px] uppercase text-tertiary mb-2">Hour</div>
                           <div class="max-h-36 overflow-y-auto space-y-1 scrollbar-hide">
-                          <button
-                            v-for="hour in hourOptions"
-                            :key="hour"
-                            @click.stop="setTimePart('daily', { hour24: Number(hour) })"
-                            class="w-full px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
-                            :class="
-                              dailyTimeParts.hour24 === Number(hour)
-                                ? 'bg-info/15 text-info border border-info/30'
-                                : 'text-secondary hover:bg-strata-800'
-                            "
-                          >
-                            {{ hour }}
-                          </button>
+                            <button
+                              v-for="hour in hourOptions"
+                              :key="hour"
+                              @click.stop="setTimePart('daily', { hour24: Number(hour) })"
+                              class="w-full px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
+                              :class="
+                                dailyTimeParts.hour24 === Number(hour)
+                                  ? 'bg-info/15 text-info border border-info/30'
+                                  : 'text-secondary hover:bg-strata-800'
+                              "
+                            >
+                              {{ hour }}
+                            </button>
                           </div>
                         </div>
                         <div>
                           <div class="text-[11px] uppercase text-tertiary mb-2">Minute</div>
                           <div class="max-h-36 overflow-y-auto space-y-1 scrollbar-hide">
-                          <button
-                            v-for="minute in minuteOptions"
-                            :key="minute"
-                            @click.stop="setTimePart('daily', { minute: Number(minute) })"
-                            class="w-full px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
-                            :class="
-                              dailyTimeParts.minute === Number(minute)
-                                ? 'bg-info/15 text-info border border-info/30'
-                                : 'text-secondary hover:bg-strata-800'
-                            "
-                          >
-                            {{ minute }}
-                          </button>
+                            <button
+                              v-for="minute in minuteOptions"
+                              :key="minute"
+                              @click.stop="setTimePart('daily', { minute: Number(minute) })"
+                              class="w-full px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
+                              :class="
+                                dailyTimeParts.minute === Number(minute)
+                                  ? 'bg-info/15 text-info border border-info/30'
+                                  : 'text-secondary hover:bg-strata-800'
+                              "
+                            >
+                              {{ minute }}
+                            </button>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                      <div class="px-3 py-3 border-t border-strata-800 flex items-center justify-between">
+                      <div
+                        class="px-3 py-3 border-t border-strata-800 flex items-center justify-between"
+                      >
                         <button
                           @click.stop="setTimeNow('daily')"
                           class="text-xs font-medium text-secondary hover:text-primary transition-colors"
@@ -1125,7 +1163,9 @@ async function loadChannelStatus() {
 
               <!-- Realtime: Interval Selection -->
               <div v-if="frequency === 'realtime'">
-                <label class="block text-xs font-medium uppercase tracking-wide mb-2">Interval</label>
+                <label class="block text-xs font-medium uppercase tracking-wide mb-2"
+                  >Interval</label
+                >
                 <div class="grid grid-cols-2 gap-2">
                   <button
                     v-for="interval in realtimeIntervals"
