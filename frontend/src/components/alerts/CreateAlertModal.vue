@@ -7,6 +7,9 @@ import RedditIcon from '@/assets/reddit-color-svgrepo-com.svg'
 import ProductHuntIcon from '@/assets/product-hunt-vertical-logo-red.png'
 import WhatsAppIcon from '@/assets/whatsapp-icon-logo-svgrepo-com.svg'
 import TelegramIcon from '@/assets/telegram-svgrepo-com.svg'
+import SlackIcon from '@/assets/slack-icon-svgrepo-com.svg'
+import DiscordIcon from '@/assets/discord-svgrepo-com.svg'
+import { getChannelStatus } from '@/services/notifications'
 
 const props = defineProps<{
   open: boolean
@@ -45,6 +48,20 @@ const realtimeInterval = ref<15 | 30 | 45 | 60>(15)
 const emailEnabled = ref(true)
 const telegramEnabled = ref(false)
 const whatsappEnabled = ref(false)
+const slackEnabled = ref(false)
+const discordEnabled = ref(false)
+const telegramConnected = ref(false)
+const whatsappConnected = ref(false)
+const slackConnected = ref(false)
+const discordConnected = ref(false)
+const telegramConnectUrl = ref<string | null>(null)
+const whatsappConnectUrl = ref<string | null>(null)
+const slackConnectUrl = ref<string | null>(null)
+const discordConnectUrl = ref<string | null>(null)
+const channelStatusLoading = ref(false)
+
+const slackConnectFallback = import.meta.env.VITE_SLACK_CONNECT_URL || '/#integrations'
+const discordConnectFallback = import.meta.env.VITE_DISCORD_CONNECT_URL || '/#integrations'
 
 // Filters (Step 1)
 const subreddits = ref<string[]>([])
@@ -77,11 +94,41 @@ const availableSources = [
 ]
 
 // Channels
-const availableChannels = [
-  { id: 'email', name: 'Email', icon: 'email', enabled: emailEnabled, isPro: false },
-  { id: 'telegram', name: 'Telegram', icon: TelegramIcon, enabled: telegramEnabled, isPro: false },
-  { id: 'whatsapp', name: 'WhatsApp', icon: WhatsAppIcon, enabled: whatsappEnabled, isPro: false },
-]
+const availableChannels = computed(() => [
+  { id: 'email', name: 'Email', icon: 'email', enabled: emailEnabled, connected: true },
+  {
+    id: 'telegram',
+    name: 'Telegram',
+    icon: TelegramIcon,
+    enabled: telegramEnabled,
+    connected: telegramConnected.value,
+    connectUrl: telegramConnectUrl.value,
+  },
+  {
+    id: 'whatsapp',
+    name: 'WhatsApp',
+    icon: WhatsAppIcon,
+    enabled: whatsappEnabled,
+    connected: whatsappConnected.value,
+    connectUrl: whatsappConnectUrl.value,
+  },
+  {
+    id: 'slack',
+    name: 'Slack',
+    icon: SlackIcon,
+    enabled: slackEnabled,
+    connected: slackConnected.value,
+    connectUrl: slackConnectUrl.value,
+  },
+  {
+    id: 'discord',
+    name: 'Discord',
+    icon: DiscordIcon,
+    enabled: discordEnabled,
+    connected: discordConnected.value,
+    connectUrl: discordConnectUrl.value,
+  },
+])
 
 // Days (Monday - Friday only)
 const weekDays = [
@@ -210,6 +257,8 @@ watch(
         minEngagement.value = 1
         realtimeInterval.value = 15
       }
+
+      loadChannelStatus()
     }
   },
 )
@@ -393,8 +442,14 @@ function toggleSource(sourceId: string) {
 
 function toggleChannel(channelId: string) {
   if (channelId === 'email') emailEnabled.value = !emailEnabled.value
-  if (channelId === 'telegram') telegramEnabled.value = !telegramEnabled.value
-  if (channelId === 'whatsapp') whatsappEnabled.value = !whatsappEnabled.value
+  if (channelId === 'telegram' && telegramConnected.value)
+    telegramEnabled.value = !telegramEnabled.value
+  if (channelId === 'whatsapp' && whatsappConnected.value)
+    whatsappEnabled.value = !whatsappEnabled.value
+  if (channelId === 'slack' && slackConnected.value)
+    slackEnabled.value = !slackEnabled.value
+  if (channelId === 'discord' && discordConnected.value)
+    discordEnabled.value = !discordEnabled.value
 }
 
 function submitAlert() {
@@ -458,6 +513,41 @@ function submitAlert() {
 const selectedDayLabel = computed(
   () => weekDays.find((d) => d.value === weekDay.value)?.label || 'Monday',
 )
+
+async function loadChannelStatus() {
+  channelStatusLoading.value = true
+  try {
+    const status = await getChannelStatus()
+    telegramConnected.value = status.telegram?.connected ?? false
+    whatsappConnected.value = status.whatsapp?.connected ?? false
+    telegramConnectUrl.value = status.telegram?.connect_url ?? null
+    whatsappConnectUrl.value = status.whatsapp?.connect_url ?? null
+    slackConnected.value = status.slack?.connected ?? false
+    discordConnected.value = status.discord?.connected ?? false
+    slackConnectUrl.value = status.slack?.connect_url ?? slackConnectFallback
+    discordConnectUrl.value = status.discord?.connect_url ?? discordConnectFallback
+
+    if (!telegramConnected.value) {
+      telegramEnabled.value = false
+    }
+    if (!whatsappConnected.value) {
+      whatsappEnabled.value = false
+    }
+  } catch {
+    telegramConnected.value = false
+    whatsappConnected.value = false
+    slackConnected.value = false
+    discordConnected.value = false
+    telegramConnectUrl.value = null
+    whatsappConnectUrl.value = null
+    slackConnectUrl.value = slackConnectFallback
+    discordConnectUrl.value = discordConnectFallback
+    telegramEnabled.value = false
+    whatsappEnabled.value = false
+  } finally {
+    channelStatusLoading.value = false
+  }
+}
 </script>
 
 <template>
@@ -710,45 +800,75 @@ const selectedDayLabel = computed(
                   >Channels</label
                 >
                 <div class="space-y-1.5">
-                  <button
-                    v-for="channel in availableChannels"
-                    :key="channel.id"
-                    @click="toggleChannel(channel.id)"
-                    class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-strata-800 transition-colors group"
-                  >
-                    <div class="w-5 h-5 flex-shrink-0 flex items-center justify-center">
-                      <svg
-                        v-if="channel.icon === 'email'"
-                        viewBox="0 0 24 24"
-                        class="w-5 h-5 text-secondary"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                      >
-                        <rect x="2" y="4" width="20" height="16" rx="2" />
-                        <path d="m2 7 10 6 10-6" />
-                      </svg>
-                      <img
-                        v-else
-                        :src="channel.icon"
-                        :alt="channel.name"
-                        class="w-5 h-5 object-contain"
-                      />
-                    </div>
-                    <span
-                      class="flex-1 text-sm font-medium text-secondary group-hover:text-primary text-left"
-                      >{{ channel.name }}</span
+                  <template v-for="channel in availableChannels" :key="channel.id">
+                    <button
+                      v-if="channel.id === 'email' || channel.connected"
+                      @click="toggleChannel(channel.id)"
+                      class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-strata-800 transition-colors group"
                     >
-                    <div class="w-5 h-5 flex-shrink-0 flex items-center justify-center">
-                      <div
-                        v-if="channel.enabled.value"
-                        class="w-5 h-5 rounded-md bg-blue-500 flex items-center justify-center"
-                      >
-                        <Check :size="14" class="text-white" />
+                      <div class="w-5 h-5 flex-shrink-0 flex items-center justify-center">
+                        <svg
+                          v-if="channel.icon === 'email'"
+                          viewBox="0 0 24 24"
+                          class="w-5 h-5 text-secondary"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="2"
+                        >
+                          <rect x="2" y="4" width="20" height="16" rx="2" />
+                          <path d="m2 7 10 6 10-6" />
+                        </svg>
+                        <img
+                          v-else
+                          :src="channel.icon"
+                          :alt="channel.name"
+                          class="w-5 h-5 object-contain"
+                        />
                       </div>
-                      <div v-else class="w-5 h-5 rounded-md border-2 border-strata-600" />
+                      <span
+                        class="flex-1 text-sm font-medium text-secondary group-hover:text-primary text-left"
+                        >{{ channel.name }}</span
+                      >
+                      <div class="w-5 h-5 flex-shrink-0 flex items-center justify-center">
+                        <div
+                          v-if="channel.enabled.value"
+                          class="w-5 h-5 rounded-md bg-blue-500 flex items-center justify-center"
+                        >
+                          <Check :size="14" class="text-white" />
+                        </div>
+                        <div v-else class="w-5 h-5 rounded-md border-2 border-strata-600" />
+                      </div>
+                    </button>
+
+                    <div
+                      v-else
+                      class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg bg-strata-850/60 border border-strata-800"
+                    >
+                      <div class="w-5 h-5 flex-shrink-0 flex items-center justify-center">
+                        <img :src="channel.icon" :alt="channel.name" class="w-5 h-5 object-contain" />
+                      </div>
+                      <span class="flex-1 text-sm font-medium text-secondary text-left">
+                        {{ channel.name }}
+                        <span class="text-tertiary font-normal">· Not connected</span>
+                      </span>
+                      <a
+                        v-if="channel.connectUrl"
+                        :href="channel.connectUrl"
+                        target="_blank"
+                        rel="noopener"
+                        class="px-3 py-1.5 rounded-lg border border-strata-700 bg-strata-900 text-xs font-semibold text-primary hover:bg-strata-800 transition-colors"
+                      >
+                        Connect
+                      </a>
+                      <button
+                        v-else
+                        disabled
+                        class="px-3 py-1.5 rounded-lg border border-strata-800 bg-strata-900 text-xs font-semibold text-tertiary cursor-not-allowed"
+                      >
+                        {{ channelStatusLoading ? 'Checking…' : 'Connect' }}
+                      </button>
                     </div>
-                  </button>
+                  </template>
                 </div>
               </div>
             </div>
