@@ -62,6 +62,7 @@ def init_db():
     """
     # Import models to register them with Base
     from app.models.alert import Alert, AlertRun, NotificationDelivery
+    from app.models.telegram import TelegramLink
 
     Base.metadata.create_all(bind=engine)
     _migrate_alert_runs_results()
