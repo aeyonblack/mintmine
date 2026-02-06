@@ -1,0 +1,54 @@
+{
+  "_metadata": {
+      "major_version": 1,
+      "minor_version": 1
+  },
+  "display_information": {
+      "name": "Mintbot"
+  },
+  "features": {
+      "app_home": {
+          "home_tab_enabled": true,
+          "messages_tab_enabled": true,
+          "messages_tab_read_only_enabled": false
+      },
+      "bot_user": {
+          "display_name": "Mintbot",
+          "always_online": false
+      },
+        "slash_commands": [
+            {
+              "command": "/mintbot",
+              "description": "Manage Mintmine alerts",
+              "usage_hint": "alerts | pause <name> | resume <name> | run <name> | settings",
+              "should_escape": false
+            }
+        ]
+  },
+  "oauth_config": {
+      "scopes": {
+          "bot": [
+              "channels:history",
+              "chat:write",
+              "commands",
+              "im:history",
+              "im:write"
+          ]
+      }
+  },
+  "settings": {
+      "event_subscriptions": {
+          "bot_events": [
+              "app_home_opened",
+              "message.channels",
+              "message.im"
+          ]
+      },
+      "interactivity": {
+          "is_enabled": true
+      },
+      "org_deploy_enabled": true,
+      "socket_mode_enabled": true,
+      "token_rotation_enabled": false
+  }
+}
