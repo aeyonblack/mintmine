@@ -23,6 +23,7 @@ export interface AlertCreate {
   email_enabled: boolean
   telegram_enabled: boolean
   whatsapp_enabled: boolean
+  slack_enabled: boolean
   timezone: string
 }
 
@@ -42,6 +43,7 @@ export interface Alert {
   email_enabled: boolean
   telegram_enabled: boolean
   whatsapp_enabled: boolean
+  slack_enabled: boolean
   next_run_at: string
   last_run_at: string | null
   total_results_sent: number
@@ -76,5 +78,6 @@ export interface AlertUpdate {
   email_enabled?: boolean
   telegram_enabled?: boolean
   whatsapp_enabled?: boolean
+  slack_enabled?: boolean
   timezone?: string
 }

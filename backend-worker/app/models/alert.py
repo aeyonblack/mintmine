@@ -75,6 +75,7 @@ class Alert(Base):
     email_enabled = Column(Boolean, nullable=False, default=True)
     telegram_enabled = Column(Boolean, nullable=False, default=False)
     whatsapp_enabled = Column(Boolean, nullable=False, default=False)
+    slack_enabled = Column(Boolean, nullable=False, default=False)
 
     # Deduplication: Store last 100 result IDs to prevent duplicate notifications
     last_result_ids = Column(ARRAY(String), nullable=False, default=[])
@@ -115,6 +116,8 @@ class Alert(Base):
             channels.append("telegram")
         if self.whatsapp_enabled:
             channels.append("whatsapp")
+        if self.slack_enabled:
+            channels.append("slack")
         return channels
 
     def calculate_next_run(self) -> datetime:

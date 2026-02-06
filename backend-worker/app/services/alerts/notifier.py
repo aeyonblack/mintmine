@@ -254,6 +254,22 @@ def _get_recipient(alert: Alert, channel: str) -> str:
         # TODO: Get from user profile after auth
         return os.getenv("ALERT_WHATSAPP_NUMBER")
 
+    elif channel == "slack":
+        # Prefer linked Slack config if available, fallback to webhook env
+        try:
+            from app.database import SessionLocal
+            from app.services.slack.links import get_active_link_by_user_id
+
+            db = SessionLocal()
+            link = get_active_link_by_user_id(db, alert.user_id)
+            db.close()
+            if link:
+                return link
+        except Exception:
+            pass
+
+        return os.getenv("ALERT_SLACK_WEBHOOK_URL") or os.getenv("SLACK_DEFAULT_CHANNEL_ID")
+
     else:
         return None
 

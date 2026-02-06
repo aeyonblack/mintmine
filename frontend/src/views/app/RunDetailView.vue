@@ -113,6 +113,7 @@ const channels = computed(() => {
   if (displayAlert.value.email_enabled) ch.push('email')
   if (displayAlert.value.telegram_enabled) ch.push('telegram')
   if (displayAlert.value.whatsapp_enabled) ch.push('whatsapp')
+  if (displayAlert.value.slack_enabled) ch.push('slack')
   return ch
 })
 

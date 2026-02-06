@@ -10,7 +10,8 @@ import os
 import uuid
 
 from app.database import SessionLocal
-from app.services.telegram.links import get_active_link_by_user_id
+from app.services.telegram.links import get_active_link_by_user_id as get_telegram_link
+from app.services.slack.links import get_active_link_by_user_id as get_slack_link
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
 
@@ -25,7 +26,8 @@ def _get_db() -> Session:
 def get_channel_status():
     db = _get_db()
     try:
-        telegram_link = get_active_link_by_user_id(db, DEFAULT_USER_ID)
+        telegram_link = get_telegram_link(db, DEFAULT_USER_ID)
+        slack_link = get_slack_link(db, DEFAULT_USER_ID)
     finally:
         db.close()
 
@@ -37,6 +39,8 @@ def get_channel_status():
     whatsapp_connect_url = os.getenv("WHATSAPP_CONNECT_URL")
     whatsapp_connected = bool(os.getenv("ALERT_WHATSAPP_NUMBER"))
 
+    slack_connect_url = os.getenv("SLACK_CONNECT_URL") or "/api/slack/connect"
+
     return {
         "telegram": {
             "connected": telegram_link is not None,
@@ -45,5 +49,9 @@ def get_channel_status():
         "whatsapp": {
             "connected": whatsapp_connected,
             "connect_url": whatsapp_connect_url,
+        },
+        "slack": {
+            "connected": slack_link is not None,
+            "connect_url": slack_connect_url,
         },
     }

@@ -39,6 +39,7 @@ function deriveChannels(alert: Alert): string[] {
   if (alert.email_enabled) channels.push('email')
   if (alert.telegram_enabled) channels.push('telegram')
   if (alert.whatsapp_enabled) channels.push('whatsapp')
+  if (alert.slack_enabled) channels.push('slack')
   return channels
 }
 
@@ -329,7 +330,7 @@ function handleAlertClick(alertId: string) {
             <div class="overflow-x-auto">
               <table class="min-w-full text-sm table-fixed">
                 <thead
-                  class="bg-strata-850/70 text-[12px] text-[#94a3b8] uppercase border-b border-strata-800 tracking-wide"
+                  class="bg-strata-850/70 text-[14px] text-[#94a3b8] uppercase border-b border-strata-800 tracking-wide"
                 >
                   <tr>
                     <th
@@ -364,10 +365,10 @@ function handleAlertClick(alertId: string) {
                           ></div>
                         </div>
                         <div class="min-w-0 flex-1 space-y-1">
-                          <div class="text-[15px] font-semibold truncate">
+                          <div class="text-[15.5px] font-semibold truncate">
                             {{ alert.name }}
                           </div>
-                          <div class="text-xs text-tertiary truncate">
+                          <div class="text-[15px] text-[#94a3b8] truncate">
                             {{
                               alert.mode === 'keyword'
                                 ? deriveKeywords(alert).join('; ')

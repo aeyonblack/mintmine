@@ -60,7 +60,7 @@ const slackConnectUrl = ref<string | null>(null)
 const discordConnectUrl = ref<string | null>(null)
 const channelStatusLoading = ref(false)
 
-const slackConnectFallback = import.meta.env.VITE_SLACK_CONNECT_URL || '/#integrations'
+const slackConnectFallback = import.meta.env.VITE_SLACK_CONNECT_URL || '/api/slack/connect'
 const discordConnectFallback = import.meta.env.VITE_DISCORD_CONNECT_URL || '/#integrations'
 
 // Filters (Step 1)
@@ -226,6 +226,7 @@ watch(
         emailEnabled.value = props.alert.email_enabled
         telegramEnabled.value = props.alert.telegram_enabled
         whatsappEnabled.value = props.alert.whatsapp_enabled
+        slackEnabled.value = props.alert.slack_enabled ?? false
         dailyTime.value = props.alert.schedule_time || '09:00'
         weeklyTime.value = props.alert.schedule_time || '09:00'
         if (props.alert.schedule_day) {
@@ -254,6 +255,7 @@ watch(
         emailEnabled.value = true
         telegramEnabled.value = false
         whatsappEnabled.value = false
+        slackEnabled.value = false
         subreddits.value = props.subreddits ? [...props.subreddits] : []
         minEngagement.value = 1
         realtimeInterval.value = 15
@@ -275,7 +277,12 @@ const canProceed = computed(() => {
   if (currentStep.value === 1)
     return alertName.value.trim() !== '' && selectedSources.value.length > 0
   if (currentStep.value === 2)
-    return emailEnabled.value || telegramEnabled.value || whatsappEnabled.value
+    return (
+      emailEnabled.value ||
+      telegramEnabled.value ||
+      whatsappEnabled.value ||
+      slackEnabled.value
+    )
   return true
 })
 
@@ -491,6 +498,7 @@ function submitAlert() {
       email_enabled: emailEnabled.value,
       telegram_enabled: telegramEnabled.value,
       whatsapp_enabled: whatsappEnabled.value,
+      slack_enabled: slackEnabled.value,
     })
   } else {
     emit('create', {
@@ -507,6 +515,7 @@ function submitAlert() {
       email_enabled: emailEnabled.value,
       telegram_enabled: telegramEnabled.value,
       whatsapp_enabled: whatsappEnabled.value,
+      slack_enabled: slackEnabled.value,
       timezone: userTimeZone,
     })
   }
@@ -536,6 +545,9 @@ async function loadChannelStatus() {
     if (!whatsappConnected.value) {
       whatsappEnabled.value = false
     }
+    if (!slackConnected.value) {
+      slackEnabled.value = false
+    }
   } catch {
     telegramConnected.value = false
     whatsappConnected.value = false
@@ -547,6 +559,7 @@ async function loadChannelStatus() {
     discordConnectUrl.value = discordConnectFallback
     telegramEnabled.value = false
     whatsappEnabled.value = false
+    slackEnabled.value = false
   } finally {
     channelStatusLoading.value = false
   }
