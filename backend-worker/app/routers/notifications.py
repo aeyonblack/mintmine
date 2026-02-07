@@ -4,20 +4,18 @@ Notification Channel Status
 Returns connection status for user-specific channels (telegram, whatsapp, slack, discord).
 """
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from sqlalchemy.orm import Session
 import os
-import uuid
 
 from app.database import SessionLocal
+from app.lib.user_context import resolve_user_context
 from app.services.telegram.links import get_active_link_by_user_id as get_telegram_link
 from app.services.slack.links import get_active_link_by_user_id as get_slack_link
 from app.services.discord.links import get_active_link_by_user_id as get_discord_link
 from app.lib.public_url import build_public_url
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
-
-DEFAULT_USER_ID = uuid.UUID("00000000-0000-0000-0000-000000000000")
 
 
 def _get_db() -> Session:
@@ -33,12 +31,13 @@ def _resolve_connect_url(path: str, explicit_url: str | None = None) -> str:
 
 
 @router.get("/status")
-def get_channel_status():
+def get_channel_status(request: Request):
+    user_ctx = resolve_user_context(request)
     db = _get_db()
     try:
-        telegram_link = get_telegram_link(db, DEFAULT_USER_ID)
-        slack_link = get_slack_link(db, DEFAULT_USER_ID)
-        discord_link = get_discord_link(db, DEFAULT_USER_ID)
+        telegram_link = get_telegram_link(db, user_ctx.user_id)
+        slack_link = get_slack_link(db, user_ctx.user_id)
+        discord_link = get_discord_link(db, user_ctx.user_id)
     finally:
         db.close()
 
