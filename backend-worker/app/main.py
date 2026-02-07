@@ -12,7 +12,26 @@ load_dotenv(dotenv_path=Path(__file__).resolve().parents[1] / ".env")
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routers import shopify, reddit, google_play, apple_app_store, hackernews, producthunt, chrome_web_store, search, apps, reviews, analytics, threads, alerts, health, telegram, notifications, slack
+from app.routers import (
+    shopify,
+    reddit,
+    google_play,
+    apple_app_store,
+    hackernews,
+    producthunt,
+    chrome_web_store,
+    search,
+    apps,
+    reviews,
+    analytics,
+    threads,
+    alerts,
+    health,
+    telegram,
+    notifications,
+    slack,
+    discord,
+)
 
 # Create FastAPI app
 app = FastAPI(
@@ -38,6 +57,7 @@ app.include_router(alerts.router)  # Smart Alerts CRUD endpoints
 app.include_router(telegram.router)  # Telegram webhook
 app.include_router(notifications.router)  # Channel connection status
 app.include_router(slack.router)  # Slack OAuth connect
+app.include_router(discord.router)  # Discord connect + channel link
 app.include_router(health.router)  # Health check and monitoring
 app.include_router(shopify.router)
 app.include_router(reddit.router)
@@ -68,6 +88,7 @@ async def root():
         "endpoints": {
             "search": "/api/search",
             "alerts": "/api/alerts",
+            "discord": "/api/discord/*",
             "health": "/api/health",
             "analytics": "/api/analytics/*",
             "threads": "/api/threads/*",
