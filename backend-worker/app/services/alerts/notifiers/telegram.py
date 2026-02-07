@@ -9,6 +9,7 @@ from app.services.alerts.notifiers.base import (
     TransientNotificationError,
     PermanentNotificationError,
 )
+from app.services.alerts.notifiers.delivery_guardrails import run_with_retry
 from app.models.alert import Alert
 from app.services.telegram.client import TelegramClient
 from typing import Dict, List
@@ -85,32 +86,41 @@ class TelegramNotifier(BaseNotifier):
         """
         Send message via Telegram Bot API.
         """
-        try:
-            resp = await self.client.send_message(
-                chat_id=recipient,
-                text=message["text"],
-                parse_mode=message.get("parse_mode"),
-                reply_markup=message.get("reply_markup"),
-                disable_web_page_preview=True,
-            )
+        async def _send_once() -> str:
+            try:
+                resp = await self.client.send_message(
+                    chat_id=recipient,
+                    text=message["text"],
+                    parse_mode=message.get("parse_mode"),
+                    reply_markup=message.get("reply_markup"),
+                    disable_web_page_preview=True,
+                )
+            except httpx.HTTPStatusError as e:
+                status = e.response.status_code
+                body = e.response.text
+                if status == 400 and any(
+                    term in body.lower() for term in ["chat", "blocked", "forbidden"]
+                ):
+                    raise PermanentNotificationError(body)
+                if status in (401, 403):
+                    raise PermanentNotificationError(body)
+                if status == 429 or status >= 500:
+                    raise TransientNotificationError(body)
+                raise TransientNotificationError(body)
+
             if not resp.get("ok"):
-                raise TransientNotificationError(str(resp))
+                error_blob = str(resp)
+                if any(term in error_blob.lower() for term in ["chat not found", "blocked"]):
+                    raise PermanentNotificationError(error_blob)
+                raise TransientNotificationError(error_blob)
 
             # Telegram returns result.message_id
             return str(resp.get("result", {}).get("message_id"))
 
-        except httpx.HTTPStatusError as e:
-            status = e.response.status_code
-            body = e.response.text
-            # 400 often means invalid chat or bot blocked
-            if status == 400 and any(term in body.lower() for term in ["chat", "blocked", "forbidden"]):
-                raise PermanentNotificationError(body)
-            if status in (401, 403):
-                raise PermanentNotificationError(body)
-            if status == 429 or status >= 500:
-                raise TransientNotificationError(body)
-            raise TransientNotificationError(body)
-
+        try:
+            return await run_with_retry("telegram.send_message", _send_once)
+        except PermanentNotificationError:
+            raise
         except Exception as e:
             logger.warning(f"Telegram send failed: {e}")
             raise TransientNotificationError(str(e))
