@@ -17,6 +17,7 @@ import httpx
 
 from app.database import SessionLocal
 from app.services.slack.links import upsert_link
+from app.lib.public_url import build_public_url
 
 router = APIRouter(prefix="/api/slack", tags=["slack"])
 
@@ -28,15 +29,18 @@ def _get_db() -> Session:
 
 
 def _get_redirect_uri() -> str:
-    redirect_uri = os.getenv("SLACK_REDIRECT_URL") or os.getenv("SLACK_REDIRECT_URI")
+    redirect_path = os.getenv("SLACK_REDIRECT_PATH", "/api/slack/oauth/callback")
+    redirect_uri = build_public_url(
+        path=redirect_path,
+        explicit_url=(os.getenv("SLACK_REDIRECT_URL") or os.getenv("SLACK_REDIRECT_URI")),  # legacy
+    )
     if redirect_uri:
         return redirect_uri
 
-    base = os.getenv("NGROK_BASE_URL") or os.getenv("PUBLIC_BASE_URL")
-    if base:
-        return base.rstrip("/") + "/api/slack/oauth/callback"
-
-    raise HTTPException(status_code=500, detail="SLACK_REDIRECT_URL not configured")
+    raise HTTPException(
+        status_code=500,
+        detail="Public base URL not configured (set NGROK_BASE or BASE_URL)",
+    )
 
 
 def _build_state(user_id: str) -> str:
