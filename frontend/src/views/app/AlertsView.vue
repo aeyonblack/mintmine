@@ -40,6 +40,7 @@ function deriveChannels(alert: Alert): string[] {
   if (alert.telegram_enabled) channels.push('telegram')
   if (alert.whatsapp_enabled) channels.push('whatsapp')
   if (alert.slack_enabled) channels.push('slack')
+  if (alert.discord_enabled) channels.push('discord')
   return channels
 }
 
