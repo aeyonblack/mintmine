@@ -6,22 +6,20 @@ Provides:
 - Internal link/unlink endpoints for mintbot-discord to bind a channel
 """
 
-from fastapi import APIRouter, HTTPException, Query, Header
+from fastapi import APIRouter, HTTPException, Query, Header, Request
 from fastapi.responses import RedirectResponse, HTMLResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 import os
-import uuid
 import hmac
 from urllib.parse import quote
 
 from app.database import SessionLocal
+from app.lib.user_context import resolve_user_context
 from app.services.discord.links import upsert_link, deactivate_link
 from app.lib.public_url import build_public_url
 
 router = APIRouter(prefix="/api/discord", tags=["discord"])
-
-DEFAULT_USER_ID = uuid.UUID("00000000-0000-0000-0000-000000000000")
 
 
 def _get_db() -> Session:
@@ -115,15 +113,17 @@ class DiscordLinkRequest(BaseModel):
 @router.post("/link")
 async def link_discord_channel(
     payload: DiscordLinkRequest,
+    request: Request,
     x_mintbot_secret: str | None = Header(default=None),
 ):
     _verify_internal_secret(x_mintbot_secret)
+    user_ctx = resolve_user_context(request)
 
     db = _get_db()
     try:
         link = upsert_link(
             db,
-            user_id=DEFAULT_USER_ID,
+            user_id=user_ctx.user_id,
             guild_id=payload.guild_id,
             channel_id=payload.channel_id,
             guild_name=payload.guild_name,
@@ -147,13 +147,15 @@ async def link_discord_channel(
 
 @router.post("/unlink")
 async def unlink_discord_channel(
+    request: Request,
     x_mintbot_secret: str | None = Header(default=None),
 ):
     _verify_internal_secret(x_mintbot_secret)
+    user_ctx = resolve_user_context(request)
 
     db = _get_db()
     try:
-        removed = deactivate_link(db, DEFAULT_USER_ID)
+        removed = deactivate_link(db, user_ctx.user_id)
     finally:
         db.close()
 
