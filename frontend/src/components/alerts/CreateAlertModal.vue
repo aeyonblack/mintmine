@@ -227,6 +227,7 @@ watch(
         telegramEnabled.value = props.alert.telegram_enabled
         whatsappEnabled.value = props.alert.whatsapp_enabled
         slackEnabled.value = props.alert.slack_enabled ?? false
+        discordEnabled.value = props.alert.discord_enabled ?? false
         dailyTime.value = props.alert.schedule_time || '09:00'
         weeklyTime.value = props.alert.schedule_time || '09:00'
         if (props.alert.schedule_day) {
@@ -256,6 +257,7 @@ watch(
         telegramEnabled.value = false
         whatsappEnabled.value = false
         slackEnabled.value = false
+        discordEnabled.value = false
         subreddits.value = props.subreddits ? [...props.subreddits] : []
         minEngagement.value = 1
         realtimeInterval.value = 15
@@ -281,7 +283,8 @@ const canProceed = computed(() => {
       emailEnabled.value ||
       telegramEnabled.value ||
       whatsappEnabled.value ||
-      slackEnabled.value
+      slackEnabled.value ||
+      discordEnabled.value
     )
   return true
 })
@@ -499,6 +502,7 @@ function submitAlert() {
       telegram_enabled: telegramEnabled.value,
       whatsapp_enabled: whatsappEnabled.value,
       slack_enabled: slackEnabled.value,
+      discord_enabled: discordEnabled.value,
     })
   } else {
     emit('create', {
@@ -516,6 +520,7 @@ function submitAlert() {
       telegram_enabled: telegramEnabled.value,
       whatsapp_enabled: whatsappEnabled.value,
       slack_enabled: slackEnabled.value,
+      discord_enabled: discordEnabled.value,
       timezone: userTimeZone,
     })
   }
@@ -548,6 +553,9 @@ async function loadChannelStatus() {
     if (!slackConnected.value) {
       slackEnabled.value = false
     }
+    if (!discordConnected.value) {
+      discordEnabled.value = false
+    }
   } catch {
     telegramConnected.value = false
     whatsappConnected.value = false
@@ -560,6 +568,7 @@ async function loadChannelStatus() {
     telegramEnabled.value = false
     whatsappEnabled.value = false
     slackEnabled.value = false
+    discordEnabled.value = false
   } finally {
     channelStatusLoading.value = false
   }
