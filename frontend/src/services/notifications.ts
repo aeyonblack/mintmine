@@ -21,6 +21,10 @@ export interface ChannelStatusResponse {
   discord?: {
     connected: boolean
     connect_url?: string | null
+    guild_id?: string | null
+    guild_name?: string | null
+    channel_id?: string | null
+    channel_name?: string | null
   }
 }
 
