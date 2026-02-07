@@ -133,6 +133,20 @@ python find_real_apps.py
 python inspect_page.py omnisend
 ```
 
+### Notification Channel Smoke Checks
+
+With API + worker running locally:
+
+```bash
+python tests/smoke_alert_channels.py --base-url http://localhost:8000
+```
+
+Target specific channels only:
+
+```bash
+python tests/smoke_alert_channels.py --channels discord,slack
+```
+
 ## ⚠️ Important Notes
 
 ### Shopify Limitations
