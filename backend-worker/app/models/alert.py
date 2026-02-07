@@ -76,6 +76,7 @@ class Alert(Base):
     telegram_enabled = Column(Boolean, nullable=False, default=False)
     whatsapp_enabled = Column(Boolean, nullable=False, default=False)
     slack_enabled = Column(Boolean, nullable=False, default=False)
+    discord_enabled = Column(Boolean, nullable=False, default=False)
 
     # Deduplication: Store last 100 result IDs to prevent duplicate notifications
     last_result_ids = Column(ARRAY(String), nullable=False, default=[])
@@ -107,7 +108,7 @@ class Alert(Base):
         Return list of enabled notification channels.
 
         Returns:
-            List of channel names: ['email', 'telegram', 'whatsapp']
+            List of channel names: ['email', 'telegram', 'whatsapp', 'slack', 'discord']
         """
         channels = []
         if self.email_enabled:
@@ -118,6 +119,8 @@ class Alert(Base):
             channels.append("whatsapp")
         if self.slack_enabled:
             channels.append("slack")
+        if self.discord_enabled:
+            channels.append("discord")
         return channels
 
     def calculate_next_run(self) -> datetime:
@@ -276,7 +279,7 @@ class NotificationDelivery(Base):
         index=True,
     )
 
-    # Channel: email | telegram | whatsapp
+    # Channel: email | telegram | whatsapp | slack | discord
     channel = Column(String(20), nullable=False, index=True)
 
     # Status: pending | sent | delivered | opened | clicked | failed
