@@ -68,3 +68,30 @@ export async function getChannel(channelId) {
 export function getDiscordApplicationId() {
   return getRequiredEnv('DISCORD_APPLICATION_ID');
 }
+
+export async function sendInteractionFollowup(applicationId, interactionToken, payload) {
+  if (!applicationId || !interactionToken) {
+    throw new Error('Missing interaction context for follow-up');
+  }
+
+  const response = await fetch(
+    `https://discord.com/api/v10/webhooks/${applicationId}/${interactionToken}`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json; charset=UTF-8',
+      },
+      body: JSON.stringify(payload),
+    },
+  );
+
+  if (!response.ok) {
+    let details = '';
+    try {
+      details = JSON.stringify(await response.json());
+    } catch {
+      details = await response.text();
+    }
+    throw new Error(`Discord follow-up ${response.status}: ${details}`);
+  }
+}
