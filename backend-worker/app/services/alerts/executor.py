@@ -141,8 +141,11 @@ async def _execute_alert_async(celery_task, alert_id: str):
         db.commit()
 
         logger.info(
-            f"Alert {alert_id} executed successfully: "
-            f"{len(new_results)} new results, {run.results_sent} to be sent"
+            "alert_id=%s run_id=%s executed successfully: %s new results, %s to be sent",
+            alert_id,
+            run.id,
+            len(new_results),
+            run.results_sent,
         )
 
         # 7. Enqueue notification tasks (one per channel)
@@ -150,12 +153,20 @@ async def _execute_alert_async(celery_task, alert_id: str):
 
         enabled_channels = alert.get_enabled_channels()
         logger.info(
-            "Alert %s enabled channels at send time: %s",
+            "alert_id=%s run_id=%s enabled channels at send time: %s",
             alert_id,
+            run.id,
             enabled_channels,
         )
 
         for channel in enabled_channels:
+            logger.info(
+                "alert_id=%s run_id=%s channel=%s platform=%s enqueueing notification task",
+                alert_id,
+                run.id,
+                channel,
+                channel,
+            )
             send_notification.delay(
                 alert_id=str(alert.id),
                 run_id=str(run.id),
