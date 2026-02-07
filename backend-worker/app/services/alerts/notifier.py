@@ -91,25 +91,27 @@ async def _send_notification_async(
     """
     db = SessionLocal()
     delivery_id = str(uuid.uuid4())
-    start_time = datetime.utcnow()
+    correlation = (
+        f"alert_id={alert_id} run_id={run_id} channel={channel} platform={channel}"
+    )
 
     try:
         # 1. Load alert configuration
         alert = db.query(Alert).filter(Alert.id == alert_id).first()
         if not alert:
-            logger.error(f"Alert {alert_id} not found")
+            logger.error("%s Alert not found", correlation)
             return None
 
         # 2. Load alert run
         run = db.query(AlertRun).filter(AlertRun.id == run_id).first()
         if not run:
-            logger.error(f"AlertRun {run_id} not found")
+            logger.error("%s AlertRun not found", correlation)
             return None
 
         # 3. Get recipient based on channel
         recipient = _get_recipient(alert, channel)
         if not recipient:
-            logger.warning(f"No recipient configured for channel {channel}")
+            logger.warning("%s No recipient configured", correlation)
             _record_delivery_failure(
                 db, delivery_id, alert_id, run_id, channel, "No recipient configured"
             )
@@ -118,21 +120,19 @@ async def _send_notification_async(
         # 4. Get notifier for channel
         notifier = NotifierFactory.get_notifier(channel)
         if not notifier:
-            logger.error(f"Notifier not available for channel: {channel}")
+            logger.error("%s Notifier not available", correlation)
             _record_delivery_failure(
                 db, delivery_id, alert_id, run_id, channel, "Notifier not available"
             )
             return None
 
-        logger.info(
-            f"Sending {channel} notification for alert {alert_id} to {recipient}"
-        )
+        logger.info("%s Sending notification to recipient=%s", correlation, recipient)
 
         # 5. Format message
         try:
             message = await notifier.format_message(alert, results)
         except Exception as e:
-            logger.error(f"Failed to format message: {e}")
+            logger.error("%s Failed to format message: %s", correlation, e)
             _record_delivery_failure(
                 db, delivery_id, alert_id, run_id, channel, f"Format error: {str(e)}"
             )
@@ -155,15 +155,18 @@ async def _send_notification_async(
             db.commit()
 
             logger.info(
-                f"Notification sent successfully: {channel} → {recipient} "
-                f"(delivery_id={delivery_id}, provider_id={provider_message_id})"
+                "%s Notification sent successfully recipient=%s delivery_id=%s provider_id=%s",
+                correlation,
+                recipient,
+                delivery_id,
+                provider_message_id,
             )
 
             return delivery_id
 
         except TransientNotificationError as e:
             # Transient error: network issue, rate limit, etc.
-            logger.warning(f"Transient error sending notification: {e}")
+            logger.warning("%s Transient error sending notification: %s", correlation, e)
             _record_delivery_failure(
                 db,
                 delivery_id,
@@ -175,13 +178,17 @@ async def _send_notification_async(
 
             # Retry if notifier supports it
             if notifier.supports_retry():
-                logger.info(f"Retrying notification (attempt {celery_task.request.retries + 1}/3)")
+                logger.info(
+                    "%s Retrying notification (attempt %s/3)",
+                    correlation,
+                    celery_task.request.retries + 1,
+                )
                 celery_task.retry(exc=e)
             return None
 
         except PermanentNotificationError as e:
             # Permanent error: invalid recipient, blocked, etc.
-            logger.error(f"Permanent error sending notification: {e}")
+            logger.error("%s Permanent error sending notification: %s", correlation, e)
             _record_delivery_failure(
                 db,
                 delivery_id,
@@ -195,7 +202,7 @@ async def _send_notification_async(
 
         except Exception as e:
             # Unknown error: treat as transient (conservative)
-            logger.error(f"Unknown error sending notification: {e}")
+            logger.error("%s Unknown error sending notification: %s", correlation, e)
             _record_delivery_failure(
                 db, delivery_id, alert_id, run_id, channel, f"Unknown error: {str(e)}"
             )
@@ -205,7 +212,7 @@ async def _send_notification_async(
             return None
 
     except Exception as e:
-        logger.error(f"Fatal error in send_notification: {e}")
+        logger.error("%s Fatal error in send_notification: %s", correlation, e)
         db.rollback()
         raise
 
