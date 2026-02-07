@@ -9,9 +9,9 @@ from sqlalchemy import cast, String, or_
 from sqlalchemy.orm import Session
 from datetime import datetime
 import os
-import uuid
 
 from app.database import SessionLocal
+from app.lib.user_context import resolve_user_context
 from app.models.alert import Alert
 from app.services.telegram.client import TelegramClient
 from app.services.telegram.links import (
@@ -21,7 +21,7 @@ from app.services.telegram.links import (
 
 router = APIRouter(prefix="/api/telegram", tags=["telegram"])
 
-DEFAULT_USER_ID = uuid.UUID("00000000-0000-0000-0000-000000000000")
+DEFAULT_USER_ID = resolve_user_context().user_id
 
 
 def _format_frequency(alert: Alert) -> str:
