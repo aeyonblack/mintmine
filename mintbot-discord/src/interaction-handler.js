@@ -15,6 +15,8 @@ import { findAlertByTarget, buildAlertsList } from './formatters.js';
 import { getChannel, getGuild } from './discord-client.js';
 
 const EPHEMERAL_FLAG = InteractionResponseFlags.EPHEMERAL ?? 64;
+const RUN_IDEMPOTENCY_TTL_MS = Number(process.env.MINTBOT_RUN_IDEMPOTENCY_TTL_MS || 45000);
+const runIdempotencyMap = new Map();
 
 function clipContent(text) {
   if (!text) return 'Done.';
@@ -30,6 +32,20 @@ function ephemeral(content) {
       content: clipContent(content),
     },
   };
+}
+
+function deferredEphemeral() {
+  return {
+    type: InteractionResponseType.DEFERRED_CHANNEL_MESSAGE_WITH_SOURCE,
+    data: {
+      flags: EPHEMERAL_FLAG,
+    },
+  };
+}
+
+function logRunEvent(event, fields) {
+  const payload = { event, ...fields };
+  console.info(JSON.stringify(payload));
 }
 
 function parseSubcommand(data) {
@@ -150,6 +166,87 @@ async function handleRun(target) {
   return ephemeral(result?.message || `Queued "${match.name}".`);
 }
 
+function _pruneIdempotencyMap(now) {
+  for (const [key, expiresAt] of runIdempotencyMap.entries()) {
+    if (expiresAt <= now) {
+      runIdempotencyMap.delete(key);
+    }
+  }
+}
+
+function reserveRunIdempotency(interaction, target) {
+  const now = Date.now();
+  _pruneIdempotencyMap(now);
+
+  const user = getInteractionUser(interaction);
+  const key = [
+    interaction.guild_id || 'dm',
+    interaction.channel_id || 'dm',
+    user?.id || 'unknown',
+    String(target || '').trim().toLowerCase(),
+  ].join(':');
+
+  const expiresAt = runIdempotencyMap.get(key);
+  if (expiresAt && expiresAt > now) {
+    return false;
+  }
+
+  runIdempotencyMap.set(key, now + RUN_IDEMPOTENCY_TTL_MS);
+  return true;
+}
+
+async function handleRunWithDeferredFollowup(interaction, target, sendFollowup) {
+  if (!target) {
+    return handleRun(target);
+  }
+
+  if (!reserveRunIdempotency(interaction, target)) {
+    logRunEvent('run_idempotency_blocked', {
+      interaction_id: interaction?.id || null,
+      guild_id: interaction?.guild_id || null,
+      channel_id: interaction?.channel_id || null,
+      target,
+    });
+    return ephemeral('A matching /mintbot run request was just submitted. Wait a few seconds.');
+  }
+
+  logRunEvent('run_deferred_accepted', {
+    interaction_id: interaction?.id || null,
+    guild_id: interaction?.guild_id || null,
+    channel_id: interaction?.channel_id || null,
+    target,
+    platform: 'discord',
+  });
+
+  setImmediate(async () => {
+    try {
+      const result = await handleRun(target);
+      const content = result?.data?.content || 'Run completed.';
+      await sendFollowup(content);
+      logRunEvent('run_followup_sent', {
+        interaction_id: interaction?.id || null,
+        guild_id: interaction?.guild_id || null,
+        channel_id: interaction?.channel_id || null,
+        target,
+        platform: 'discord',
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      await sendFollowup(`Something went wrong: ${message}`);
+      logRunEvent('run_followup_failed', {
+        interaction_id: interaction?.id || null,
+        guild_id: interaction?.guild_id || null,
+        channel_id: interaction?.channel_id || null,
+        target,
+        platform: 'discord',
+        error: message,
+      });
+    }
+  });
+
+  return deferredEphemeral();
+}
+
 async function handleSettings(interaction, action) {
   if (action === 'connect') {
     if (!requireGuildContext(interaction)) {
@@ -208,7 +305,7 @@ async function handleSettings(interaction, action) {
   );
 }
 
-async function handleMintbotCommand(interaction) {
+async function handleMintbotCommand(interaction, { sendFollowup } = {}) {
   const { subcommand, target, action } = parseSubcommand(interaction.data);
 
   switch (subcommand) {
@@ -219,6 +316,9 @@ async function handleMintbotCommand(interaction) {
     case 'resume':
       return handlePauseResume(target, true);
     case 'run':
+      if (sendFollowup) {
+        return handleRunWithDeferredFollowup(interaction, target, sendFollowup);
+      }
       return handleRun(target);
     case 'settings':
       return handleSettings(interaction, action);
@@ -229,14 +329,14 @@ async function handleMintbotCommand(interaction) {
   }
 }
 
-export async function handleCommandInteraction(interaction) {
+export async function handleCommandInteraction(interaction, { sendFollowup } = {}) {
   const name = interaction?.data?.name;
   if (name !== 'mintbot') {
     return ephemeral(`Unknown command: ${name}`);
   }
 
   try {
-    return await handleMintbotCommand(interaction);
+    return await handleMintbotCommand(interaction, { sendFollowup });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return ephemeral(`Something went wrong: ${message}`);
