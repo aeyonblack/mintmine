@@ -213,7 +213,7 @@ async def _send_notification_async(
         db.close()
 
 
-def _get_recipient(alert: Alert, channel: str) -> str:
+def _get_recipient(alert: Alert, channel: str):
     """
     Get recipient identifier for channel.
 
@@ -269,6 +269,22 @@ def _get_recipient(alert: Alert, channel: str) -> str:
             pass
 
         return os.getenv("ALERT_SLACK_WEBHOOK_URL") or os.getenv("SLACK_DEFAULT_CHANNEL_ID")
+
+    elif channel == "discord":
+        # Prefer linked Discord channel if available, fallback to env
+        try:
+            from app.database import SessionLocal
+            from app.services.discord.links import get_active_link_by_user_id
+
+            db = SessionLocal()
+            link = get_active_link_by_user_id(db, alert.user_id)
+            db.close()
+            if link:
+                return link.channel_id
+        except Exception:
+            pass
+
+        return os.getenv("ALERT_DISCORD_CHANNEL_ID")
 
     else:
         return None
