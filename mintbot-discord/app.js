@@ -3,19 +3,21 @@ import express from 'express';
 import {
   InteractionType,
   InteractionResponseType,
+  InteractionResponseFlags,
   verifyKeyMiddleware,
 } from 'discord-interactions';
 
 import { handleCommandInteraction } from './src/interaction-handler.js';
+import { validateRuntimeConfig } from './src/config.js';
+import { sendInteractionFollowup } from './src/discord-client.js';
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
 const INTERACTIONS_PATH = process.env.DISCORD_INTERACTIONS_PATH || '/api/interactions';
 const PUBLIC_KEY = process.env.DISCORD_PUBLIC_KEY;
+const EPHEMERAL_FLAG = InteractionResponseFlags.EPHEMERAL ?? 64;
 
-if (!PUBLIC_KEY) {
-  throw new Error('DISCORD_PUBLIC_KEY is not set');
-}
+validateRuntimeConfig();
 
 app.post(INTERACTIONS_PATH, verifyKeyMiddleware(PUBLIC_KEY), async (req, res) => {
   const { type } = req.body;
@@ -25,7 +27,16 @@ app.post(INTERACTIONS_PATH, verifyKeyMiddleware(PUBLIC_KEY), async (req, res) =>
   }
 
   if (type === InteractionType.APPLICATION_COMMAND) {
-    const response = await handleCommandInteraction(req.body);
+    const interaction = req.body;
+    const sendFollowup = async (content) => {
+      const payload = {
+        flags: EPHEMERAL_FLAG,
+        content: String(content || 'Done.').slice(0, 1900),
+      };
+      await sendInteractionFollowup(interaction.application_id, interaction.token, payload);
+    };
+
+    const response = await handleCommandInteraction(interaction, { sendFollowup });
     return res.send(response);
   }
 
