@@ -19,10 +19,11 @@ Configuration decisions:
 """
 
 from celery import Celery
-from celery.schedules import crontab
+from celery.signals import worker_ready
 from pathlib import Path
 from dotenv import load_dotenv
 import os
+from app.lib.env_guard import validate_runtime_env
 
 # Load .env from backend-worker root regardless of cwd
 load_dotenv(dotenv_path=Path(__file__).resolve().parents[1] / ".env")
@@ -100,3 +101,9 @@ def debug_task(self):
 
 if __name__ == "__main__":
     app.start()
+
+
+@worker_ready.connect
+def _validate_worker_env(*_args, **_kwargs):
+    """Fail fast on startup if required integration env vars are missing."""
+    validate_runtime_env(process_name="celery-worker")
