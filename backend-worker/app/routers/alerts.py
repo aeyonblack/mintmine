@@ -22,9 +22,10 @@ Request validation:
 - Custom validators for complex rules
 """
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 from app.database import get_db
+from app.lib.user_context import resolve_user_context
 from app.models.alert import Alert, AlertRun, NotificationDelivery
 from pydantic import BaseModel, Field, validator, field_serializer
 from typing import List, Optional, Dict, Any, Literal
@@ -72,6 +73,14 @@ def _parse_schedule_day(value: Optional[str]) -> Optional[int]:
     return WEEKDAY_MAP[key]
 
 router = APIRouter(prefix="/api/alerts", tags=["alerts"])
+
+
+def _get_user_alert(db: Session, alert_id: str, user_id: uuid.UUID) -> Alert | None:
+    return (
+        db.query(Alert)
+        .filter(Alert.id == alert_id, Alert.user_id == user_id)
+        .first()
+    )
 
 
 # ==================== Request/Response Models ====================
@@ -290,7 +299,7 @@ class NotificationDeliveryResponse(BaseModel):
 
 
 @router.post("", response_model=AlertResponse, status_code=status.HTTP_201_CREATED)
-async def create_alert(alert: AlertCreate, db: Session = Depends(get_db)):
+async def create_alert(alert: AlertCreate, request: Request, db: Session = Depends(get_db)):
     """
     Create a new alert.
 
@@ -306,8 +315,7 @@ async def create_alert(alert: AlertCreate, db: Session = Depends(get_db)):
     Returns:
         Created alert with ID and next_run_at
     """
-    # TODO: Get user_id from JWT token
-    user_id = "00000000-0000-0000-0000-000000000000"  # Placeholder
+    user_ctx = resolve_user_context(request)
 
     schedule_hour, schedule_minute = _parse_schedule_time(alert.schedule_time)
     schedule_weekday = _parse_schedule_day(alert.schedule_day) if alert.frequency == "weekly" else None
@@ -316,7 +324,7 @@ async def create_alert(alert: AlertCreate, db: Session = Depends(get_db)):
     # Create alert
     new_alert = Alert(
         id=uuid.uuid4(),
-        user_id=uuid.UUID(user_id),
+        user_id=user_ctx.user_id,
         name=alert.name,
         query=alert.query,
         sources=alert.sources,
@@ -349,6 +357,7 @@ async def create_alert(alert: AlertCreate, db: Session = Depends(get_db)):
 
 @router.get("", response_model=List[AlertResponse])
 async def list_alerts(
+    request: Request,
     enabled_only: bool = False,
     skip: int = 0,
     limit: int = 100,
@@ -365,10 +374,8 @@ async def list_alerts(
     Returns:
         List of alerts sorted by created_at desc
     """
-    # TODO: Get user_id from JWT token
-    user_id = "00000000-0000-0000-0000-000000000000"
-
-    query = db.query(Alert).filter(Alert.user_id == user_id)
+    user_ctx = resolve_user_context(request)
+    query = db.query(Alert).filter(Alert.user_id == user_ctx.user_id)
 
     if enabled_only:
         query = query.filter(Alert.enabled == True)
@@ -380,6 +387,7 @@ async def list_alerts(
 
 @router.get("/runs", response_model=List[AllRunsRunResponse])
 async def get_all_runs(
+    request: Request,
     skip: int = 0,
     limit: int = 100,
     db: Session = Depends(get_db),
@@ -390,13 +398,12 @@ async def get_all_runs(
     Each item includes the parent alert's name so the frontend can label
     rows without a second request.
     """
-    # TODO: Get user_id from JWT token
-    user_id = "00000000-0000-0000-0000-000000000000"
+    user_ctx = resolve_user_context(request)
 
     rows = (
         db.query(AlertRun, Alert.name)
         .join(Alert, AlertRun.alert_id == Alert.id)
-        .filter(Alert.user_id == user_id)
+        .filter(Alert.user_id == user_ctx.user_id)
         .order_by(AlertRun.started_at.desc())
         .offset(skip)
         .limit(limit)
@@ -421,26 +428,25 @@ async def get_all_runs(
 
 
 @router.get("/{alert_id}", response_model=AlertResponse)
-async def get_alert(alert_id: str, db: Session = Depends(get_db)):
+async def get_alert(alert_id: str, request: Request, db: Session = Depends(get_db)):
     """
     Get alert by ID.
 
     Returns:
         Alert details including next_run_at and stats
     """
-    alert = db.query(Alert).filter(Alert.id == alert_id).first()
+    user_ctx = resolve_user_context(request)
+    alert = _get_user_alert(db, alert_id, user_ctx.user_id)
 
     if not alert:
         raise HTTPException(status_code=404, detail="Alert not found")
-
-    # TODO: Verify user owns this alert
 
     return alert
 
 
 @router.put("/{alert_id}", response_model=AlertResponse)
 async def update_alert(
-    alert_id: str, updates: AlertUpdate, db: Session = Depends(get_db)
+    alert_id: str, updates: AlertUpdate, request: Request, db: Session = Depends(get_db)
 ):
     """
     Update alert configuration.
@@ -455,12 +461,11 @@ async def update_alert(
     Returns:
         Updated alert
     """
-    alert = db.query(Alert).filter(Alert.id == alert_id).first()
+    user_ctx = resolve_user_context(request)
+    alert = _get_user_alert(db, alert_id, user_ctx.user_id)
 
     if not alert:
         raise HTTPException(status_code=404, detail="Alert not found")
-
-    # TODO: Verify user owns this alert
 
     # Update fields
     update_data = updates.dict(exclude_unset=True)
@@ -506,18 +511,17 @@ async def update_alert(
 
 
 @router.delete("/{alert_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_alert(alert_id: str, db: Session = Depends(get_db)):
+async def delete_alert(alert_id: str, request: Request, db: Session = Depends(get_db)):
     """
     Delete alert permanently.
 
     Associated runs and deliveries are removed via cascade.
     """
-    alert = db.query(Alert).filter(Alert.id == alert_id).first()
+    user_ctx = resolve_user_context(request)
+    alert = _get_user_alert(db, alert_id, user_ctx.user_id)
 
     if not alert:
         raise HTTPException(status_code=404, detail="Alert not found")
-
-    # TODO: Verify user owns this alert
 
     db.delete(alert)
     db.commit()
@@ -527,6 +531,7 @@ async def delete_alert(alert_id: str, db: Session = Depends(get_db)):
 
 @router.get("/{alert_id}/runs", response_model=List[AlertRunResponse])
 async def get_alert_runs(
+    request: Request,
     alert_id: str,
     skip: int = 0,
     limit: int = 50,
@@ -543,11 +548,10 @@ async def get_alert_runs(
         List of alert runs sorted by started_at desc
     """
     # Verify alert exists
-    alert = db.query(Alert).filter(Alert.id == alert_id).first()
+    user_ctx = resolve_user_context(request)
+    alert = _get_user_alert(db, alert_id, user_ctx.user_id)
     if not alert:
         raise HTTPException(status_code=404, detail="Alert not found")
-
-    # TODO: Verify user owns this alert
 
     # Get runs
     runs = (
@@ -567,7 +571,7 @@ async def get_alert_runs(
     response_model=List[NotificationDeliveryResponse],
 )
 async def get_run_deliveries(
-    alert_id: str, run_id: str, db: Session = Depends(get_db)
+    alert_id: str, run_id: str, request: Request, db: Session = Depends(get_db)
 ):
     """
     Get notification deliveries for a specific run.
@@ -576,11 +580,10 @@ async def get_run_deliveries(
         List of notification deliveries (email, telegram, etc.)
     """
     # Verify alert exists
-    alert = db.query(Alert).filter(Alert.id == alert_id).first()
+    user_ctx = resolve_user_context(request)
+    alert = _get_user_alert(db, alert_id, user_ctx.user_id)
     if not alert:
         raise HTTPException(status_code=404, detail="Alert not found")
-
-    # TODO: Verify user owns this alert
 
     # Get deliveries
     deliveries = (
@@ -595,7 +598,7 @@ async def get_run_deliveries(
 
 @router.get("/{alert_id}/runs/{run_id}/results")
 async def get_run_results(
-    alert_id: str, run_id: str, db: Session = Depends(get_db)
+    alert_id: str, run_id: str, request: Request, db: Session = Depends(get_db)
 ):
     """
     Get search results for a specific alert run.
@@ -604,7 +607,8 @@ async def get_run_results(
     when the run executed. Empty list if results were not persisted.
     """
     # Verify alert exists
-    alert = db.query(Alert).filter(Alert.id == alert_id).first()
+    user_ctx = resolve_user_context(request)
+    alert = _get_user_alert(db, alert_id, user_ctx.user_id)
     if not alert:
         raise HTTPException(status_code=404, detail="Alert not found")
 
@@ -629,6 +633,7 @@ CLEAR_PERIODS = {
 
 @router.delete("/{alert_id}/runs", status_code=status.HTTP_204_NO_CONTENT)
 async def clear_run_history(
+    request: Request,
     alert_id: str,
     period: str = "30d",
     db: Session = Depends(get_db),
@@ -648,7 +653,8 @@ async def clear_run_history(
             detail=f"Invalid period '{period}'. Must be one of: {list(CLEAR_PERIODS.keys())}",
         )
 
-    alert = db.query(Alert).filter(Alert.id == alert_id).first()
+    user_ctx = resolve_user_context(request)
+    alert = _get_user_alert(db, alert_id, user_ctx.user_id)
     if not alert:
         raise HTTPException(status_code=404, detail="Alert not found")
 
@@ -664,7 +670,7 @@ async def clear_run_history(
 
 
 @router.post("/{alert_id}/test")
-async def test_alert(alert_id: str, db: Session = Depends(get_db)):
+async def test_alert(alert_id: str, request: Request, db: Session = Depends(get_db)):
     """
     Test alert by executing it immediately (synchronous).
 
@@ -674,12 +680,11 @@ async def test_alert(alert_id: str, db: Session = Depends(get_db)):
     Returns:
         {"message": "...", "alert_id": "...", "run_id": "..." | null}
     """
-    alert = db.query(Alert).filter(Alert.id == alert_id).first()
+    user_ctx = resolve_user_context(request)
+    alert = _get_user_alert(db, alert_id, user_ctx.user_id)
 
     if not alert:
         raise HTTPException(status_code=404, detail="Alert not found")
-
-    # TODO: Verify user owns this alert
 
     from app.services.alerts.executor import _execute_alert_async
 
