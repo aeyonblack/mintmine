@@ -24,6 +24,7 @@ export interface AlertCreate {
   telegram_enabled: boolean
   whatsapp_enabled: boolean
   slack_enabled: boolean
+  discord_enabled: boolean
   timezone: string
 }
 
@@ -44,6 +45,7 @@ export interface Alert {
   telegram_enabled: boolean
   whatsapp_enabled: boolean
   slack_enabled: boolean
+  discord_enabled: boolean
   next_run_at: string
   last_run_at: string | null
   total_results_sent: number
@@ -79,5 +81,6 @@ export interface AlertUpdate {
   telegram_enabled?: boolean
   whatsapp_enabled?: boolean
   slack_enabled?: boolean
+  discord_enabled?: boolean
   timezone?: string
 }
