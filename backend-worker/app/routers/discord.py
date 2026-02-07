@@ -1,0 +1,164 @@
+"""
+Discord Router
+
+Provides:
+- OAuth install/connect entrypoints for Discord app installation
+- Internal link/unlink endpoints for mintbot-discord to bind a channel
+"""
+
+from fastapi import APIRouter, HTTPException, Query, Header
+from fastapi.responses import RedirectResponse, HTMLResponse
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+import os
+import uuid
+import hmac
+from urllib.parse import quote
+
+from app.database import SessionLocal
+from app.services.discord.links import upsert_link, deactivate_link
+from app.lib.public_url import build_public_url
+
+router = APIRouter(prefix="/api/discord", tags=["discord"])
+
+DEFAULT_USER_ID = uuid.UUID("00000000-0000-0000-0000-000000000000")
+
+
+def _get_db() -> Session:
+    return SessionLocal()
+
+
+def _get_shared_secret() -> str:
+    secret = os.getenv("MINTBOT_DISCORD_SHARED_SECRET")
+    if not secret:
+        raise HTTPException(status_code=500, detail="MINTBOT_DISCORD_SHARED_SECRET not configured")
+    return secret
+
+
+def _verify_internal_secret(secret_header: str | None) -> None:
+    expected = _get_shared_secret()
+    if not secret_header or not hmac.compare_digest(secret_header, expected):
+        raise HTTPException(status_code=401, detail="Invalid integration secret")
+
+
+def _get_redirect_uri() -> str:
+    redirect_path = os.getenv("DISCORD_REDIRECT_PATH", "/api/discord/oauth/callback")
+    redirect_uri = build_public_url(
+        path=redirect_path,
+        explicit_url=os.getenv("DISCORD_REDIRECT_URL"),  # legacy override
+    )
+    if redirect_uri:
+        return redirect_uri
+
+    raise HTTPException(
+        status_code=500,
+        detail="Public base URL not configured (set NGROK_BASE or BASE_URL)",
+    )
+
+
+@router.get("/connect")
+async def discord_connect():
+    client_id = os.getenv("DISCORD_CLIENT_ID") or os.getenv("DISCORD_APPLICATION_ID")
+    if not client_id:
+        raise HTTPException(
+            status_code=500, detail="DISCORD_CLIENT_ID or DISCORD_APPLICATION_ID not configured"
+        )
+
+    permissions = os.getenv("DISCORD_BOT_PERMISSIONS", "3072")
+    redirect_uri = quote(_get_redirect_uri(), safe="")
+
+    url = (
+        "https://discord.com/oauth2/authorize"
+        f"?client_id={client_id}"
+        "&scope=bot%20applications.commands"
+        "&response_type=code"
+        f"&permissions={permissions}"
+        f"&redirect_uri={redirect_uri}"
+    )
+    return RedirectResponse(url=url)
+
+
+@router.get("/oauth/callback")
+async def discord_oauth_callback(
+    code: str | None = Query(default=None),
+    error: str | None = Query(default=None),
+):
+    if error:
+        return HTMLResponse(
+            content=f"<h3>Discord connection failed</h3><p>{error}</p>",
+            status_code=400,
+        )
+
+    if not code:
+        raise HTTPException(status_code=400, detail="Missing code")
+
+    app_url = os.getenv("APP_URL", "https://mintmine.dev")
+    return HTMLResponse(
+        content=(
+            "<h3>Discord app installed</h3>"
+            "<p>Next step: in your target Discord channel, run "
+            "<code>/mintbot settings action:connect</code> to finish linking.</p>"
+            f"<p><a href=\"{app_url}\">Open Mintmine</a></p>"
+        )
+    )
+
+
+class DiscordLinkRequest(BaseModel):
+    guild_id: str = Field(..., min_length=1, max_length=64)
+    channel_id: str = Field(..., min_length=1, max_length=64)
+    guild_name: str | None = Field(default=None, max_length=255)
+    channel_name: str | None = Field(default=None, max_length=255)
+    discord_user_id: str | None = Field(default=None, max_length=64)
+    discord_username: str | None = Field(default=None, max_length=255)
+
+
+@router.post("/link")
+async def link_discord_channel(
+    payload: DiscordLinkRequest,
+    x_mintbot_secret: str | None = Header(default=None),
+):
+    _verify_internal_secret(x_mintbot_secret)
+
+    db = _get_db()
+    try:
+        link = upsert_link(
+            db,
+            user_id=DEFAULT_USER_ID,
+            guild_id=payload.guild_id,
+            channel_id=payload.channel_id,
+            guild_name=payload.guild_name,
+            channel_name=payload.channel_name,
+            discord_user_id=payload.discord_user_id,
+            discord_username=payload.discord_username,
+        )
+        response_payload = {
+            "ok": True,
+            "linked": True,
+            "guild_id": link.guild_id,
+            "guild_name": link.guild_name,
+            "channel_id": link.channel_id,
+            "channel_name": link.channel_name,
+        }
+    finally:
+        db.close()
+
+    return response_payload
+
+
+@router.post("/unlink")
+async def unlink_discord_channel(
+    x_mintbot_secret: str | None = Header(default=None),
+):
+    _verify_internal_secret(x_mintbot_secret)
+
+    db = _get_db()
+    try:
+        removed = deactivate_link(db, DEFAULT_USER_ID)
+    finally:
+        db.close()
+
+    return {
+        "ok": True,
+        "linked": False,
+        "removed": removed,
+    }
