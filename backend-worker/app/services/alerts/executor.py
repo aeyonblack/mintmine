@@ -148,7 +148,14 @@ async def _execute_alert_async(celery_task, alert_id: str):
         # 7. Enqueue notification tasks (one per channel)
         from app.services.alerts.notifier import send_notification
 
-        for channel in alert.get_enabled_channels():
+        enabled_channels = alert.get_enabled_channels()
+        logger.info(
+            "Alert %s enabled channels at send time: %s",
+            alert_id,
+            enabled_channels,
+        )
+
+        for channel in enabled_channels:
             send_notification.delay(
                 alert_id=str(alert.id),
                 run_id=str(run.id),
