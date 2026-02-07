@@ -26,10 +26,12 @@ from app.services.alerts.notifiers.base import (
     TransientNotificationError,
     PermanentNotificationError,
 )
+from app.services.alerts.notifiers.delivery_guardrails import run_with_retry
 from app.models.alert import Alert
 from typing import Dict, List
 import os
 import logging
+import asyncio
 from datetime import datetime
 
 logger = logging.getLogger(__name__)
@@ -124,49 +126,51 @@ class EmailNotifier(BaseNotifier):
             TransientNotificationError: Network errors, rate limits
             PermanentNotificationError: Invalid email, blocked
         """
-        try:
-            # Send email via Resend
-            response = resend.Emails.send({
-                "from": self.from_email,
-                "to": recipient,
-                "subject": message["subject"],
-                "html": message["html"],
-                "text": message.get("text"),
-                "tags": [
-                    {"name": "type", "value": "alert"},
-                ],
-            })
+        async def _send_once() -> str:
+            try:
+                # Resend SDK call is sync; execute it in a worker thread.
+                response = await asyncio.to_thread(
+                    resend.Emails.send,
+                    {
+                        "from": self.from_email,
+                        "to": recipient,
+                        "subject": message["subject"],
+                        "html": message["html"],
+                        "text": message.get("text"),
+                        "tags": [
+                            {"name": "type", "value": "alert"},
+                        ],
+                    },
+                )
 
-            # Resend returns {"id": "message_id"}
-            message_id = response.get("id")
-            if not message_id:
-                raise TransientNotificationError("Resend did not return message ID")
+                # Resend returns {"id": "message_id"}
+                message_id = response.get("id")
+                if not message_id:
+                    raise TransientNotificationError("Resend did not return message ID")
 
-            logger.info(f"Email sent successfully: {message_id} → {recipient}")
-            return message_id
+                logger.info(f"Email sent successfully: {message_id} → {recipient}")
+                return message_id
+            except Exception as e:
+                error_message = str(e)
 
-        except Exception as e:
-            error_message = str(e)
+                if any(
+                    term in error_message.lower()
+                    for term in ["network", "timeout", "connection", "rate limit"]
+                ):
+                    logger.warning(f"Transient email error: {error_message}")
+                    raise TransientNotificationError(error_message)
 
-            # Classify error type
-            if any(
-                term in error_message.lower()
-                for term in ["network", "timeout", "connection", "rate limit"]
-            ):
-                logger.warning(f"Transient email error: {error_message}")
-                raise TransientNotificationError(error_message)
+                if any(
+                    term in error_message.lower()
+                    for term in ["invalid", "blocked", "bounced", "unsubscribed"]
+                ):
+                    logger.error(f"Permanent email error: {error_message}")
+                    raise PermanentNotificationError(error_message)
 
-            elif any(
-                term in error_message.lower()
-                for term in ["invalid", "blocked", "bounced", "unsubscribed"]
-            ):
-                logger.error(f"Permanent email error: {error_message}")
-                raise PermanentNotificationError(error_message)
-
-            else:
-                # Unknown error, treat as transient
                 logger.warning(f"Unknown email error (treating as transient): {error_message}")
                 raise TransientNotificationError(error_message)
+
+        return await run_with_retry("email.send_message", _send_once)
 
     def supports_retry(self) -> bool:
         """Email delivery supports retry (transient failures common)."""
