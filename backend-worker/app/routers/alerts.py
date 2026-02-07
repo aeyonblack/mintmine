@@ -105,6 +105,7 @@ class AlertCreate(BaseModel):
     telegram_enabled: bool = Field(default=False)
     whatsapp_enabled: bool = Field(default=False)
     slack_enabled: bool = Field(default=False)
+    discord_enabled: bool = Field(default=False)
     timezone: str = Field(default="UTC")
 
     @validator("sources")
@@ -168,6 +169,7 @@ class AlertUpdate(BaseModel):
     telegram_enabled: Optional[bool] = None
     whatsapp_enabled: Optional[bool] = None
     slack_enabled: Optional[bool] = None
+    discord_enabled: Optional[bool] = None
     timezone: Optional[str] = None
 
     @validator("schedule_time")
@@ -222,6 +224,7 @@ class AlertResponse(BaseModel):
     telegram_enabled: bool
     whatsapp_enabled: bool
     slack_enabled: bool
+    discord_enabled: bool
     next_run_at: datetime
     last_run_at: Optional[datetime]
     total_results_sent: int
@@ -325,6 +328,7 @@ async def create_alert(alert: AlertCreate, db: Session = Depends(get_db)):
         telegram_enabled=alert.telegram_enabled,
         whatsapp_enabled=alert.whatsapp_enabled,
         slack_enabled=alert.slack_enabled,
+        discord_enabled=alert.discord_enabled,
         timezone=alert.timezone,
         schedule_hour=schedule_hour,
         schedule_minute=schedule_minute,
