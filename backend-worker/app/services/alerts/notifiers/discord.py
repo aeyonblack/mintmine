@@ -9,6 +9,7 @@ from app.services.alerts.notifiers.base import (
     TransientNotificationError,
     PermanentNotificationError,
 )
+from app.services.alerts.notifiers.delivery_guardrails import run_with_retry
 from app.models.alert import Alert
 from typing import Dict, List, Any
 import os
@@ -84,7 +85,7 @@ class DiscordNotifier(BaseNotifier):
 
         endpoint = f"https://discord.com/api/v10/channels/{channel_id}/messages"
 
-        try:
+        async def _send_once() -> str:
             async with httpx.AsyncClient(timeout=15) as client:
                 resp = await client.post(
                     endpoint,
@@ -105,6 +106,8 @@ class DiscordNotifier(BaseNotifier):
                 data = resp.json()
                 return str(data.get("id") or "discord")
 
+        try:
+            return await run_with_retry("discord.send_message", _send_once)
         except PermanentNotificationError:
             raise
         except Exception as e:
