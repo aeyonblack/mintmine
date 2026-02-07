@@ -9,6 +9,7 @@ from app.services.alerts.notifiers.base import (
     TransientNotificationError,
     PermanentNotificationError,
 )
+from app.services.alerts.notifiers.delivery_guardrails import run_with_retry
 from app.models.alert import Alert
 from typing import Dict, List, Any
 import os
@@ -182,7 +183,7 @@ class SlackNotifier(BaseNotifier):
 
         blocks = message.get("blocks")
 
-        try:
+        async def _send_once() -> str:
             async with httpx.AsyncClient(timeout=15) as client:
                 webhook_error = None
                 if webhook_url:
@@ -233,6 +234,8 @@ class SlackNotifier(BaseNotifier):
 
                 return str(data.get("ts") or "slack")
 
+        try:
+            return await run_with_retry("slack.send_message", _send_once)
         except PermanentNotificationError:
             raise
         except Exception as e:
