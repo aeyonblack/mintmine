@@ -5,8 +5,9 @@ This package contains channel-specific notification implementations.
 
 Available notifiers:
 - EmailNotifier: Email via Resend API
-- (Future) TelegramNotifier: Telegram messages
-- (Future) WhatsAppNotifier: WhatsApp via Twilio
+- TelegramNotifier: Telegram messages
+- SlackNotifier: Slack messages
+- DiscordNotifier: Discord messages
 """
 
 from app.services.alerts.notifiers.base import (
@@ -17,6 +18,7 @@ from app.services.alerts.notifiers.base import (
 )
 from app.services.alerts.notifiers.factory import NotifierFactory
 from app.services.alerts.notifiers.email import EmailNotifier
+from app.services.alerts.notifiers.discord import DiscordNotifier
 
 __all__ = [
     "BaseNotifier",
@@ -25,4 +27,5 @@ __all__ = [
     "PermanentNotificationError",
     "NotifierFactory",
     "EmailNotifier",
+    "DiscordNotifier",
 ]

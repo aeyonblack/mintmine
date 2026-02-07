@@ -90,6 +90,11 @@ class NotifierFactory:
             from app.services.alerts.notifiers.slack import SlackNotifier
 
             return SlackNotifier()
+
+        elif channel == "discord":
+            from app.services.alerts.notifiers.discord import DiscordNotifier
+
+            return DiscordNotifier()
         #
         # elif channel == "whatsapp":
         #     from app.services.alerts.notifiers.whatsapp import WhatsAppNotifier
@@ -112,7 +117,7 @@ class NotifierFactory:
         - UI dropdown options
         - Health checks
         """
-        return ["email", "telegram", "slack"]  # Add more as we implement them
+        return ["email", "telegram", "slack", "discord"]  # Add more as we implement them
 
     @classmethod
     def clear_cache(cls):
