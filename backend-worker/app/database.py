@@ -64,9 +64,11 @@ def init_db():
     from app.models.alert import Alert, AlertRun, NotificationDelivery
     from app.models.telegram import TelegramLink
     from app.models.slack import SlackLink
+    from app.models.discord import DiscordLink
 
     Base.metadata.create_all(bind=engine)
     _migrate_alert_runs_results()
+    _migrate_alerts_discord_enabled()
     print("✅ Database tables created successfully!")
 
 
@@ -83,3 +85,23 @@ def _migrate_alert_runs_results():
             conn.execute(text("ALTER TABLE alert_runs ADD COLUMN results JSONB"))
             conn.commit()
             print("✅ Migrated: added alert_runs.results column")
+
+
+def _migrate_alerts_discord_enabled():
+    """Add alerts.discord_enabled boolean column if it doesn't exist yet."""
+    from sqlalchemy import text
+
+    with engine.connect() as conn:
+        row = conn.execute(text(
+            "SELECT 1 FROM information_schema.columns "
+            "WHERE table_name = 'alerts' AND column_name = 'discord_enabled'"
+        )).first()
+        if row is None:
+            conn.execute(
+                text(
+                    "ALTER TABLE alerts "
+                    "ADD COLUMN discord_enabled BOOLEAN NOT NULL DEFAULT FALSE"
+                )
+            )
+            conn.commit()
+            print("✅ Migrated: added alerts.discord_enabled column")
