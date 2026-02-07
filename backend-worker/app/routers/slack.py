@@ -4,24 +4,22 @@ Slack OAuth Router
 Connects a Slack workspace and stores bot/webhook credentials.
 """
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse, HTMLResponse
 from sqlalchemy.orm import Session
 from datetime import datetime
 import os
-import uuid
 import hmac
 import hashlib
 import base64
 import httpx
 
 from app.database import SessionLocal
+from app.lib.user_context import resolve_user_context
 from app.services.slack.links import upsert_link
 from app.lib.public_url import build_public_url
 
 router = APIRouter(prefix="/api/slack", tags=["slack"])
-
-DEFAULT_USER_ID = uuid.UUID("00000000-0000-0000-0000-000000000000")
 
 
 def _get_db() -> Session:
@@ -74,14 +72,15 @@ def _verify_state(state: str, user_id: str) -> bool:
 
 
 @router.get("/connect")
-async def slack_connect():
+async def slack_connect(request: Request):
+    user_ctx = resolve_user_context(request)
     client_id = os.getenv("SLACK_CLIENT_ID")
     if not client_id:
         raise HTTPException(status_code=500, detail="SLACK_CLIENT_ID not configured")
 
     redirect_uri = _get_redirect_uri()
     scopes = os.getenv("SLACK_BOT_SCOPES", "chat:write,incoming-webhook")
-    state = _build_state(str(DEFAULT_USER_ID))
+    state = _build_state(str(user_ctx.user_id))
 
     url = (
         "https://slack.com/oauth/v2/authorize"
@@ -95,10 +94,12 @@ async def slack_connect():
 
 @router.get("/oauth/callback")
 async def slack_oauth_callback(
+    request: Request,
     code: str | None = Query(default=None),
     state: str | None = Query(default=None),
     error: str | None = Query(default=None),
 ):
+    user_ctx = resolve_user_context(request)
     if error:
         return HTMLResponse(
             content=f"<h3>Slack connection failed</h3><p>{error}</p>",
@@ -108,7 +109,7 @@ async def slack_oauth_callback(
     if not code:
         raise HTTPException(status_code=400, detail="Missing code")
 
-    if state and not _verify_state(state, str(DEFAULT_USER_ID)):
+    if state and not _verify_state(state, str(user_ctx.user_id)):
         raise HTTPException(status_code=400, detail="Invalid OAuth state")
 
     client_id = os.getenv("SLACK_CLIENT_ID")
@@ -146,7 +147,7 @@ async def slack_oauth_callback(
     try:
         upsert_link(
             db,
-            user_id=DEFAULT_USER_ID,
+            user_id=user_ctx.user_id,
             team_id=team.get("id"),
             team_name=team.get("name"),
             bot_token=bot_token,
