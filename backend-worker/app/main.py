@@ -12,6 +12,7 @@ load_dotenv(dotenv_path=Path(__file__).resolve().parents[1] / ".env")
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.lib.env_guard import validate_runtime_env
 from app.routers import (
     shopify,
     reddit,
@@ -74,6 +75,7 @@ app.include_router(threads.router)  # Thread detail for deep-dive view
 @app.on_event("startup")
 async def startup():
     """Create database tables on first boot (idempotent)."""
+    validate_runtime_env(process_name="api")
     from app.database import init_db
     init_db()
 
