@@ -27,6 +27,7 @@ from app.celery_app import app
 from app.database import SessionLocal
 from app.models.alert import Alert, AlertRun
 from app.services.alerts.deduplicator import ResultDeduplicator
+from app.services.inbox.service import create_notification
 from datetime import datetime, timezone
 import logging
 import asyncio
@@ -174,6 +175,37 @@ async def _execute_alert_async_internal(
         alert.last_run_at = datetime.utcnow()
 
         db.commit()
+
+        try:
+            create_notification(
+                db,
+                user_id=alert.user_id,
+                notification_type="alert_run_completed",
+                title=f"Alert run complete: {alert.name}",
+                message=(
+                    f"{run.results_found} new mention(s) found "
+                    f"({run.results_sent} highlighted for notification)."
+                ),
+                metadata={
+                    "alert_id": str(alert.id),
+                    "run_id": str(run.id),
+                    "results_found": run.results_found,
+                    "results_sent": run.results_sent,
+                    "trigger_channel": alert.trigger_channel,
+                    "is_once_off": bool(alert.is_once_off),
+                },
+                action_url=f"/app/alerts/{alert.id}/runs/{run.id}",
+                action_label="View run",
+                dedupe_key=f"alert_run_completed:{run.id}",
+                dedupe_window_seconds=0,
+            )
+        except Exception as notification_error:
+            logger.warning(
+                "Failed to create in-app completion notification for alert %s run %s: %s",
+                alert_id,
+                run.id,
+                notification_error,
+            )
 
         logger.info(
             "alert_id=%s run_id=%s executed successfully: %s new results, %s to be sent",
@@ -324,6 +356,29 @@ def _create_failed_run(db, alert: Alert, error: str, start_time: datetime):
     )
     db.add(run)
     db.commit()
+    try:
+        create_notification(
+            db,
+            user_id=alert.user_id,
+            notification_type="alert_run_failed",
+            title=f"Alert run failed: {alert.name}",
+            message=error[:400],
+            metadata={
+                "alert_id": str(alert.id),
+                "run_id": str(run.id),
+                "error_message": error[:1000],
+            },
+            action_url=f"/app/alerts/{alert.id}",
+            action_label="View alert",
+            dedupe_key=f"alert_run_failed:{alert.id}",
+            dedupe_window_seconds=1800,
+        )
+    except Exception as notification_error:
+        logger.warning(
+            "Failed to create in-app failure notification for alert %s: %s",
+            alert.id,
+            notification_error,
+        )
 
 
 def _create_no_results_run(db, alert: Alert, start_time: datetime):
