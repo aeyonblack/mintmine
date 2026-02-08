@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import {
   Menu,
@@ -9,6 +9,7 @@ import {
   Plus,
   Search,
   Bell,
+  Inbox as InboxIcon,
   Library,
   BarChart3,
   FolderOpen,
@@ -22,6 +23,7 @@ import {
 } from 'lucide-vue-next'
 import LogoSvg from '@/assets/logo_mintmine.svg'
 import GeorgeAvatar from '@/assets/avatars/kathy.svg'
+import { useInboxStore } from '@/stores/inbox'
 
 /**
  * Main Application Layout
@@ -30,6 +32,8 @@ import GeorgeAvatar from '@/assets/avatars/kathy.svg'
  */
 
 const route = useRoute()
+const inboxStore = useInboxStore()
+const LAST_ALERTS_ROUTE_KEY = 'mintmine-last-alerts-route'
 
 // Sidebar state - persisted in localStorage
 const SIDEBAR_STATE_KEY = 'mintmine-sidebar-state'
@@ -56,6 +60,7 @@ const user = {
 const mainNavItems = [
   { name: 'Search Box', path: '/app/search', icon: Search },
   { name: 'Smart Alerts', path: '/app/alerts', icon: Bell },
+  { name: 'Inbox', path: '/app/inbox', icon: InboxIcon },
   { name: 'Library', path: '/app/library', icon: Library },
   { name: 'Engagement', path: '/app/engagement', icon: BarChart3 },
 ]
@@ -81,6 +86,20 @@ const trackedKeywords = ref([
 // Check if nav item is active
 const isNavActive = (path: string) => {
   return route.path === path || route.path.startsWith(path + '/')
+}
+
+const getNavBadgeCount = (path: string) => {
+  if (path === '/app/inbox') return inboxStore.unreadCount
+  return 0
+}
+
+const lastAlertsRoute = ref('/app/alerts')
+
+const getNavTarget = (path: string) => {
+  if (path === '/app/alerts') {
+    return lastAlertsRoute.value || '/app/alerts'
+  }
+  return path
 }
 
 // Mobile nav items
@@ -111,6 +130,11 @@ const getUserInitials = (name: string) => {
 
 // Load persisted state on mount
 onMounted(() => {
+  const savedAlertsRoute = localStorage.getItem(LAST_ALERTS_ROUTE_KEY)
+  if (savedAlertsRoute) {
+    lastAlertsRoute.value = savedAlertsRoute
+  }
+
   // Load sidebar state
   const savedSidebarState = localStorage.getItem(SIDEBAR_STATE_KEY)
   if (savedSidebarState !== null) {
@@ -135,11 +159,25 @@ onMounted(() => {
 
   // Add click outside handler for user menu
   document.addEventListener('click', handleClickOutside)
+  inboxStore.startPolling()
+  void inboxStore.fetchUnreadCount()
 })
+
+watch(
+  () => route.fullPath,
+  (fullPath) => {
+    if (route.path.startsWith('/app/alerts')) {
+      lastAlertsRoute.value = fullPath
+      localStorage.setItem(LAST_ALERTS_ROUTE_KEY, fullPath)
+    }
+  },
+  { immediate: true },
+)
 
 // Clean up event listener
 onUnmounted(() => {
   document.removeEventListener('click', handleClickOutside)
+  inboxStore.stopPolling()
 })
 
 // Watch and persist expandable section states
@@ -220,9 +258,9 @@ const handleClickOutside = (event: MouseEvent) => {
           <router-link
             v-for="item in mainNavItems"
             :key="item.path"
-            :to="item.path"
+            :to="getNavTarget(item.path)"
             @click="closeMobileSidebar"
-            class="flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all"
+            class="relative flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all"
             :class="
               isNavActive(item.path)
                 ? 'bg-container text-primary shadow-border-xs'
@@ -231,6 +269,12 @@ const handleClickOutside = (event: MouseEvent) => {
           >
             <component :is="item.icon" :size="20" />
             <span class="text-sm font-medium">{{ item.name }}</span>
+            <span
+              v-if="getNavBadgeCount(item.path) > 0"
+              class="ml-auto inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-white/20 px-1.5 text-[11px] font-semibold text-white"
+            >
+              {{ getNavBadgeCount(item.path) > 99 ? '99+' : getNavBadgeCount(item.path) }}
+            </span>
           </router-link>
         </div>
 
@@ -481,8 +525,8 @@ const handleClickOutside = (event: MouseEvent) => {
             <router-link
               v-for="item in mainNavItems"
               :key="item.path"
-              :to="item.path"
-              class="flex items-center px-3 py-2.5 rounded-lg transition-all"
+              :to="getNavTarget(item.path)"
+              class="relative flex items-center px-3 py-2.5 rounded-lg transition-all"
               :class="[
                 isNavActive(item.path)
                   ? 'bg-container text-primary shadow-border-xs'
@@ -496,6 +540,23 @@ const handleClickOutside = (event: MouseEvent) => {
                 :class="showLeftSidebar ? 'w-auto opacity-100 ml-3' : 'w-0 opacity-0 ml-0'"
               >
                 {{ item.name }}
+              </span>
+              <span
+                v-if="getNavBadgeCount(item.path) > 0"
+                class="inline-flex items-center justify-center rounded-full bg-white/20 text-[11px] font-semibold text-white"
+                :class="
+                  showLeftSidebar
+                    ? 'ml-auto h-5 min-w-[20px] px-1.5'
+                    : 'absolute top-1.5 right-1.5 h-2.5 w-2.5 min-w-0 px-0'
+                "
+              >
+                {{
+                  showLeftSidebar
+                    ? getNavBadgeCount(item.path) > 99
+                      ? '99+'
+                      : getNavBadgeCount(item.path)
+                    : ''
+                }}
               </span>
             </router-link>
           </div>
@@ -675,14 +736,22 @@ const handleClickOutside = (event: MouseEvent) => {
         <router-link
           v-for="item in mobileNavItems"
           :key="item.path"
-          :to="item.path"
+          :to="getNavTarget(item.path)"
           class="flex flex-col items-center gap-1 px-3 py-2 min-w-0"
         >
-          <component
-            :is="item.icon"
-            :size="20"
-            :class="isNavActive(item.path) ? 'text-brand' : 'text-muted'"
-          />
+          <div class="relative">
+            <component
+              :is="item.icon"
+              :size="20"
+              :class="isNavActive(item.path) ? 'text-brand' : 'text-muted'"
+            />
+            <span
+              v-if="getNavBadgeCount(item.path) > 0"
+              class="absolute -top-1.5 -right-2 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-white/20 px-1 text-[9px] font-semibold text-white"
+            >
+              {{ getNavBadgeCount(item.path) > 99 ? '99+' : getNavBadgeCount(item.path) }}
+            </span>
+          </div>
           <span
             class="text-[10px] font-medium truncate"
             :class="isNavActive(item.path) ? 'text-primary' : 'text-muted'"
