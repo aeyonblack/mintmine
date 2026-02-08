@@ -62,6 +62,7 @@ def check_alerts_due():
             db.query(Alert)
             .filter(
                 Alert.enabled == True,
+                Alert.is_once_off == False,
                 Alert.next_run_at <= datetime.utcnow(),
             )
             .with_for_update(skip_locked=True)
