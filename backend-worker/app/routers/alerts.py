@@ -27,11 +27,13 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.lib.user_context import resolve_user_context
 from app.models.alert import Alert, AlertRun, NotificationDelivery
+from app.services.alerts.on_demand import RunOnceInput, create_and_execute_once_off
 from pydantic import BaseModel, Field, validator, field_serializer
 from typing import List, Optional, Dict, Any, Literal
 from datetime import datetime, timedelta
 import uuid
 import pytz
+import os
 
 
 WEEKDAY_MAP: Dict[str, int] = {
@@ -115,6 +117,8 @@ class AlertCreate(BaseModel):
     whatsapp_enabled: bool = Field(default=False)
     slack_enabled: bool = Field(default=False)
     discord_enabled: bool = Field(default=False)
+    is_once_off: bool = Field(default=False)
+    trigger_channel: Optional[Literal["telegram", "slack", "discord", "web"]] = Field(default=None)
     timezone: str = Field(default="UTC")
 
     @validator("sources")
@@ -229,6 +233,8 @@ class AlertResponse(BaseModel):
     schedule_interval_minutes: int
     filters: Dict
     enabled: bool
+    is_once_off: bool
+    trigger_channel: Optional[str] = None
     email_enabled: bool
     telegram_enabled: bool
     whatsapp_enabled: bool
@@ -295,6 +301,24 @@ class NotificationDeliveryResponse(BaseModel):
         from_attributes = True
 
 
+class RunOnceRequest(BaseModel):
+    keywords: str = Field(..., min_length=1, max_length=500)
+    sources: List[str] = Field(..., min_items=1)
+    subreddits: Optional[str] = Field(default=None, max_length=500)
+    time_range: Literal["day", "week", "month", "3months", "6months", "year", "all"] = Field(
+        default="week"
+    )
+    limit: int = Field(default=50, ge=1, le=500)
+    trigger_channel: Literal["telegram", "slack", "discord"] = Field(...)
+    timezone: str = Field(default="UTC")
+
+    @validator("sources")
+    def validate_run_once_sources(cls, v):
+        if not v:
+            raise ValueError("Please select at least one source")
+        return v
+
+
 # ==================== Endpoints ====================
 
 
@@ -332,6 +356,8 @@ async def create_alert(alert: AlertCreate, request: Request, db: Session = Depen
         frequency=alert.frequency,
         filters=alert.filters,
         enabled=True,
+        is_once_off=alert.is_once_off,
+        trigger_channel=alert.trigger_channel,
         email_enabled=alert.email_enabled,
         telegram_enabled=alert.telegram_enabled,
         whatsapp_enabled=alert.whatsapp_enabled,
@@ -425,6 +451,39 @@ async def get_all_runs(
         }
         for run, name in rows
     ]
+
+
+@router.post("/run-once")
+async def run_once_alert(
+    request: Request,
+    payload: RunOnceRequest,
+    db: Session = Depends(get_db),
+):
+    """
+    Create and execute a once-off keyword alert immediately.
+
+    Used by chat integrations (Telegram / Slack / Discord) for on-demand runs.
+    """
+    user_ctx = resolve_user_context(request)
+    app_url = os.getenv("APP_URL", "https://mintmine.dev")
+
+    try:
+        return await create_and_execute_once_off(
+            db=db,
+            user_id=user_ctx.user_id,
+            payload=RunOnceInput(
+                keywords_input=payload.keywords,
+                sources_input=payload.sources,
+                subreddits_input=payload.subreddits,
+                time_range=payload.time_range,
+                limit=payload.limit,
+                trigger_channel=payload.trigger_channel,
+                timezone=payload.timezone,
+            ),
+            app_url=app_url,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.get("/{alert_id}", response_model=AlertResponse)
@@ -686,9 +745,9 @@ async def test_alert(alert_id: str, request: Request, db: Session = Depends(get_
     if not alert:
         raise HTTPException(status_code=404, detail="Alert not found")
 
-    from app.services.alerts.executor import _execute_alert_async
+    from app.services.alerts.executor import execute_alert_now
 
-    run_id = await _execute_alert_async(None, str(alert.id))
+    run_id = await execute_alert_now(str(alert.id), force_execute=True, enqueue_notifications=True)
 
     return {
         "message": "Alert executed successfully" if run_id else "Alert executed — no new results",
