@@ -73,6 +73,41 @@ async def _execute_alert_async(celery_task, alert_id: str):
     Separated from Celery task to allow async/await for I/O operations.
     celery_task may be None when called directly (e.g. from the /test endpoint).
     """
+    return await _execute_alert_async_internal(
+        celery_task=celery_task,
+        alert_id=alert_id,
+        force_execute=False,
+        enqueue_notifications=True,
+    )
+
+
+async def execute_alert_now(
+    alert_id: str,
+    force_execute: bool = False,
+    enqueue_notifications: bool = True,
+):
+    """Execute an alert immediately outside Celery scheduling context."""
+    return await _execute_alert_async_internal(
+        celery_task=None,
+        alert_id=alert_id,
+        force_execute=force_execute,
+        enqueue_notifications=enqueue_notifications,
+    )
+
+
+async def _execute_alert_async_internal(
+    celery_task,
+    alert_id: str,
+    force_execute: bool = False,
+    enqueue_notifications: bool = True,
+):
+    """
+    Internal execution entrypoint with behavior flags.
+
+    Args:
+        force_execute: Run even if alert.enabled is False.
+        enqueue_notifications: Whether to fan out channel notifications.
+    """
     db = SessionLocal()
     start_time = datetime.utcnow()
 
@@ -83,7 +118,7 @@ async def _execute_alert_async(celery_task, alert_id: str):
             logger.warning(f"Alert {alert_id} not found")
             return None
 
-        if not alert.enabled:
+        if not alert.enabled and not force_execute:
             logger.info(f"Alert {alert_id} is disabled, skipping execution")
             return None
 
@@ -149,29 +184,36 @@ async def _execute_alert_async(celery_task, alert_id: str):
         )
 
         # 7. Enqueue notification tasks (one per channel)
-        from app.services.alerts.notifier import send_notification
+        if enqueue_notifications:
+            from app.services.alerts.notifier import send_notification
 
-        enabled_channels = alert.get_enabled_channels()
-        logger.info(
-            "alert_id=%s run_id=%s enabled channels at send time: %s",
-            alert_id,
-            run.id,
-            enabled_channels,
-        )
-
-        for channel in enabled_channels:
+            enabled_channels = alert.get_enabled_channels()
             logger.info(
-                "alert_id=%s run_id=%s channel=%s platform=%s enqueueing notification task",
+                "alert_id=%s run_id=%s enabled channels at send time: %s",
                 alert_id,
                 run.id,
-                channel,
-                channel,
+                enabled_channels,
             )
-            send_notification.delay(
-                alert_id=str(alert.id),
-                run_id=str(run.id),
-                channel=channel,
-                results=ranked_for_notify,
+
+            for channel in enabled_channels:
+                logger.info(
+                    "alert_id=%s run_id=%s channel=%s platform=%s enqueueing notification task",
+                    alert_id,
+                    run.id,
+                    channel,
+                    channel,
+                )
+                send_notification.delay(
+                    alert_id=str(alert.id),
+                    run_id=str(run.id),
+                    channel=channel,
+                    results=ranked_for_notify,
+                )
+        else:
+            logger.info(
+                "alert_id=%s run_id=%s notification fan-out skipped (enqueue_notifications=false)",
+                alert_id,
+                run.id,
             )
 
         return str(run.id)
@@ -199,6 +241,7 @@ async def _run_search(alert: Alert) -> list:
     filters = SearchFilters(
         time_range=alert.filters.get("time_range", "week"),
         subreddits=alert.filters.get("subreddits", []),
+        limit_per_source=alert.filters.get("limit_per_source", 100),
     )
 
     request = UnifiedSearchRequest(
