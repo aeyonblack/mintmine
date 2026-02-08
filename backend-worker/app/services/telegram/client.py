@@ -56,3 +56,28 @@ class TelegramClient:
             resp = await client.post(f"{self.base_url}/answerCallbackQuery", json=payload)
             resp.raise_for_status()
             return resp.json()
+
+    async def edit_message_text(
+        self,
+        chat_id: str,
+        message_id: int,
+        text: str,
+        parse_mode: Optional[str] = None,
+        reply_markup: Optional[Dict[str, Any]] = None,
+        disable_web_page_preview: bool = True,
+    ) -> Dict[str, Any]:
+        payload: Dict[str, Any] = {
+            "chat_id": chat_id,
+            "message_id": message_id,
+            "text": text,
+            "disable_web_page_preview": disable_web_page_preview,
+        }
+        if parse_mode:
+            payload["parse_mode"] = parse_mode
+        if reply_markup:
+            payload["reply_markup"] = reply_markup
+
+        async with httpx.AsyncClient(timeout=15) as client:
+            resp = await client.post(f"{self.base_url}/editMessageText", json=payload)
+            resp.raise_for_status()
+            return resp.json()
