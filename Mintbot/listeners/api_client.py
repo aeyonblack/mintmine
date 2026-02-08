@@ -12,6 +12,7 @@ logger = logging.getLogger(__name__)
 
 BASE_URL = os.getenv("MINTMINE_API_URL", "http://localhost:8000")
 TIMEOUT = 10
+RUN_ONCE_TIMEOUT = int(os.getenv("MINTMINE_RUN_ONCE_TIMEOUT_SECONDS", "600"))
 
 
 def _url(path: str) -> str:
@@ -59,6 +60,17 @@ def run_alert(alert_id: str):
         return resp.json()
     except Exception as e:
         logger.error(f"Failed to run alert {alert_id}: {e}")
+        return None
+
+
+def run_once_alert(data: dict):
+    """POST /api/alerts/run-once — create and execute a once-off alert."""
+    try:
+        resp = httpx.post(_url("/api/alerts/run-once"), json=data, timeout=RUN_ONCE_TIMEOUT)
+        resp.raise_for_status()
+        return resp.json()
+    except Exception as e:
+        logger.error(f"Failed to run once-off alert: {e}")
         return None
 
 
