@@ -56,6 +56,7 @@ Each semantic color has text, background, and border variants:
 | Price | `text-price` | `bg-price` | `bg-price-muted` | `border-price` |
 
 **Muted backgrounds** use 10% opacity - perfect for highlights and alerts.
+**Info shades** are also available as `bg-info-light`, `bg-info-dark`, and `bg-info-50` through `bg-info-900`.
 
 ### Borders
 
