@@ -23,6 +23,7 @@ import type { Alert } from '@/types/alert'
 
 const router = useRouter()
 const alertsStore = useAlertsStore()
+const ALERTS_VIEW_STATE_KEY = 'mintmine-alerts-view-state'
 
 // Derive keywords from the semicolon-separated query for keyword-mode alerts
 function deriveKeywords(alert: Alert): string[] {
@@ -74,7 +75,7 @@ const filteredAlerts = computed(() => {
 })
 
 // Pagination
-const itemsPerPage = 10
+const itemsPerPage = 5
 const currentPage = ref(1)
 const totalPages = computed(() =>
   Math.max(1, Math.ceil(filteredAlerts.value.length / itemsPerPage)),
@@ -115,6 +116,43 @@ watch(
     }
   },
 )
+
+function persistViewState() {
+  const state = {
+    filterTab: filterTab.value,
+    searchQuery: searchQuery.value,
+    currentPage: currentPage.value,
+  }
+  localStorage.setItem(ALERTS_VIEW_STATE_KEY, JSON.stringify(state))
+}
+
+function restoreViewState() {
+  const raw = localStorage.getItem(ALERTS_VIEW_STATE_KEY)
+  if (!raw) return
+
+  try {
+    const parsed = JSON.parse(raw) as {
+      filterTab?: string
+      searchQuery?: string
+      currentPage?: number
+    }
+
+    const validTabs = new Set(['all', 'active', 'paused', 'once-off'])
+    if (parsed.filterTab && validTabs.has(parsed.filterTab)) {
+      filterTab.value = parsed.filterTab as 'all' | 'active' | 'paused' | 'once-off'
+    }
+    if (typeof parsed.searchQuery === 'string') {
+      searchQuery.value = parsed.searchQuery
+    }
+    if (typeof parsed.currentPage === 'number' && parsed.currentPage > 0) {
+      currentPage.value = Math.max(1, Math.floor(parsed.currentPage))
+    }
+  } catch {
+    // Ignore malformed persisted state.
+  }
+}
+
+watch([filterTab, searchQuery, currentPage], persistViewState)
 
 // Stats
 const activeCount = computed(
@@ -224,6 +262,7 @@ function handleClickOutside(event: MouseEvent) {
 
 onMounted(() => {
   document.addEventListener('click', handleClickOutside)
+  restoreViewState()
   alertsStore.fetchAlerts()
 })
 
@@ -255,32 +294,48 @@ function nextRunLabel(alert: Alert): string {
         class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sticky top-16 z-[9] bg-base pb-4"
       >
         <!-- Tabs -->
-        <div class="flex bg-strata-850 rounded-lg p-1 border-strata-800">
+        <div class="inline-flex w-fit bg-strata-900/70 rounded-xl p-1 border border-strata-800">
           <button
             @click="filterTab = 'all'"
-            class="px-2 py-2 rounded-xl text-sm font-medium transition-all"
-            :class="filterTab === 'all' ? 'bg-strata-800' : ''"
+            class="px-3 py-2 rounded-lg text-sm font-medium transition-all"
+            :class="
+              filterTab === 'all'
+                ? 'bg-strata-800 text-primary'
+                : 'text-tertiary hover:text-primary'
+            "
           >
             All
           </button>
           <button
             @click="filterTab = 'active'"
-            class="px-2 py-2 rounded-xl text-sm font-medium transition-all"
-            :class="filterTab === 'active' ? 'bg-strata-800' : ''"
+            class="px-3 py-2 rounded-lg text-sm font-medium transition-all"
+            :class="
+              filterTab === 'active'
+                ? 'bg-strata-800 text-primary'
+                : 'text-tertiary hover:text-primary'
+            "
           >
             Active
           </button>
           <button
             @click="filterTab = 'paused'"
-            class="px-2 py-2 rounded-xl text-sm font-medium transition-all"
-            :class="filterTab === 'paused' ? 'bg-strata-800' : ''"
+            class="px-3 py-2 rounded-lg text-sm font-medium transition-all"
+            :class="
+              filterTab === 'paused'
+                ? 'bg-strata-800 text-primary'
+                : 'text-tertiary hover:text-primary'
+            "
           >
             Paused
           </button>
           <button
             @click="filterTab = 'once-off'"
-            class="px-2 py-2 rounded-xl text-sm font-medium transition-all"
-            :class="filterTab === 'once-off' ? 'bg-strata-800' : ''"
+            class="px-3 py-2 rounded-lg text-sm font-medium transition-all"
+            :class="
+              filterTab === 'once-off'
+                ? 'bg-strata-800 text-primary'
+                : 'text-tertiary hover:text-primary'
+            "
           >
             Once-off
           </button>
@@ -296,7 +351,7 @@ function nextRunLabel(alert: Alert): string {
             v-model="searchQuery"
             type="text"
             placeholder="Search alerts..."
-            class="w-full pl-10 pr-4 py-2.5 bg-strata-850 border border-strata-800 rounded-2xl text-sm text-primary placeholder-tertiary focus:outline-none focus:border-strata-700 transition-colors"
+            class="w-full pl-10 pr-4 py-3 bg-strata-850 border border-strata-800 rounded-xl text-sm text-primary placeholder-tertiary focus:outline-none focus:border-strata-700 transition-colors"
           />
         </div>
       </div>
@@ -312,7 +367,7 @@ function nextRunLabel(alert: Alert): string {
             <div class="h-3 w-16 shimmer rounded" />
           </div>
           <div class="divide-y divide-strata-800">
-            <div v-for="i in 10" :key="i" class="px-4 py-4 flex items-center gap-6">
+            <div v-for="i in 5" :key="i" class="px-4 py-4 flex items-center gap-6">
               <div class="flex items-center gap-3 min-w-0 flex-1">
                 <div class="w-2 h-2 rounded-full shimmer shrink-0" />
                 <div class="h-4 w-40 shimmer rounded" />
@@ -329,7 +384,7 @@ function nextRunLabel(alert: Alert): string {
       <template v-else-if="filteredAlerts.length > 0">
         <!-- Info Bar -->
         <div
-          class="mt-4 flex items-center justify-between px-4 py-3 bg-strata-850 border border-strata-800 rounded-xl"
+          class="mt flex items-center justify-between px-4 py-3 bg-strata-850 border border-strata-800 rounded-xl"
         >
           <div class="flex items-center gap-4 text-xs text-secondary">
             <span>{{ activeCount }} active {{ activeCount === 1 ? 'alert' : 'alerts' }}</span>
@@ -372,9 +427,9 @@ function nextRunLabel(alert: Alert): string {
                     @click="handleAlertClick(alert.id)"
                   >
                     <td
-                      class="px-4 py-4 w-[180px] max-w-[180px] sm:w-[220px] sm:max-w-[220px] lg:w-[260px] lg:max-w-[260px]"
+                      class="relative px-4 py-4 w-[180px] max-w-[180px] sm:w-[220px] sm:max-w-[220px] lg:w-[260px] lg:max-w-[260px]"
                     >
-                      <div class="flex items-start min-w-0">
+                      <div class="pl-3 flex items-start min-w-0">
                         <div class="min-w-0 flex-1 space-y-1">
                           <div class="flex items-center gap-2 min-w-0">
                             <div class="relative shrink-0">
@@ -383,7 +438,7 @@ function nextRunLabel(alert: Alert): string {
                                 class="absolute inset-0 rounded-full bg-mint/60 animate-ping opacity-100"
                               ></div>
                               <div
-                                class="relative w-2.5 h-2.5 rounded-full"
+                                class="relative w-2 h-2 rounded-full"
                                 :class="
                                   alert.is_once_off
                                     ? 'bg-slate-400'
