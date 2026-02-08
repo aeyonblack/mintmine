@@ -32,6 +32,7 @@ from app.services.alerts.notifiers.base import (
     TransientNotificationError,
     PermanentNotificationError,
 )
+from app.services.inbox.service import create_notification
 from datetime import datetime
 from typing import List, Dict
 import logging
@@ -324,6 +325,36 @@ def _record_delivery_failure(
         )
         db.add(delivery)
         db.commit()
+
+        alert = db.query(Alert).filter(Alert.id == alert_id).first()
+        if alert:
+            try:
+                create_notification(
+                    db,
+                    user_id=alert.user_id,
+                    notification_type="delivery_failed",
+                    title=f"Notification delivery failed ({channel})",
+                    message=error_message[:400],
+                    metadata={
+                        "alert_id": str(alert_id),
+                        "run_id": str(run_id),
+                        "channel": channel,
+                        "error_message": error_message[:1000],
+                    },
+                    action_url=f"/app/alerts/{alert_id}/runs/{run_id}",
+                    action_label="View run",
+                    dedupe_key=f"delivery_failed:{run_id}:{channel}",
+                    dedupe_window_seconds=3600,
+                )
+            except Exception as inbox_error:
+                logger.warning(
+                    "Failed to create in-app delivery failure notification "
+                    "for alert_id=%s run_id=%s channel=%s: %s",
+                    alert_id,
+                    run_id,
+                    channel,
+                    inbox_error,
+                )
     except Exception as e:
         logger.error(f"Failed to record delivery failure: {e}")
         db.rollback()
