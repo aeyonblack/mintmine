@@ -151,6 +151,54 @@
     background-color: var(--color-blue-500);
   }
 
+  .bg-info-light {
+    background-color: var(--color-info-light);
+  }
+
+  .bg-info-dark {
+    background-color: var(--color-info-dark);
+  }
+
+  .bg-info-50 {
+    background-color: var(--color-info-50);
+  }
+
+  .bg-info-100 {
+    background-color: var(--color-info-100);
+  }
+
+  .bg-info-200 {
+    background-color: var(--color-info-200);
+  }
+
+  .bg-info-300 {
+    background-color: var(--color-info-300);
+  }
+
+  .bg-info-400 {
+    background-color: var(--color-info-400);
+  }
+
+  .bg-info-500 {
+    background-color: var(--color-info-500);
+  }
+
+  .bg-info-600 {
+    background-color: var(--color-info-600);
+  }
+
+  .bg-info-700 {
+    background-color: var(--color-info-700);
+  }
+
+  .bg-info-800 {
+    background-color: var(--color-info-800);
+  }
+
+  .bg-info-900 {
+    background-color: var(--color-info-900);
+  }
+
   .bg-info-muted {
     background-color: color-mix(in srgb, var(--color-blue-500) 10%, transparent);
   }
