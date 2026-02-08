@@ -7,7 +7,7 @@ import {
   getAlerts,
   getNotificationStatus,
   linkDiscordChannel,
-  runAlert,
+  runOnceAlert,
   unlinkDiscordChannel,
   updateAlert,
 } from './mintmine-client.js';
@@ -15,8 +15,9 @@ import { findAlertByTarget, buildAlertsList } from './formatters.js';
 import { getChannel, getGuild } from './discord-client.js';
 
 const EPHEMERAL_FLAG = InteractionResponseFlags.EPHEMERAL ?? 64;
-const RUN_IDEMPOTENCY_TTL_MS = Number(process.env.MINTBOT_RUN_IDEMPOTENCY_TTL_MS || 45000);
+const RUN_IDEMPOTENCY_TTL_MS = Number(process.env.MINTBOT_RUN_IDEMPOTENCY_TTL_MS || 600000);
 const runIdempotencyMap = new Map();
+const MAX_TOP_RESULTS = 5;
 
 function clipContent(text) {
   if (!text) return 'Done.';
@@ -34,15 +35,6 @@ function ephemeral(content) {
   };
 }
 
-function deferredEphemeral() {
-  return {
-    type: InteractionResponseType.DEFERRED_CHANNEL_MESSAGE_WITH_SOURCE,
-    data: {
-      flags: EPHEMERAL_FLAG,
-    },
-  };
-}
-
 function logRunEvent(event, fields) {
   const payload = { event, ...fields };
   console.info(JSON.stringify(payload));
@@ -55,10 +47,24 @@ function parseSubcommand(data) {
 
   const findOption = (name) => options.find((opt) => opt.name === name)?.value;
 
+  const sourceCandidates = [
+    findOption('source_primary'),
+    findOption('source_secondary'),
+    findOption('source_tertiary'),
+  ]
+    .map((value) => String(value || '').trim().toLowerCase())
+    .filter(Boolean);
+  const sources = [...new Set(sourceCandidates)];
+
   return {
     subcommand,
     target: findOption('target') || '',
     action: findOption('action') || 'show',
+    keywords: String(findOption('keywords') || '').trim(),
+    sources,
+    subreddits: String(findOption('subreddits') || '').trim(),
+    timeRange: String(findOption('time_range') || 'week'),
+    limit: Number(findOption('limit') || 50),
   };
 }
 
@@ -140,30 +146,81 @@ async function handlePauseResume(target, shouldEnable) {
   return ephemeral(`${shouldEnable ? 'Resumed' : 'Paused'} "${updated.name}".`);
 }
 
-async function handleRun(target) {
-  const alerts = await getAlerts();
-  if (!alerts || alerts.length === 0) {
-    return ephemeral('No alerts found.');
-  }
+function formatRunOnceResponse(result) {
+  const lines = [
+    result?.message || 'Once-off run completed.',
+    `Results found: ${result?.results_found ?? 0}`,
+    `Results sent: ${result?.results_sent ?? 0}`,
+  ];
 
-  if (!target) {
-    const list = buildAlertsList(alerts, {
-      heading: 'Choose an alert to run (use /mintbot run target:<id-or-name>):',
-      max: 10,
+  const topResults = Array.isArray(result?.top_results) ? result.top_results : [];
+  if (topResults.length > 0) {
+    lines.push('');
+    lines.push('Top results:');
+    topResults.slice(0, MAX_TOP_RESULTS).forEach((item, index) => {
+      const source = item?.source || 'unknown';
+      const title = item?.title || 'Untitled';
+      const url = item?.url || '';
+      lines.push(`${index + 1}. [${source}] ${title}`);
+      if (url) lines.push(url);
     });
-    return ephemeral(list);
   }
 
-  const { match, reason } = findAlertByTarget(alerts, target);
-  if (!match) {
-    if (reason === 'ambiguous') {
-      return ephemeral(`Multiple alerts matched "${target}". Use a longer id prefix.`);
-    }
-    return ephemeral(`No alert matched "${target}".`);
+  if (result?.alert_url) {
+    lines.push('');
+    lines.push(`View details: ${result.alert_url}`);
   }
 
-  const result = await runAlert(match.id);
-  return ephemeral(result?.message || `Queued "${match.name}".`);
+  return lines.join('\n');
+}
+
+function runRequestSignature(runRequest) {
+  const normalizeSemicolonList = (value) =>
+    String(value || '')
+      .split(';')
+      .map((item) => item.trim().toLowerCase())
+      .filter(Boolean)
+      .join(';');
+
+  const keys = [
+    normalizeSemicolonList(runRequest.keywords),
+    (runRequest.sources || []).join(','),
+    normalizeSemicolonList(runRequest.subreddits),
+    runRequest.time_range || 'week',
+    String(runRequest.limit || 50),
+  ];
+  return keys.join('|').toLowerCase();
+}
+
+async function handleRun({ keywords, sources, subreddits, timeRange, limit }) {
+  if (!keywords) {
+    return ephemeral(
+      'Usage: /mintbot run keywords:<kw1;kw2;kw3> source_primary:<source> (optional: source_secondary, source_tertiary, subreddits, time_range, limit)',
+    );
+  }
+
+  if (!sources || sources.length === 0) {
+    return ephemeral('Select at least one source.');
+  }
+
+  const hasReddit = sources.includes('reddit');
+  const hasSubreddits = Boolean(String(subreddits || '').trim());
+  if (hasReddit && !hasSubreddits) {
+    return ephemeral('At least one subreddit is required when Reddit is selected.');
+  }
+
+  const payload = {
+    keywords,
+    sources,
+    subreddits: subreddits || null,
+    time_range: timeRange || 'week',
+    limit: Number(limit || 50),
+    trigger_channel: 'discord',
+    timezone: 'UTC',
+  };
+
+  const result = await runOnceAlert(payload);
+  return ephemeral(formatRunOnceResponse(result));
 }
 
 function _pruneIdempotencyMap(now) {
@@ -174,7 +231,7 @@ function _pruneIdempotencyMap(now) {
   }
 }
 
-function reserveRunIdempotency(interaction, target) {
+function reserveRunIdempotency(interaction, runSignature) {
   const now = Date.now();
   _pruneIdempotencyMap(now);
 
@@ -183,7 +240,7 @@ function reserveRunIdempotency(interaction, target) {
     interaction.guild_id || 'dm',
     interaction.channel_id || 'dm',
     user?.id || 'unknown',
-    String(target || '').trim().toLowerCase(),
+    String(runSignature || '').trim().toLowerCase(),
   ].join(':');
 
   const expiresAt = runIdempotencyMap.get(key);
@@ -195,39 +252,43 @@ function reserveRunIdempotency(interaction, target) {
   return true;
 }
 
-async function handleRunWithDeferredFollowup(interaction, target, sendFollowup) {
-  if (!target) {
-    return handleRun(target);
-  }
+async function handleRunWithDeferredFollowup(interaction, runInput, sendFollowup) {
+  const runSignature = runRequestSignature({
+    keywords: runInput.keywords,
+    sources: runInput.sources,
+    subreddits: runInput.subreddits,
+    time_range: runInput.timeRange,
+    limit: runInput.limit,
+  });
 
-  if (!reserveRunIdempotency(interaction, target)) {
+  if (!reserveRunIdempotency(interaction, runSignature)) {
     logRunEvent('run_idempotency_blocked', {
       interaction_id: interaction?.id || null,
       guild_id: interaction?.guild_id || null,
       channel_id: interaction?.channel_id || null,
-      target,
+      run_signature: runSignature,
     });
     return ephemeral('A matching /mintbot run request was just submitted. Wait a few seconds.');
   }
 
-  logRunEvent('run_deferred_accepted', {
+  logRunEvent('run_accepted', {
     interaction_id: interaction?.id || null,
     guild_id: interaction?.guild_id || null,
     channel_id: interaction?.channel_id || null,
-    target,
+    run_signature: runSignature,
     platform: 'discord',
   });
 
   setImmediate(async () => {
     try {
-      const result = await handleRun(target);
+      const result = await handleRun(runInput);
       const content = result?.data?.content || 'Run completed.';
       await sendFollowup(content);
       logRunEvent('run_followup_sent', {
         interaction_id: interaction?.id || null,
         guild_id: interaction?.guild_id || null,
         channel_id: interaction?.channel_id || null,
-        target,
+        run_signature: runSignature,
         platform: 'discord',
       });
     } catch (error) {
@@ -237,14 +298,16 @@ async function handleRunWithDeferredFollowup(interaction, target, sendFollowup) 
         interaction_id: interaction?.id || null,
         guild_id: interaction?.guild_id || null,
         channel_id: interaction?.channel_id || null,
-        target,
+        run_signature: runSignature,
         platform: 'discord',
         error: message,
       });
     }
   });
 
-  return deferredEphemeral();
+  return ephemeral(
+    'Search started. This can take a few minutes on first run while models warm up. I will post results here when complete.',
+  );
 }
 
 async function handleSettings(interaction, action) {
@@ -306,7 +369,16 @@ async function handleSettings(interaction, action) {
 }
 
 async function handleMintbotCommand(interaction, { sendFollowup } = {}) {
-  const { subcommand, target, action } = parseSubcommand(interaction.data);
+  const {
+    subcommand,
+    target,
+    action,
+    keywords,
+    sources,
+    subreddits,
+    timeRange,
+    limit,
+  } = parseSubcommand(interaction.data);
 
   switch (subcommand) {
     case 'alerts':
@@ -316,15 +388,18 @@ async function handleMintbotCommand(interaction, { sendFollowup } = {}) {
     case 'resume':
       return handlePauseResume(target, true);
     case 'run':
-      if (sendFollowup) {
-        return handleRunWithDeferredFollowup(interaction, target, sendFollowup);
+      {
+        const runInput = { keywords, sources, subreddits, timeRange, limit };
+        if (sendFollowup) {
+          return handleRunWithDeferredFollowup(interaction, runInput, sendFollowup);
+        }
+        return handleRun(runInput);
       }
-      return handleRun(target);
     case 'settings':
       return handleSettings(interaction, action);
     default:
       return ephemeral(
-        'Usage: /mintbot alerts | pause target:<id|name> | resume target:<id|name> | run target:<id|name> | settings action:<show|connect|disconnect>',
+        'Usage: /mintbot alerts | pause target:<id|name> | resume target:<id|name> | run keywords:<kw1;kw2;kw3> source_primary:<source> | settings action:<show|connect|disconnect>',
       );
   }
 }
