@@ -22,6 +22,8 @@ export const ENDPOINTS = {
     appsSearch: '/api/apps/search',
     reviews: '/api/reviews',
     alerts: '/api/alerts',
+    inbox: '/api/inbox',
+    inboxUnreadCount: '/api/inbox/unread-count',
     analyticsKeywords: '/api/analytics/keywords',
     analyticsFeatures: '/api/analytics/features',
     threads: '/api/threads',
