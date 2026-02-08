@@ -69,6 +69,7 @@ def init_db():
     Base.metadata.create_all(bind=engine)
     _migrate_alert_runs_results()
     _migrate_alerts_discord_enabled()
+    _migrate_alerts_once_off_fields()
     print("✅ Database tables created successfully!")
 
 
@@ -105,3 +106,41 @@ def _migrate_alerts_discord_enabled():
             )
             conn.commit()
             print("✅ Migrated: added alerts.discord_enabled column")
+
+
+def _migrate_alerts_once_off_fields():
+    """Add once-off alert columns if they don't exist yet."""
+    from sqlalchemy import text
+
+    with engine.connect() as conn:
+        is_once_off_row = conn.execute(
+            text(
+                "SELECT 1 FROM information_schema.columns "
+                "WHERE table_name = 'alerts' AND column_name = 'is_once_off'"
+            )
+        ).first()
+        if is_once_off_row is None:
+            conn.execute(
+                text(
+                    "ALTER TABLE alerts "
+                    "ADD COLUMN is_once_off BOOLEAN NOT NULL DEFAULT FALSE"
+                )
+            )
+            conn.commit()
+            print("✅ Migrated: added alerts.is_once_off column")
+
+        trigger_channel_row = conn.execute(
+            text(
+                "SELECT 1 FROM information_schema.columns "
+                "WHERE table_name = 'alerts' AND column_name = 'trigger_channel'"
+            )
+        ).first()
+        if trigger_channel_row is None:
+            conn.execute(
+                text(
+                    "ALTER TABLE alerts "
+                    "ADD COLUMN trigger_channel VARCHAR(20)"
+                )
+            )
+            conn.commit()
+            print("✅ Migrated: added alerts.trigger_channel column")
