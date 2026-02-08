@@ -105,14 +105,6 @@ const availableChannels = computed(() => [
     connectUrl: telegramConnectUrl.value,
   },
   {
-    id: 'whatsapp',
-    name: 'WhatsApp',
-    icon: WhatsAppIcon,
-    enabled: whatsappEnabled,
-    connected: whatsappConnected.value,
-    connectUrl: whatsappConnectUrl.value,
-  },
-  {
     id: 'slack',
     name: 'Slack',
     icon: SlackIcon,
@@ -127,6 +119,14 @@ const availableChannels = computed(() => [
     enabled: discordEnabled,
     connected: discordConnected.value,
     connectUrl: discordConnectUrl.value,
+  },
+  {
+    id: 'whatsapp',
+    name: 'WhatsApp',
+    icon: WhatsAppIcon,
+    enabled: whatsappEnabled,
+    connected: whatsappConnected.value,
+    connectUrl: whatsappConnectUrl.value,
   },
 ])
 
