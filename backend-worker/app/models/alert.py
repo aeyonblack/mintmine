@@ -70,6 +70,8 @@ class Alert(Base):
 
     # Status
     enabled = Column(Boolean, nullable=False, default=True)
+    is_once_off = Column(Boolean, nullable=False, default=False)
+    trigger_channel = Column(String(20), nullable=True)  # telegram | slack | discord | web
 
     # Notification channels
     email_enabled = Column(Boolean, nullable=False, default=True)
