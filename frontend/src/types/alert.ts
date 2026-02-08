@@ -25,6 +25,8 @@ export interface AlertCreate {
   whatsapp_enabled: boolean
   slack_enabled: boolean
   discord_enabled: boolean
+  is_once_off?: boolean
+  trigger_channel?: 'telegram' | 'slack' | 'discord' | 'web' | null
   timezone: string
 }
 
@@ -41,6 +43,8 @@ export interface Alert {
   schedule_interval_minutes: number
   filters: AlertFilters
   enabled: boolean
+  is_once_off: boolean
+  trigger_channel: 'telegram' | 'slack' | 'discord' | 'web' | null
   email_enabled: boolean
   telegram_enabled: boolean
   whatsapp_enabled: boolean
