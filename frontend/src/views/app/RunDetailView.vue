@@ -118,6 +118,11 @@ const channels = computed(() => {
   return ch
 })
 
+const frequencyLabel = computed(() => {
+  if (!displayAlert.value) return ''
+  return displayAlert.value.is_once_off ? 'once-off' : displayAlert.value.frequency
+})
+
 // Sort dropdown state
 const sortDropdownOpen = ref(false)
 const sortPopupPos = ref({ top: 0, left: 0 })
@@ -377,7 +382,7 @@ watch([() => route.params.alertId, () => route.params.runId], ([newAlertId, newR
             </div>
             <span class="text-tertiary mx-1.5">•</span>
             <p class="text-xs text-secondary mt-0.5">
-              <span class="capitalize">{{ displayAlert.frequency }}</span>
+              <span class="capitalize">{{ frequencyLabel }}</span>
               <span class="text-tertiary mx-1.5">•</span>
               <!-- <span>{{ breadcrumbTitle }}</span>
               <span v-if="displayRun.execution_time_ms" class="text-tertiary mx-1.5">•</span> -->
