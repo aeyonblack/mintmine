@@ -175,7 +175,7 @@ def dm_home_blocks() -> list:
                 },
                 {
                     "type": "button",
-                    "text": {"type": "plain_text", "text": "Run alert"},
+                    "text": {"type": "plain_text", "text": "Run once-off"},
                     "action_id": "menu_run",
                 },
                 {
@@ -189,7 +189,7 @@ def dm_home_blocks() -> list:
             "type": "context",
             "elements": [{
                 "type": "mrkdwn",
-                "text": "Commands: alerts · pause <name> · resume <name> · run <name> · settings · help",
+                "text": "Commands: alerts · pause <name> · resume <name> · run · settings · help",
             }],
         },
     ]
