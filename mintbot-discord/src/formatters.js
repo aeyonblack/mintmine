@@ -4,6 +4,9 @@ function toShortId(id) {
 }
 
 export function formatFrequency(alert) {
+  if (alert.is_once_off) {
+    return 'Once-off';
+  }
   if (alert.frequency === 'realtime') {
     const interval = alert.schedule_interval_minutes || 15;
     return `Every ${interval}m`;
