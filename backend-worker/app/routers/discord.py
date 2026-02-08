@@ -16,7 +16,8 @@ from urllib.parse import quote
 
 from app.database import SessionLocal
 from app.lib.user_context import resolve_user_context
-from app.services.discord.links import upsert_link, deactivate_link
+from app.services.discord.links import upsert_link, deactivate_link, get_active_link_by_user_id
+from app.services.inbox.service import create_notification
 from app.lib.public_url import build_public_url
 
 router = APIRouter(prefix="/api/discord", tags=["discord"])
@@ -131,6 +132,27 @@ async def link_discord_channel(
             discord_user_id=payload.discord_user_id,
             discord_username=payload.discord_username,
         )
+        create_notification(
+            db,
+            user_id=user_ctx.user_id,
+            notification_type="channel_linked",
+            title="Discord channel linked",
+            message=(
+                f"Connected Discord channel "
+                f"{link.channel_name or link.channel_id} in {link.guild_name or link.guild_id}."
+            ),
+            metadata={
+                "channel": "discord",
+                "guild_id": link.guild_id,
+                "guild_name": link.guild_name,
+                "channel_id": link.channel_id,
+                "channel_name": link.channel_name,
+            },
+            action_url="/app/alerts",
+            action_label="View alerts",
+            dedupe_key=f"channel_linked:discord:{link.guild_id}:{link.channel_id}",
+            dedupe_window_seconds=300,
+        )
         response_payload = {
             "ok": True,
             "linked": True,
@@ -155,7 +177,32 @@ async def unlink_discord_channel(
 
     db = _get_db()
     try:
+        existing_link = get_active_link_by_user_id(db, user_ctx.user_id)
         removed = deactivate_link(db, user_ctx.user_id)
+        if removed:
+            create_notification(
+                db,
+                user_id=user_ctx.user_id,
+                notification_type="channel_unlinked",
+                title="Discord channel unlinked",
+                message=(
+                    "Discord notifications have been disconnected."
+                    if not existing_link
+                    else f"Disconnected Discord channel "
+                    f"{existing_link.channel_name or existing_link.channel_id}."
+                ),
+                metadata={
+                    "channel": "discord",
+                    "guild_id": existing_link.guild_id if existing_link else None,
+                    "guild_name": existing_link.guild_name if existing_link else None,
+                    "channel_id": existing_link.channel_id if existing_link else None,
+                    "channel_name": existing_link.channel_name if existing_link else None,
+                },
+                action_url="/app/alerts",
+                action_label="View alerts",
+                dedupe_key=f"channel_unlinked:discord:{user_ctx.user_id}",
+                dedupe_window_seconds=120,
+            )
     finally:
         db.close()
 
