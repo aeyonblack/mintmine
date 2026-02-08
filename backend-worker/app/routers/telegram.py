@@ -24,6 +24,7 @@ from app.services.telegram.links import (
     get_active_link_by_chat_id,
     upsert_link,
 )
+from app.services.inbox.service import create_notification
 
 router = APIRouter(prefix="/api/telegram", tags=["telegram"])
 logger = logging.getLogger(__name__)
@@ -567,12 +568,33 @@ async def telegram_webhook(
         db = _get_db()
         try:
             username = (message.get("from") or {}).get("username")
-            upsert_link(
+            link = upsert_link(
                 db,
                 user_id=DEFAULT_USER_ID,
                 chat_id=chat_id,
                 chat_type=chat.get("type"),
                 username=username,
+            )
+            create_notification(
+                db,
+                user_id=DEFAULT_USER_ID,
+                notification_type="channel_linked",
+                title="Telegram chat linked",
+                message=(
+                    f"Connected Telegram chat {link.chat_id}"
+                    + (f" (@{link.username})" if link.username else "")
+                    + "."
+                ),
+                metadata={
+                    "channel": "telegram",
+                    "chat_id": link.chat_id,
+                    "chat_type": link.chat_type,
+                    "username": link.username,
+                },
+                action_url="/app/alerts",
+                action_label="View alerts",
+                dedupe_key=f"channel_linked:telegram:{link.chat_id}",
+                dedupe_window_seconds=300,
             )
         finally:
             db.close()
