@@ -8,6 +8,7 @@ from slack_sdk import WebClient
 
 from listeners import api_client
 from listeners.blocks import alerts_list_blocks, settings_blocks, dm_home_blocks
+from listeners.run_once import build_run_once_modal
 
 logger = logging.getLogger(__name__)
 
@@ -56,13 +57,22 @@ def handle_menu_resume(ack, body: dict, client: WebClient, logger: logging.Logge
 
 def handle_menu_run(ack, body: dict, client: WebClient, logger: logging.Logger):
     ack()
-    channel_id = _get_channel(body)
-    alerts = api_client.get_alerts() or []
-    if not alerts:
-        _send(client, channel_id, dm_home_blocks(), "No alerts yet.")
+    trigger_id = body.get("trigger_id")
+    if not trigger_id:
+        channel_id = _get_channel(body)
+        _send(client, channel_id, dm_home_blocks(), "Could not open run form.")
         return
-    blocks = alerts_list_blocks(alerts, title="Run an alert", mode="run")
-    _send(client, channel_id, blocks, "Run an alert")
+
+    channel_id = _get_channel(body)
+    user_id = body.get("user", {}).get("id")
+    try:
+        client.views_open(
+            trigger_id=trigger_id,
+            view=build_run_once_modal(channel_id=channel_id, user_id=user_id),
+        )
+    except Exception as e:
+        logger.error(f"Failed to open run modal from menu action: {e}")
+        _send(client, channel_id, dm_home_blocks(), "Failed to open run form.")
 
 
 def handle_menu_settings(ack, body: dict, client: WebClient, logger: logging.Logger):
