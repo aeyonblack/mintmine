@@ -169,6 +169,11 @@ function handleRunClick(run: AlertRun) {
   router.push(`/app/alerts/${run.alert_id}/runs/${run.id}`)
 }
 
+function alertFrequencyLabel(): string {
+  if (!displayAlert.value) return ''
+  return displayAlert.value.is_once_off ? 'once-off' : displayAlert.value.frequency
+}
+
 // Window resize handler
 function handleResize() {
   windowWidth.value = window.innerWidth
@@ -373,7 +378,7 @@ watch(
             <div>
               <h2 class="text-lg font-semibold text-primary">{{ displayAlert.name }}</h2>
               <p class="text-sm text-secondary mt-0.5">
-                <span class="capitalize">{{ displayAlert.frequency }}</span>
+                <span class="capitalize">{{ alertFrequencyLabel() }}</span>
                 <span class="text-tertiary mx-2">•</span>
                 <span class="capitalize">{{ displayAlert.mode }}</span>
                 <span class="text-tertiary mx-2">•</span>
@@ -493,7 +498,11 @@ watch(
             </div>
             <h3 class="text-base font-medium text-primary mb-1">No runs yet</h3>
             <p class="text-sm text-secondary max-w-sm">
-              This alert hasn't executed yet. It will run automatically on its schedule.
+              {{
+                displayAlert.is_once_off
+                  ? "This once-off alert hasn't executed yet."
+                  : "This alert hasn't executed yet. It will run automatically on its schedule."
+              }}
             </p>
           </div>
         </template>
