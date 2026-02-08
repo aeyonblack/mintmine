@@ -45,7 +45,7 @@ function deriveChannels(alert: Alert): string[] {
 }
 
 // Filter state
-const filterTab = ref<'all' | 'active' | 'paused'>('all')
+const filterTab = ref<'all' | 'active' | 'paused' | 'once-off'>('all')
 const searchQuery = ref('')
 
 // Filtered alerts
@@ -53,9 +53,11 @@ const filteredAlerts = computed(() => {
   let filtered = alertsStore.alerts
 
   if (filterTab.value === 'active') {
-    filtered = filtered.filter((a) => a.enabled)
+    filtered = filtered.filter((a) => a.enabled && !a.is_once_off)
   } else if (filterTab.value === 'paused') {
-    filtered = filtered.filter((a) => !a.enabled)
+    filtered = filtered.filter((a) => !a.enabled && !a.is_once_off)
+  } else if (filterTab.value === 'once-off') {
+    filtered = filtered.filter((a) => a.is_once_off)
   }
 
   if (searchQuery.value.trim()) {
@@ -115,7 +117,9 @@ watch(
 )
 
 // Stats
-const activeCount = computed(() => alertsStore.alerts.filter((a) => a.enabled).length)
+const activeCount = computed(
+  () => alertsStore.alerts.filter((a) => a.enabled && !a.is_once_off).length,
+)
 const totalMentions = computed(() =>
   alertsStore.alerts.reduce((sum, a) => sum + a.total_results_sent, 0),
 )
@@ -195,6 +199,10 @@ async function handleDelete(alertId: string) {
 async function handleTogglePause(alertId: string) {
   const alert = alertsStore.alerts.find((a) => a.id === alertId)
   if (!alert) return
+  if (alert.is_once_off) {
+    showErrorToast('Action unavailable', 'Once-off runs cannot be paused or resumed')
+    return
+  }
   openMenuId.value = null
   try {
     await alertsStore.update(alertId, { enabled: !alert.enabled })
@@ -225,6 +233,11 @@ onBeforeUnmount(() => {
 
 function handleAlertClick(alertId: string) {
   router.push(`/app/alerts/${alertId}`)
+}
+
+function nextRunLabel(alert: Alert): string {
+  if (alert.is_once_off) return 'Once-off'
+  return alert.enabled ? formatNextAlert(alert.next_run_at) : 'Paused'
 }
 </script>
 
@@ -263,6 +276,13 @@ function handleAlertClick(alertId: string) {
             :class="filterTab === 'paused' ? 'bg-strata-800' : ''"
           >
             Paused
+          </button>
+          <button
+            @click="filterTab = 'once-off'"
+            class="px-2 py-2 rounded-xl text-sm font-medium transition-all"
+            :class="filterTab === 'once-off' ? 'bg-strata-800' : ''"
+          >
+            Once-off
           </button>
         </div>
 
@@ -354,40 +374,50 @@ function handleAlertClick(alertId: string) {
                     <td
                       class="px-4 py-4 w-[180px] max-w-[180px] sm:w-[220px] sm:max-w-[220px] lg:w-[260px] lg:max-w-[260px]"
                     >
-                      <div class="flex items-start gap-3 min-w-0">
-                        <div class="relative shrink-0">
-                          <div
-                            v-if="alert.enabled"
-                            class="absolute inset-0 rounded-full bg-mint/60 animate-ping opacity-70"
-                          ></div>
-                          <div
-                            class="relative w-2 h-2 rounded-full"
-                            :class="alert.enabled ? 'bg-mint' : 'bg-yellow-500'"
-                          ></div>
-                        </div>
+                      <div class="flex items-start min-w-0">
                         <div class="min-w-0 flex-1 space-y-1">
-                          <div class="text-[15.5px] font-semibold truncate">
-                            {{ alert.name }}
+                          <div class="flex items-center gap-2 min-w-0">
+                            <div class="relative shrink-0">
+                              <div
+                                v-if="alert.enabled && !alert.is_once_off"
+                                class="absolute inset-0 rounded-full bg-mint/60 animate-ping opacity-100"
+                              ></div>
+                              <div
+                                class="relative w-2.5 h-2.5 rounded-full"
+                                :class="
+                                  alert.is_once_off
+                                    ? 'bg-slate-400'
+                                    : alert.enabled
+                                      ? 'bg-mint'
+                                      : 'bg-yellow-500'
+                                "
+                              ></div>
+                            </div>
+                            <div class="text-[15.5px] font-semibold truncate">
+                              {{ alert.name }}
+                            </div>
                           </div>
-                          <div class="text-[15px] text-[#94a3b8] truncate">
-                            {{
-                              alert.mode === 'keyword'
-                                ? deriveKeywords(alert).join('; ')
-                                : alert.query
-                            }}
-                          </div>
-                          <div class="flex items-center gap-2 max-w-full overflow-hidden">
-                            <StackedSourceIcons :sources="alert.sources" size="sm" />
-                          </div>
-                          <div class="flex items-center gap-2 max-w-full overflow-hidden">
-                            <DeliveryChannelIcons :channels="deriveChannels(alert)" size="sm" />
+                          <div class="pl-4 space-y-1">
+                            <div class="text-[15px] text-[#94a3b8] truncate">
+                              {{
+                                alert.mode === 'keyword'
+                                  ? deriveKeywords(alert).join('; ')
+                                  : alert.query
+                              }}
+                            </div>
+                            <div class="flex items-center gap-2 max-w-full overflow-hidden">
+                              <StackedSourceIcons :sources="alert.sources" size="sm" />
+                            </div>
+                            <div class="flex items-center gap-2 max-w-full overflow-hidden">
+                              <DeliveryChannelIcons :channels="deriveChannels(alert)" size="sm" />
+                            </div>
                           </div>
                         </div>
                       </div>
                     </td>
                     <td class="px-4 py-4 hidden xl:table-cell">
                       <div class="text-xs text-secondary">
-                        {{ alert.enabled ? formatNextAlert(alert.next_run_at) : 'Paused' }}
+                        {{ nextRunLabel(alert) }}
                       </div>
                     </td>
                     <td class="px-4 py-4 hidden xl:table-cell">
@@ -414,6 +444,7 @@ function handleAlertClick(alertId: string) {
                           >
                             <div class="p-1.5">
                               <button
+                                v-if="!alert.is_once_off"
                                 @click.stop="handleEdit(alert.id)"
                                 class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-all hover:bg-strata-700 text-secondary hover:text-primary"
                               >
@@ -422,6 +453,7 @@ function handleAlertClick(alertId: string) {
                               </button>
 
                               <button
+                                v-if="!alert.is_once_off"
                                 @click.stop="handleTogglePause(alert.id)"
                                 class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-all hover:bg-strata-700 text-secondary hover:text-primary"
                               >
