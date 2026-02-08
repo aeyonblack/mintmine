@@ -42,6 +42,11 @@ const router = createRouter({
       props: true,
     },
     {
+      path: '/app/inbox',
+      name: 'app-inbox',
+      component: () => import('../views/app/InboxView.vue'),
+    },
+    {
       path: '/app/library',
       name: 'app-library',
       component: () => import('../views/app/LibraryView.vue'),
