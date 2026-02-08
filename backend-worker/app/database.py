@@ -65,6 +65,7 @@ def init_db():
     from app.models.telegram import TelegramLink
     from app.models.slack import SlackLink
     from app.models.discord import DiscordLink
+    from app.models.inbox import InAppNotification
 
     Base.metadata.create_all(bind=engine)
     _migrate_alert_runs_results()
