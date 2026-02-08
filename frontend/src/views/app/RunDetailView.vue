@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount, provide, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import {
   PanelRight,
   ChevronRight,
@@ -30,6 +30,7 @@ import type { ThreadSource } from '@/types/thread'
  */
 
 const route = useRoute()
+const router = useRouter()
 const { success: showSuccessToast } = useToast()
 
 // Destructure composable — top-level refs/computeds are auto-unwrapped in templates
@@ -219,6 +220,31 @@ watch([() => route.params.alertId, () => route.params.runId], ([newAlertId, newR
   if (newAlertId && newRunId) {
     fetchRunDetail(newAlertId as string, newRunId as string)
   }
+})
+
+watch(
+  () => route.query.canvas,
+  (canvasQuery) => {
+    const shouldBeOpen = canvasQuery === '1'
+    if (canvasState.value.open !== shouldBeOpen) {
+      canvasState.value.open = shouldBeOpen
+    }
+  },
+  { immediate: true },
+)
+
+watch(canvasOpen, (isOpen) => {
+  const currentState = route.query.canvas === '1'
+  if (currentState === isOpen) return
+
+  const nextQuery = { ...route.query }
+  if (isOpen) {
+    nextQuery.canvas = '1'
+  } else {
+    delete nextQuery.canvas
+  }
+
+  router.replace({ query: nextQuery })
 })
 </script>
 
