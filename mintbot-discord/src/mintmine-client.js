@@ -5,6 +5,7 @@ const SHARED_SECRET = process.env.MINTBOT_DISCORD_SHARED_SECRET;
 const HTTP_TIMEOUT_MS = Number(process.env.MINTMINE_HTTP_TIMEOUT_MS || 10000);
 const HTTP_MAX_RETRIES = Number(process.env.MINTMINE_HTTP_MAX_RETRIES || 2);
 const HTTP_RETRY_BACKOFF_MS = Number(process.env.MINTMINE_HTTP_RETRY_BACKOFF_MS || 250);
+const RUN_ONCE_TIMEOUT_MS = Number(process.env.MINTMINE_RUN_ONCE_TIMEOUT_MS || 600000);
 
 function buildUrl(path) {
   return `${BASE_URL}${path}`;
@@ -18,7 +19,16 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function request(path, { method = 'GET', body, internal = false } = {}) {
+async function request(
+  path,
+  {
+    method = 'GET',
+    body,
+    internal = false,
+    timeoutMs = HTTP_TIMEOUT_MS,
+    maxRetries = HTTP_MAX_RETRIES,
+  } = {},
+) {
   const headers = {
     'Content-Type': 'application/json',
   };
@@ -32,9 +42,9 @@ async function request(path, { method = 'GET', body, internal = false } = {}) {
 
   let lastError;
 
-  for (let attempt = 1; attempt <= HTTP_MAX_RETRIES + 1; attempt += 1) {
+  for (let attempt = 1; attempt <= maxRetries + 1; attempt += 1) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), HTTP_TIMEOUT_MS);
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
       const response = await fetch(buildUrl(path), {
@@ -44,7 +54,7 @@ async function request(path, { method = 'GET', body, internal = false } = {}) {
         signal: controller.signal,
       });
 
-      if (!response.ok && shouldRetryStatus(response.status) && attempt <= HTTP_MAX_RETRIES) {
+      if (!response.ok && shouldRetryStatus(response.status) && attempt <= maxRetries) {
         await sleep(HTTP_RETRY_BACKOFF_MS * 2 ** (attempt - 1));
         continue;
       }
@@ -67,7 +77,7 @@ async function request(path, { method = 'GET', body, internal = false } = {}) {
       if (!isAbort && !isNetwork) {
         break;
       }
-      if (attempt > HTTP_MAX_RETRIES) {
+      if (attempt > maxRetries) {
         break;
       }
       await sleep(HTTP_RETRY_BACKOFF_MS * 2 ** (attempt - 1));
@@ -94,6 +104,15 @@ export function runAlert(alertId) {
   return request(`/api/alerts/${alertId}/test`, {
     method: 'POST',
     body: {},
+  });
+}
+
+export function runOnceAlert(payload) {
+  return request('/api/alerts/run-once', {
+    method: 'POST',
+    body: payload,
+    timeoutMs: RUN_ONCE_TIMEOUT_MS,
+    maxRetries: 0,
   });
 }
 
