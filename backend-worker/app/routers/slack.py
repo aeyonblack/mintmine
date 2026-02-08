@@ -17,6 +17,7 @@ import httpx
 from app.database import SessionLocal
 from app.lib.user_context import resolve_user_context
 from app.services.slack.links import upsert_link
+from app.services.inbox.service import create_notification
 from app.lib.public_url import build_public_url
 
 router = APIRouter(prefix="/api/slack", tags=["slack"])
@@ -145,7 +146,7 @@ async def slack_oauth_callback(
 
     db = _get_db()
     try:
-        upsert_link(
+        link = upsert_link(
             db,
             user_id=user_ctx.user_id,
             team_id=team.get("id"),
@@ -155,6 +156,34 @@ async def slack_oauth_callback(
             webhook_channel=incoming.get("channel"),
             webhook_channel_id=incoming.get("channel_id"),
             webhook_configuration_url=incoming.get("configuration_url"),
+        )
+        create_notification(
+            db,
+            user_id=user_ctx.user_id,
+            notification_type="channel_linked",
+            title="Slack workspace linked",
+            message=(
+                f"Connected Slack workspace {link.team_name or link.team_id or 'workspace'}"
+                + (
+                    f" channel {link.webhook_channel or link.webhook_channel_id}."
+                    if (link.webhook_channel or link.webhook_channel_id)
+                    else "."
+                )
+            ),
+            metadata={
+                "channel": "slack",
+                "team_id": link.team_id,
+                "team_name": link.team_name,
+                "webhook_channel": link.webhook_channel,
+                "webhook_channel_id": link.webhook_channel_id,
+            },
+            action_url="/app/alerts",
+            action_label="View alerts",
+            dedupe_key=(
+                f"channel_linked:slack:{link.team_id or 'none'}:"
+                f"{link.webhook_channel_id or 'none'}"
+            ),
+            dedupe_window_seconds=300,
         )
     finally:
         db.close()
