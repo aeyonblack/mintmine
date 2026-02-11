@@ -32,6 +32,7 @@ from app.services.alerts.notifiers.base import (
     TransientNotificationError,
     PermanentNotificationError,
 )
+from app.services.engagement.events import record_event_safe
 from app.services.inbox.service import create_notification
 from datetime import datetime
 from typing import List, Dict
@@ -161,6 +162,22 @@ async def _send_notification_async(
                 recipient,
                 delivery_id,
                 provider_message_id,
+            )
+            record_event_safe(
+                db,
+                user_id=alert.user_id,
+                event_name="notification.sent",
+                source="system",
+                platform=channel,
+                entity_type="alert_run",
+                entity_id=run_id,
+                metadata={
+                    "alert_id": alert_id,
+                    "channel": channel,
+                    "delivery_id": delivery_id,
+                    "provider_id": provider_message_id,
+                },
+                commit=True,
             )
 
             return delivery_id
@@ -328,6 +345,22 @@ def _record_delivery_failure(
 
         alert = db.query(Alert).filter(Alert.id == alert_id).first()
         if alert:
+            record_event_safe(
+                db,
+                user_id=alert.user_id,
+                event_name="notification.failed",
+                source="system",
+                platform=channel,
+                entity_type="alert_run",
+                entity_id=str(run_id),
+                metadata={
+                    "alert_id": str(alert_id),
+                    "channel": channel,
+                    "delivery_id": delivery_id,
+                    "error_message": error_message[:300],
+                },
+                commit=True,
+            )
             try:
                 create_notification(
                     db,
