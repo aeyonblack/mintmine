@@ -23,17 +23,20 @@ Request validation:
 """
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.lib.user_context import resolve_user_context
 from app.models.alert import Alert, AlertRun, NotificationDelivery
 from app.services.alerts.on_demand import RunOnceInput, create_and_execute_once_off
+from app.services.engagement.events import record_event_safe
 from pydantic import BaseModel, Field, validator, field_serializer
 from typing import List, Optional, Dict, Any, Literal
 from datetime import datetime, timedelta
 import uuid
 import pytz
 import os
+import re
 
 
 WEEKDAY_MAP: Dict[str, int] = {
@@ -83,6 +86,95 @@ def _get_user_alert(db: Session, alert_id: str, user_id: uuid.UUID) -> Alert | N
         .filter(Alert.id == alert_id, Alert.user_id == user_id)
         .first()
     )
+
+
+def _ratio(numerator: int, denominator: int) -> float:
+    if denominator <= 0:
+        return 0.0
+    return round((numerator / denominator) * 100, 2)
+
+
+def _trend_direction(current: int, previous: int) -> Literal["up", "down", "flat"]:
+    if current > previous:
+        return "up"
+    if current < previous:
+        return "down"
+    return "flat"
+
+
+def _trend_change_pct(current: int, previous: int) -> float:
+    if previous <= 0:
+        if current <= 0:
+            return 0.0
+        return 100.0
+    return round(((current - previous) / previous) * 100, 2)
+
+
+def _extract_query_keywords(query: str, max_keywords: int = 5) -> List[str]:
+    if not query:
+        return []
+
+    # Prioritize explicit semicolon-separated keywords used by channel flows.
+    parsed = [item.strip() for item in query.split(";") if item.strip()]
+    if not parsed:
+        parsed = [query.strip()]
+
+    out: List[str] = []
+    seen: set[str] = set()
+    for keyword in parsed:
+        normalized = keyword.casefold()
+        if not normalized or normalized in seen:
+            continue
+        seen.add(normalized)
+        out.append(keyword)
+        if len(out) >= max_keywords:
+            break
+    return out
+
+
+def _result_search_text(result: Any) -> str:
+    if not isinstance(result, dict):
+        return ""
+
+    text_parts = [
+        str(result.get("title") or ""),
+        str(result.get("content") or ""),
+        str(result.get("author") or ""),
+    ]
+
+    metadata = result.get("metadata")
+    if isinstance(metadata, dict):
+        for value in metadata.values():
+            if isinstance(value, (str, int, float)):
+                text_parts.append(str(value))
+
+    return " ".join(part for part in text_parts if part).casefold()
+
+
+def _keyword_hit_counts(results: Any, keywords: List[str]) -> Dict[str, int]:
+    counts = {keyword: 0 for keyword in keywords}
+    if not isinstance(results, list) or not keywords:
+        return counts
+
+    patterns = {
+        keyword: re.compile(r"\b" + re.escape(keyword.casefold()) + r"\b")
+        for keyword in keywords
+    }
+
+    for raw_result in results:
+        searchable_text = _result_search_text(raw_result)
+        if not searchable_text:
+            continue
+        for keyword, pattern in patterns.items():
+            if pattern.search(searchable_text):
+                counts[keyword] += 1
+    return counts
+
+
+def _as_naive_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value
+    return value.astimezone(pytz.UTC).replace(tzinfo=None)
 
 
 # ==================== Request/Response Models ====================
@@ -319,6 +411,46 @@ class RunOnceRequest(BaseModel):
         return v
 
 
+class AlertKeywordTrackingItem(BaseModel):
+    keyword: str
+    hits_current: int
+    hits_previous: int
+    hit_delta: int
+    hit_change_pct: float
+    trend_direction: Literal["up", "down", "flat"]
+
+
+class AlertTrackingItem(BaseModel):
+    alert_id: Any
+    alert_name: str
+    enabled: bool
+    frequency: str
+    mention_count_current: int
+    mention_count_previous: int
+    mention_delta: int
+    mention_change_pct: float
+    trend_direction: Literal["up", "down", "flat"]
+    runs_current: int
+    successful_runs_current: int
+    run_success_rate: float
+    avg_mentions_per_run: float
+    channels_enabled: List[str]
+    keywords_tracked: List[str] = Field(default_factory=list)
+    keyword_stats: List[AlertKeywordTrackingItem] = Field(default_factory=list)
+    last_run_at: Optional[datetime] = None
+    next_run_at: Optional[datetime] = None
+
+    @field_serializer("alert_id")
+    def serialize_alert_id(self, value: Any) -> str:
+        return str(value)
+
+
+class AlertTrackingResponse(BaseModel):
+    window_days: int
+    generated_at: datetime
+    items: List[AlertTrackingItem]
+
+
 # ==================== Endpoints ====================
 
 
@@ -377,6 +509,23 @@ async def create_alert(alert: AlertCreate, request: Request, db: Session = Depen
     db.add(new_alert)
     db.commit()
     db.refresh(new_alert)
+
+    record_event_safe(
+        db,
+        user_id=user_ctx.user_id,
+        event_name="alert.created",
+        source="system",
+        platform="backend",
+        entity_type="alert",
+        entity_id=str(new_alert.id),
+        metadata={
+            "frequency": new_alert.frequency,
+            "sources": new_alert.sources,
+            "trigger_channel": new_alert.trigger_channel,
+            "is_once_off": bool(new_alert.is_once_off),
+        },
+        commit=True,
+    )
 
     return new_alert
 
@@ -486,6 +635,198 @@ async def run_once_alert(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@router.get("/tracking", response_model=AlertTrackingResponse)
+async def get_alert_tracking(
+    request: Request,
+    window_days: int = 7,
+    include_once_off: bool = False,
+    limit: int = 20,
+    db: Session = Depends(get_db),
+):
+    """
+    Get sidebar tracking metrics for alerts.
+
+    Trend compares total mentions in two equal windows:
+      - current window: now - window_days .. now
+      - previous window: now - (2 * window_days) .. now - window_days
+    """
+    if window_days < 1 or window_days > 30:
+        raise HTTPException(status_code=400, detail="window_days must be between 1 and 30")
+    if limit < 1 or limit > 100:
+        raise HTTPException(status_code=400, detail="limit must be between 1 and 100")
+
+    user_ctx = resolve_user_context(request)
+    now = datetime.utcnow()
+    current_start = now - timedelta(days=window_days)
+    previous_start = current_start - timedelta(days=window_days)
+
+    alerts_query = db.query(Alert).filter(Alert.user_id == user_ctx.user_id)
+    if not include_once_off:
+        alerts_query = alerts_query.filter(Alert.is_once_off == False)  # noqa: E712
+
+    alerts = alerts_query.order_by(Alert.created_at.desc()).all()
+    if not alerts:
+        return {
+            "window_days": window_days,
+            "generated_at": now,
+            "items": [],
+        }
+    alerts_by_id: Dict[Any, Alert] = {alert.id: alert for alert in alerts}
+
+    alert_ids = [alert.id for alert in alerts]
+
+    run_rows = (
+        db.query(
+            AlertRun.alert_id.label("alert_id"),
+            func.coalesce(
+                func.sum(case((AlertRun.started_at >= current_start, AlertRun.results_found), else_=0)),
+                0,
+            ).label("mentions_current"),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (
+                            (AlertRun.started_at >= previous_start)
+                            & (AlertRun.started_at < current_start),
+                            AlertRun.results_found,
+                        ),
+                        else_=0,
+                    )
+                ),
+                0,
+            ).label("mentions_previous"),
+            func.coalesce(
+                func.sum(case((AlertRun.started_at >= current_start, 1), else_=0)),
+                0,
+            ).label("runs_current"),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (
+                            (AlertRun.started_at >= current_start)
+                            & (AlertRun.status.in_(["success", "no_results"])),
+                            1,
+                        ),
+                        else_=0,
+                    )
+                ),
+                0,
+            ).label("successful_runs_current"),
+            func.max(AlertRun.started_at).label("last_run_at"),
+        )
+        .filter(
+            AlertRun.alert_id.in_(alert_ids),
+            AlertRun.started_at >= previous_start,
+        )
+        .group_by(AlertRun.alert_id)
+        .all()
+    )
+
+    stats_by_alert: Dict[Any, Any] = {row.alert_id: row for row in run_rows}
+    items: List[Dict[str, Any]] = []
+
+    for alert in alerts:
+        stats = stats_by_alert.get(alert.id)
+        mention_count_current = int(stats.mentions_current or 0) if stats else 0
+        mention_count_previous = int(stats.mentions_previous or 0) if stats else 0
+        mention_delta = mention_count_current - mention_count_previous
+        runs_current = int(stats.runs_current or 0) if stats else 0
+        successful_runs_current = int(stats.successful_runs_current or 0) if stats else 0
+        last_run_at = stats.last_run_at if stats else alert.last_run_at
+
+        items.append(
+            {
+                "alert_id": alert.id,
+                "alert_name": alert.name,
+                "enabled": bool(alert.enabled),
+                "frequency": alert.frequency,
+                "mention_count_current": mention_count_current,
+                "mention_count_previous": mention_count_previous,
+                "mention_delta": mention_delta,
+                "mention_change_pct": _trend_change_pct(mention_count_current, mention_count_previous),
+                "trend_direction": _trend_direction(mention_count_current, mention_count_previous),
+                "runs_current": runs_current,
+                "successful_runs_current": successful_runs_current,
+                "run_success_rate": _ratio(successful_runs_current, runs_current),
+                "avg_mentions_per_run": round(mention_count_current / runs_current, 2)
+                if runs_current > 0
+                else 0.0,
+                "channels_enabled": alert.get_enabled_channels(),
+                "last_run_at": last_run_at,
+                "next_run_at": alert.next_run_at,
+            }
+        )
+
+    items.sort(
+        key=lambda item: (
+            item["enabled"],
+            item["mention_count_current"],
+            abs(item["mention_change_pct"]),
+            item["last_run_at"].timestamp() if item["last_run_at"] else 0.0,
+        ),
+        reverse=True,
+    )
+
+    visible_items = items[:limit]
+    visible_alert_ids = [item["alert_id"] for item in visible_items]
+
+    runs_with_results = (
+        db.query(AlertRun.alert_id, AlertRun.started_at, AlertRun.results)
+        .filter(
+            AlertRun.alert_id.in_(visible_alert_ids),
+            AlertRun.started_at >= previous_start,
+            AlertRun.results.isnot(None),
+        )
+        .all()
+    )
+    runs_by_alert: Dict[Any, List[Any]] = {}
+    for row in runs_with_results:
+        runs_by_alert.setdefault(row.alert_id, []).append(row)
+
+    for item in visible_items:
+        alert = alerts_by_id.get(item["alert_id"])
+        keywords = _extract_query_keywords(alert.query if alert else "")
+        item["keywords_tracked"] = keywords
+
+        if not keywords:
+            item["keyword_stats"] = []
+            continue
+
+        current_hits = {keyword: 0 for keyword in keywords}
+        previous_hits = {keyword: 0 for keyword in keywords}
+
+        for run in runs_by_alert.get(item["alert_id"], []):
+            if not run.started_at:
+                continue
+            run_started_at = _as_naive_utc(run.started_at)
+            target = current_hits if run_started_at >= current_start else previous_hits
+            run_counts = _keyword_hit_counts(run.results, keywords)
+            for keyword in keywords:
+                target[keyword] += run_counts.get(keyword, 0)
+
+        keyword_stats = []
+        for keyword in keywords:
+            current_value = current_hits[keyword]
+            previous_value = previous_hits[keyword]
+            keyword_stats.append(
+                {
+                    "keyword": keyword,
+                    "hits_current": current_value,
+                    "hits_previous": previous_value,
+                    "hit_delta": current_value - previous_value,
+                    "hit_change_pct": _trend_change_pct(current_value, previous_value),
+                    "trend_direction": _trend_direction(current_value, previous_value),
+                }
+            )
+        item["keyword_stats"] = keyword_stats
+
+    return {
+        "window_days": window_days,
+        "generated_at": now,
+        "items": visible_items,
+    }
+
+
 @router.get("/{alert_id}", response_model=AlertResponse)
 async def get_alert(alert_id: str, request: Request, db: Session = Depends(get_db)):
     """
@@ -525,6 +866,9 @@ async def update_alert(
 
     if not alert:
         raise HTTPException(status_code=404, detail="Alert not found")
+
+    previous_enabled = bool(alert.enabled)
+    previous_frequency = alert.frequency
 
     # Update fields
     update_data = updates.dict(exclude_unset=True)
@@ -566,6 +910,31 @@ async def update_alert(
     db.commit()
     db.refresh(alert)
 
+    event_name = "alert.updated"
+    if "enabled" in update_data and not alert.is_once_off:
+        if previous_enabled and not alert.enabled:
+            event_name = "alert.paused"
+        elif not previous_enabled and alert.enabled:
+            event_name = "alert.resumed"
+
+    record_event_safe(
+        db,
+        user_id=user_ctx.user_id,
+        event_name=event_name,
+        source="system",
+        platform="backend",
+        entity_type="alert",
+        entity_id=str(alert.id),
+        metadata={
+            "changed_fields": sorted(list(update_data.keys())),
+            "frequency_before": previous_frequency,
+            "frequency_after": alert.frequency,
+            "enabled_before": previous_enabled,
+            "enabled_after": bool(alert.enabled),
+        },
+        commit=True,
+    )
+
     return alert
 
 
@@ -582,8 +951,26 @@ async def delete_alert(alert_id: str, request: Request, db: Session = Depends(ge
     if not alert:
         raise HTTPException(status_code=404, detail="Alert not found")
 
+    deleted_metadata = {
+        "name": alert.name,
+        "frequency": alert.frequency,
+        "is_once_off": bool(alert.is_once_off),
+    }
+
     db.delete(alert)
     db.commit()
+
+    record_event_safe(
+        db,
+        user_id=user_ctx.user_id,
+        event_name="alert.deleted",
+        source="system",
+        platform="backend",
+        entity_type="alert",
+        entity_id=alert_id,
+        metadata=deleted_metadata,
+        commit=True,
+    )
 
     return None
 
