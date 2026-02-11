@@ -23,6 +23,7 @@ import { sortResults, SORT_OPTIONS } from '@/utils/sortResults'
 import type { SourceId, SearchMode, TimeRange, SearchReach } from '@/types/search'
 import type { AlertCreate } from '@/types/alert'
 import type { ThreadSource } from '@/types/thread'
+import { trackResultOpen } from '@/services/engagement'
 import { ChevronRight, Feather, Hash, ArrowUp, Star } from 'lucide-vue-next'
 import RedditIcon from '@/assets/reddit-color-svgrepo-com.svg'
 import AppStoreIcon from '@/assets/apple-app-store-svgrepo-com.svg'
@@ -522,6 +523,10 @@ const handleSaveResult = (resultId: string) => {
 
 // Handle result click - open thread detail view
 const handleResultClick = async (result: any) => {
+  trackResultOpen(result, {
+    mode: searchStore.selectedMode,
+  })
+
   // Only open for sources that support thread view
   const threadSources: ThreadSource[] = ['reddit', 'hackernews', 'producthunt']
   if (!threadSources.includes(result.source)) {
