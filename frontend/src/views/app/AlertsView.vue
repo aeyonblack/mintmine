@@ -20,6 +20,7 @@ import { useToast } from '@/composables/useToast'
 import { formatNextAlert } from '@/utils/alerts'
 import { useAlertsStore } from '@/stores/alerts'
 import type { Alert } from '@/types/alert'
+import { trackEngagementEvent } from '@/services/engagement'
 
 const router = useRouter()
 const alertsStore = useAlertsStore()
@@ -271,6 +272,13 @@ onBeforeUnmount(() => {
 })
 
 function handleAlertClick(alertId: string) {
+  trackEngagementEvent({
+    event_name: 'ui.open_alert',
+    source: 'web',
+    platform: 'web',
+    entity_type: 'alert',
+    entity_id: alertId,
+  })
   router.push(`/app/alerts/${alertId}`)
 }
 
@@ -461,7 +469,7 @@ function nextRunLabel(alert: Alert): string {
                               }}
                             </div>
                             <div class="flex items-center gap-2 max-w-full overflow-hidden">
-                              <StackedSourceIcons :sources="alert.sources" size="sm" />
+                              <!-- <StackedSourceIcons :sources="alert.sources" size="sm" /> -->
                             </div>
                             <div class="flex items-center gap-2 max-w-full overflow-hidden">
                               <DeliveryChannelIcons :channels="deriveChannels(alert)" size="sm" />
