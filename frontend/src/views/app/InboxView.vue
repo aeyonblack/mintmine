@@ -17,6 +17,7 @@ import AppLayout from '@/layouts/AppLayout.vue'
 import { useInboxStore } from '@/stores/inbox'
 import type { InboxNotification } from '@/types/inbox'
 import { useToast } from '@/composables/useToast'
+import { trackEngagementEvent } from '@/services/engagement'
 
 const router = useRouter()
 const inboxStore = useInboxStore()
@@ -194,6 +195,13 @@ async function prevPage() {
 
 async function handleMarkRead(notificationId: string) {
   await inboxStore.markAsRead(notificationId)
+  trackEngagementEvent({
+    event_name: 'ui.inbox_mark_read',
+    source: 'web',
+    platform: 'web',
+    entity_type: 'inbox_item',
+    entity_id: notificationId,
+  })
   if (inboxStore.filterStatus === 'unread') {
     await refresh()
   }
@@ -201,6 +209,15 @@ async function handleMarkRead(notificationId: string) {
 
 async function handleMarkAllRead() {
   const updated = await inboxStore.markAllAsRead()
+  if (updated > 0) {
+    trackEngagementEvent({
+      event_name: 'ui.inbox_mark_all_read',
+      source: 'web',
+      platform: 'web',
+      entity_type: 'inbox',
+      metadata: { updated_count: updated },
+    })
+  }
   if (updated > 0) {
     showSuccessToast(
       'Inbox updated',
@@ -225,6 +242,14 @@ async function handleDelete(notification: InboxNotification) {
     currentPage.value = totalPages.value
   }
   await refresh()
+  trackEngagementEvent({
+    event_name: 'ui.inbox_delete',
+    source: 'web',
+    platform: 'web',
+    entity_type: 'inbox_item',
+    entity_id: notification.id,
+    metadata: { notification_type: notification.type },
+  })
   showSuccessToast('Notification deleted', 'Inbox item removed')
 }
 
@@ -235,6 +260,13 @@ async function handleClearAll() {
 
   currentPage.value = 1
   await refresh()
+  trackEngagementEvent({
+    event_name: 'ui.inbox_clear_all',
+    source: 'web',
+    platform: 'web',
+    entity_type: 'inbox',
+    metadata: { removed_count: removedCount },
+  })
   showSuccessToast(
     'Inbox cleared',
     `${removedCount} notification${removedCount === 1 ? '' : 's'} deleted`,
@@ -262,6 +294,14 @@ function openAction(notification: {
 
 function handleViewAction(notification: InboxNotification) {
   openMenuId.value = null
+  trackEngagementEvent({
+    event_name: 'ui.inbox_open_action',
+    source: 'web',
+    platform: 'web',
+    entity_type: 'inbox_item',
+    entity_id: notification.id,
+    metadata: { notification_type: notification.type },
+  })
   openAction(notification)
 }
 
