@@ -22,6 +22,7 @@ import { useRunDetail } from '@/composables/useRunDetail'
 import { useCanvasFilters } from '@/stores/canvasFilters'
 import { sortResults, SORT_OPTIONS } from '@/utils/sortResults'
 import type { ThreadSource } from '@/types/thread'
+import { trackResultOpen } from '@/services/engagement'
 
 /**
  * Run Detail View
@@ -180,6 +181,11 @@ function handleClearAllFilters() {
 }
 
 async function handleResultClick(result: any) {
+  trackResultOpen(result, {
+    alert_id: alertId.value,
+    run_id: runId.value,
+  })
+
   const threadSources: ThreadSource[] = ['reddit', 'hackernews', 'producthunt']
   if (!threadSources.includes(result.source)) {
     return
