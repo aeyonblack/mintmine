@@ -27,6 +27,7 @@ from app.celery_app import app
 from app.database import SessionLocal
 from app.models.alert import Alert, AlertRun
 from app.services.alerts.deduplicator import ResultDeduplicator
+from app.services.engagement.events import record_event_safe
 from app.services.inbox.service import create_notification
 from datetime import datetime, timezone
 import logging
@@ -124,6 +125,17 @@ async def _execute_alert_async_internal(
             return None
 
         logger.info(f"Executing alert {alert_id} ({alert.name})")
+        record_event_safe(
+            db,
+            user_id=alert.user_id,
+            event_name="run.started",
+            source=alert.trigger_channel or "system",
+            platform="backend",
+            entity_type="alert",
+            entity_id=str(alert.id),
+            metadata={"alert_name": alert.name, "is_once_off": bool(alert.is_once_off)},
+            commit=True,
+        )
 
         # 2. Run search using existing pipeline
         try:
@@ -213,6 +225,23 @@ async def _execute_alert_async_internal(
             run.id,
             len(new_results),
             run.results_sent,
+        )
+        record_event_safe(
+            db,
+            user_id=alert.user_id,
+            event_name="run.completed",
+            source=alert.trigger_channel or "system",
+            platform="backend",
+            entity_type="alert_run",
+            entity_id=str(run.id),
+            metadata={
+                "alert_id": str(alert.id),
+                "status": run.status,
+                "results_found": run.results_found,
+                "results_sent": run.results_sent,
+                "execution_time_ms": run.execution_time_ms,
+            },
+            commit=True,
         )
 
         # 7. Enqueue notification tasks (one per channel)
@@ -356,6 +385,22 @@ def _create_failed_run(db, alert: Alert, error: str, start_time: datetime):
     )
     db.add(run)
     db.commit()
+    record_event_safe(
+        db,
+        user_id=alert.user_id,
+        event_name="run.failed",
+        source=alert.trigger_channel or "system",
+        platform="backend",
+        entity_type="alert_run",
+        entity_id=str(run.id),
+        metadata={
+            "alert_id": str(alert.id),
+            "status": "error",
+            "error_message": error[:300],
+            "execution_time_ms": run.execution_time_ms,
+        },
+        commit=True,
+    )
     try:
         create_notification(
             db,
@@ -395,6 +440,51 @@ def _create_no_results_run(db, alert: Alert, start_time: datetime):
     )
     db.add(run)
     db.commit()
+    record_event_safe(
+        db,
+        user_id=alert.user_id,
+        event_name="run.completed",
+        source=alert.trigger_channel or "system",
+        platform="backend",
+        entity_type="alert_run",
+        entity_id=str(run.id),
+        metadata={
+            "alert_id": str(alert.id),
+            "status": "no_results",
+            "results_found": 0,
+            "results_sent": 0,
+            "execution_time_ms": run.execution_time_ms,
+        },
+        commit=True,
+    )
+    try:
+        create_notification(
+            db,
+            user_id=alert.user_id,
+            notification_type="alert_run_completed",
+            title=f"Alert run complete: {alert.name}",
+            message="Run completed with no new mentions this cycle.",
+            metadata={
+                "alert_id": str(alert.id),
+                "run_id": str(run.id),
+                "results_found": 0,
+                "results_sent": 0,
+                "status": "no_results",
+                "trigger_channel": alert.trigger_channel,
+                "is_once_off": bool(alert.is_once_off),
+            },
+            action_url=f"/app/alerts/{alert.id}/runs/{run.id}",
+            action_label="View run",
+            dedupe_key=f"alert_run_completed:{run.id}",
+            dedupe_window_seconds=0,
+        )
+    except Exception as notification_error:
+        logger.warning(
+            "Failed to create in-app no-results notification for alert %s run %s: %s",
+            alert.id,
+            run.id,
+            notification_error,
+        )
 
 
 def _is_transient_error(error: Exception) -> bool:
