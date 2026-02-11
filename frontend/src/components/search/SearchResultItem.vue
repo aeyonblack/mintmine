@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Bookmark, MessageSquare, ArrowUp, Star, Shield } from 'lucide-vue-next'
+import { MessageSquare, ArrowUp, Star, Shield } from 'lucide-vue-next'
 import RedditIcon from '@/assets/reddit-color-svgrepo-com.svg'
 import AppStoreIcon from '@/assets/apple-app-store-svgrepo-com.svg'
 import GooglePlayIcon from '@/assets/google-play-svgrepo-com.svg'
@@ -191,14 +191,6 @@ const formatNumber = (num: number | undefined | null) => {
         <span class="text-xs font-medium text-tertiary">{{ sourceInfo.name }}</span>
       </div>
 
-      <!-- Save Button -->
-      <button
-        @click.stop="emit('save', result.id)"
-        class="p-2 rounded-lg hover:bg-elevated transition-all opacity-0 group-hover:opacity-100"
-        title="Save to library"
-      >
-        <Bookmark :size="16" class="text-tertiary hover:text-brand transition-colors" />
-      </button>
     </div>
 
     <!-- Title -->
