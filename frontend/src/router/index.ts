@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import LandingView from '../views/landing/LandingView.vue'
+import { trackEngagementEvent } from '@/services/engagement'
 
 declare global {
   interface Window {
@@ -96,6 +97,20 @@ router.afterEach((to) => {
   if (window.gtag) {
     window.gtag('config', 'G-C6KY04DMEF', {
       page_path: to.fullPath,
+    })
+  }
+
+  if (to.path.startsWith('/app')) {
+    trackEngagementEvent({
+      event_name: 'ui.page_view',
+      source: 'web',
+      platform: 'web',
+      entity_type: 'page',
+      entity_id: to.path,
+      metadata: {
+        route_name: String(to.name || ''),
+        full_path: to.fullPath,
+      },
     })
   }
 })
