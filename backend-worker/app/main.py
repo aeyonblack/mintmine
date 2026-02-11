@@ -33,6 +33,7 @@ from app.routers import (
     slack,
     discord,
     inbox,
+    engagement,
 )
 
 # Create FastAPI app
@@ -61,6 +62,7 @@ app.include_router(notifications.router)  # Channel connection status
 app.include_router(slack.router)  # Slack OAuth connect
 app.include_router(discord.router)  # Discord connect + channel link
 app.include_router(inbox.router)  # In-app inbox notifications
+app.include_router(engagement.router)  # Product engagement analytics/events
 app.include_router(health.router)  # Health check and monitoring
 app.include_router(shopify.router)
 app.include_router(reddit.router)
@@ -93,6 +95,7 @@ async def root():
             "search": "/api/search",
             "alerts": "/api/alerts",
             "inbox": "/api/inbox",
+            "engagement": "/api/engagement/*",
             "discord": "/api/discord/*",
             "health": "/api/health",
             "analytics": "/api/analytics/*",
