@@ -2,28 +2,28 @@
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import {
-  Menu,
   PanelLeft,
   X,
   ChevronDown,
-  Plus,
   Search,
   Bell,
   Inbox as InboxIcon,
-  Library,
   BarChart3,
-  FolderOpen,
-  Users,
   TrendingUp,
   Settings,
   Megaphone,
   MessageCircle,
   LogOut,
   CreditCard,
+  ArrowUpRight,
+  ArrowDownRight,
+  Minus,
 } from 'lucide-vue-next'
 import LogoSvg from '@/assets/logo_mintmine.svg'
 import GeorgeAvatar from '@/assets/avatars/kathy.svg'
 import { useInboxStore } from '@/stores/inbox'
+import { getAlertTracking } from '@/services/alerts'
+import type { AlertTrackingItem } from '@/types/alert'
 
 /**
  * Main Application Layout
@@ -37,16 +37,12 @@ const LAST_ALERTS_ROUTE_KEY = 'mintmine-last-alerts-route'
 
 // Sidebar state - persisted in localStorage
 const SIDEBAR_STATE_KEY = 'mintmine-sidebar-state'
-const PROJECTS_EXPANDED_KEY = 'mintmine-projects-expanded'
-const COMPETITORS_EXPANDED_KEY = 'mintmine-competitors-expanded'
 const TRACKING_EXPANDED_KEY = 'mintmine-tracking-expanded'
 
 const showMobileSidebar = ref(false)
 const showLeftSidebar = ref(true)
 
 // Expandable sections state
-const projectsExpanded = ref(true)
-const competitorsExpanded = ref(false)
 const trackingExpanded = ref(false)
 
 // Mock user data
@@ -61,27 +57,128 @@ const mainNavItems = [
   { name: 'Search Box', path: '/app/search', icon: Search },
   { name: 'Smart Alerts', path: '/app/alerts', icon: Bell },
   { name: 'Inbox', path: '/app/inbox', icon: InboxIcon },
-  { name: 'Library', path: '/app/library', icon: Library },
   { name: 'Engagement', path: '/app/engagement', icon: BarChart3 },
 ]
 
-// Mock data for expandable sections
-const projects = ref([
-  { id: 1, name: 'SaaS Startup', active: true },
-  { id: 2, name: 'E-commerce Platform', active: false },
-  { id: 3, name: 'Mobile App', active: false },
-])
+const TRACKING_WINDOW_DAYS = 7
+const TRACKING_POLL_INTERVAL_MS = 90_000
 
-const competitors = ref([
-  { id: 1, name: 'Competitor A', mentions: 24 },
-  { id: 2, name: 'Competitor B', mentions: 18 },
-])
+const trackedAlerts = ref<AlertTrackingItem[]>([])
+const trackedAlertsLoading = ref(false)
+const trackedAlertsError = ref<string | null>(null)
+let trackingPollTimer: number | null = null
 
-const trackedKeywords = ref([
-  { id: 1, keyword: 'reddit marketing', trend: '+12%' },
-  { id: 2, keyword: 'saas growth', trend: '-3%' },
-  { id: 3, keyword: 'startup tips', trend: '+5%' },
-])
+const trackingEmptyText = 'Your tracked alerts show up here once your alerts start running.'
+
+const trackingPopoverVisible = ref(false)
+const trackingPopoverItem = ref<AlertTrackingItem | null>(null)
+const trackingPopoverTop = ref(0)
+const trackingPopoverLeft = ref(0)
+let trackingPopoverHideTimer: number | null = null
+
+const formatTrendPercent = (value: number) => {
+  if (!Number.isFinite(value)) return '0%'
+  const abs = Math.abs(value)
+  const formatted = abs % 1 === 0 ? abs.toFixed(0) : abs.toFixed(1)
+  if (value > 0) return `+${formatted}%`
+  if (value < 0) return `-${formatted}%`
+  return '0%'
+}
+
+const getTrendClass = (item: AlertTrackingItem) => {
+  if (item.trend_direction === 'up') return 'text-[#22c55e]'
+  if (item.trend_direction === 'down') return 'text-[#ef4444]'
+  return 'text-muted'
+}
+
+const formatDateTime = (value: string | null) => {
+  if (!value) return 'Never'
+  const parsed = new Date(value)
+  if (Number.isNaN(parsed.getTime())) return 'Unknown'
+  return parsed.toLocaleString()
+}
+
+const getKeywordTrendClass = (direction: AlertTrackingItem['trend_direction']) => {
+  if (direction === 'up') return 'text-[#22c55e]'
+  if (direction === 'down') return 'text-[#ef4444]'
+  return 'text-muted'
+}
+
+const trackingPopoverStyle = computed(() => ({
+  top: `${trackingPopoverTop.value}px`,
+  left: `${trackingPopoverLeft.value}px`,
+}))
+
+const clearTrackingPopoverHideTimer = () => {
+  if (trackingPopoverHideTimer !== null) {
+    window.clearTimeout(trackingPopoverHideTimer)
+    trackingPopoverHideTimer = null
+  }
+}
+
+const closeTrackingPopover = () => {
+  clearTrackingPopoverHideTimer()
+  trackingPopoverVisible.value = false
+  trackingPopoverItem.value = null
+}
+
+const positionTrackingPopover = (anchor: DOMRect) => {
+  const popoverWidth = 340
+  const popoverHeight = 360
+  const margin = 12
+  const gutter = 10
+
+  let left = anchor.right + gutter
+  const maxLeft = window.innerWidth - popoverWidth - margin
+  if (left > maxLeft) {
+    left = Math.max(margin, anchor.left - popoverWidth - gutter)
+  }
+
+  let top = anchor.top
+  const maxTop = window.innerHeight - popoverHeight - margin
+  if (top > maxTop) {
+    top = Math.max(margin, maxTop)
+  }
+
+  trackingPopoverTop.value = top
+  trackingPopoverLeft.value = left
+}
+
+const openTrackingPopover = (event: MouseEvent, item: AlertTrackingItem) => {
+  if (!showLeftSidebar.value) return
+  clearTrackingPopoverHideTimer()
+  trackingPopoverItem.value = item
+  trackingPopoverVisible.value = true
+
+  const target = event.currentTarget as HTMLElement | null
+  if (target) {
+    positionTrackingPopover(target.getBoundingClientRect())
+  }
+}
+
+const scheduleTrackingPopoverClose = () => {
+  clearTrackingPopoverHideTimer()
+  trackingPopoverHideTimer = window.setTimeout(() => {
+    closeTrackingPopover()
+  }, 110)
+}
+
+const keepTrackingPopoverOpen = () => {
+  clearTrackingPopoverHideTimer()
+}
+
+const refreshTrackedAlerts = async (showLoader = true) => {
+  if (showLoader) trackedAlertsLoading.value = true
+  try {
+    const response = await getAlertTracking(TRACKING_WINDOW_DAYS, false, 20)
+    trackedAlerts.value = response.items
+    trackedAlertsError.value = null
+  } catch (error) {
+    trackedAlertsError.value = error instanceof Error ? error.message : 'Failed to load tracking'
+  } finally {
+    if (showLoader) trackedAlertsLoading.value = false
+  }
+}
 
 // Check if nav item is active
 const isNavActive = (path: string) => {
@@ -115,6 +212,9 @@ const closeMobileSidebar = () => {
 
 const toggleLeftSidebar = () => {
   showLeftSidebar.value = !showLeftSidebar.value
+  if (!showLeftSidebar.value) {
+    closeTrackingPopover()
+  }
   // Persist state to localStorage
   localStorage.setItem(SIDEBAR_STATE_KEY, JSON.stringify(showLeftSidebar.value))
 }
@@ -142,16 +242,6 @@ onMounted(() => {
   }
 
   // Load expandable sections state
-  const savedProjectsState = localStorage.getItem(PROJECTS_EXPANDED_KEY)
-  if (savedProjectsState !== null) {
-    projectsExpanded.value = JSON.parse(savedProjectsState)
-  }
-
-  const savedCompetitorsState = localStorage.getItem(COMPETITORS_EXPANDED_KEY)
-  if (savedCompetitorsState !== null) {
-    competitorsExpanded.value = JSON.parse(savedCompetitorsState)
-  }
-
   const savedTrackingState = localStorage.getItem(TRACKING_EXPANDED_KEY)
   if (savedTrackingState !== null) {
     trackingExpanded.value = JSON.parse(savedTrackingState)
@@ -161,6 +251,10 @@ onMounted(() => {
   document.addEventListener('click', handleClickOutside)
   inboxStore.startPolling()
   void inboxStore.fetchUnreadCount()
+  void refreshTrackedAlerts(true)
+  trackingPollTimer = window.setInterval(() => {
+    void refreshTrackedAlerts(false)
+  }, TRACKING_POLL_INTERVAL_MS)
 })
 
 watch(
@@ -178,22 +272,23 @@ watch(
 onUnmounted(() => {
   document.removeEventListener('click', handleClickOutside)
   inboxStore.stopPolling()
+  if (trackingPollTimer !== null) {
+    window.clearInterval(trackingPollTimer)
+    trackingPollTimer = null
+  }
+  closeTrackingPopover()
 })
 
 // Watch and persist expandable section states
-const toggleProjects = () => {
-  projectsExpanded.value = !projectsExpanded.value
-  localStorage.setItem(PROJECTS_EXPANDED_KEY, JSON.stringify(projectsExpanded.value))
-}
-
-const toggleCompetitors = () => {
-  competitorsExpanded.value = !competitorsExpanded.value
-  localStorage.setItem(COMPETITORS_EXPANDED_KEY, JSON.stringify(competitorsExpanded.value))
-}
-
 const toggleTracking = () => {
   trackingExpanded.value = !trackingExpanded.value
   localStorage.setItem(TRACKING_EXPANDED_KEY, JSON.stringify(trackingExpanded.value))
+  if (!trackingExpanded.value) {
+    closeTrackingPopover()
+  }
+  if (trackingExpanded.value && trackedAlerts.value.length === 0) {
+    void refreshTrackedAlerts(true)
+  }
 }
 
 // User menu state
@@ -281,91 +376,15 @@ const handleClickOutside = (event: MouseEvent) => {
         <!-- Separator -->
         <div class="border-t border-secondary"></div>
 
-        <!-- Projects section -->
-        <div>
-          <button
-            @click="toggleProjects"
-            class="w-full flex items-center justify-between px-3 py-2 text-muted hover:text-primary transition-colors"
-          >
-            <div class="flex items-center gap-2">
-              <FolderOpen :size="16" />
-              <span class="text-xs font-semibold uppercase tracking-wider">Projects</span>
-            </div>
-            <ChevronDown
-              :size="16"
-              class="transition-transform"
-              :class="{ 'rotate-180': !projectsExpanded }"
-            />
-          </button>
-          <div v-show="projectsExpanded" class="mt-1 space-y-0.5">
-            <button
-              v-for="project in projects"
-              :key="project.id"
-              class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-left transition-all"
-              :class="
-                project.active
-                  ? 'bg-container text-primary shadow-border-xs'
-                  : 'text-secondary hover:bg-surface-hover hover:text-primary'
-              "
-            >
-              <div
-                class="w-2 h-2 rounded-full"
-                :class="project.active ? 'bg-brand' : 'bg-muted'"
-              ></div>
-              <span class="text-sm truncate">{{ project.name }}</span>
-            </button>
-            <button
-              class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-secondary hover:bg-surface-hover hover:text-primary transition-all"
-            >
-              <Plus :size="16" />
-              <span class="text-sm">New Project</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Competitors section -->
-        <div>
-          <button
-            @click="toggleCompetitors"
-            class="w-full flex items-center justify-between px-3 py-2 text-muted hover:text-primary transition-colors"
-          >
-            <div class="flex items-center gap-2">
-              <Users :size="16" />
-              <span class="text-xs font-semibold uppercase tracking-wider">Competitors</span>
-            </div>
-            <ChevronDown
-              :size="16"
-              class="transition-transform"
-              :class="{ 'rotate-180': !competitorsExpanded }"
-            />
-          </button>
-          <div v-show="competitorsExpanded" class="mt-1 space-y-0.5">
-            <div
-              v-for="competitor in competitors"
-              :key="competitor.id"
-              class="flex items-center justify-between px-3 py-2 text-secondary hover:bg-surface-hover hover:text-primary rounded-lg transition-all"
-            >
-              <span class="text-sm truncate">{{ competitor.name }}</span>
-              <span class="text-xs text-muted">{{ competitor.mentions }}</span>
-            </div>
-            <button
-              class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-secondary hover:bg-surface-hover hover:text-primary transition-all"
-            >
-              <Plus :size="16" />
-              <span class="text-sm">Add Competitor</span>
-            </button>
-          </div>
-        </div>
-
         <!-- Tracking section -->
-        <div>
+        <div class="font-mono">
           <button
             @click="toggleTracking"
             class="w-full flex items-center justify-between px-3 py-2 text-muted hover:text-primary transition-colors"
           >
             <div class="flex items-center gap-2">
               <TrendingUp :size="16" />
-              <span class="text-xs font-semibold uppercase tracking-wider">Tracking</span>
+              <span class="text-[11px] font-semibold uppercase tracking-wide">Tracking</span>
             </div>
             <ChevronDown
               :size="16"
@@ -373,20 +392,45 @@ const handleClickOutside = (event: MouseEvent) => {
               :class="{ 'rotate-180': !trackingExpanded }"
             />
           </button>
-          <div v-show="trackingExpanded" class="mt-1 space-y-0.5">
+          <div v-show="trackingExpanded" class="mt-1 space-y-1">
             <div
-              v-for="keyword in trackedKeywords"
-              :key="keyword.id"
-              class="flex items-center justify-between px-3 py-2 text-secondary hover:bg-surface-hover hover:text-primary rounded-lg transition-all"
+              v-if="trackedAlertsLoading"
+              class="px-3 py-2 text-xs text-muted"
             >
-              <span class="text-sm truncate">{{ keyword.keyword }}</span>
-              <span
-                class="text-xs"
-                :class="keyword.trend.startsWith('+') ? 'text-success' : 'text-error'"
-              >
-                {{ keyword.trend }}
-              </span>
+              Loading tracking data...
             </div>
+            <div
+              v-else-if="trackedAlertsError"
+              class="px-3 py-2 text-xs text-error"
+            >
+              Unable to load tracking right now.
+            </div>
+            <div
+              v-else-if="trackedAlerts.length === 0"
+              class="px-3 py-2 text-xs text-muted"
+            >
+              {{ trackingEmptyText }}
+            </div>
+            <template v-else>
+              <router-link
+                v-for="item in trackedAlerts"
+                :key="item.alert_id"
+                :to="`/app/alerts/${item.alert_id}`"
+                class="flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-secondary hover:bg-surface-hover hover:text-primary transition-all"
+              >
+                <div class="min-w-0 flex-1">
+                  <p class="text-[12px] font-medium truncate">{{ item.alert_name }}</p>
+                </div>
+                <div class="flex items-center gap-1 shrink-0 text-[11px] font-semibold" :class="getTrendClass(item)">
+                  <ArrowUpRight v-if="item.trend_direction === 'up'" :size="12" />
+                  <ArrowDownRight v-else-if="item.trend_direction === 'down'" :size="12" />
+                  <Minus v-else :size="12" />
+                  <span class="tabular-nums">
+                    {{ formatTrendPercent(item.mention_change_pct) }}
+                  </span>
+                </div>
+              </router-link>
+            </template>
           </div>
         </div>
       </nav>
@@ -569,91 +613,15 @@ const handleClickOutside = (event: MouseEvent) => {
             <!-- Separator -->
             <div class="border-t border-secondary mb-6"></div>
 
-            <!-- Projects section -->
-            <div class="mb-6">
-              <button
-                @click="toggleProjects"
-                class="w-full flex items-center justify-between px-3 py-2 text-muted hover:text-primary transition-colors"
-              >
-                <div class="flex items-center gap-2">
-                  <FolderOpen :size="16" />
-                  <span class="text-xs font-semibold uppercase tracking-wider">Projects</span>
-                </div>
-                <ChevronDown
-                  :size="16"
-                  class="transition-transform"
-                  :class="{ 'rotate-180': !projectsExpanded }"
-                />
-              </button>
-              <div v-show="projectsExpanded" class="mt-1 space-y-0.5">
-                <button
-                  v-for="project in projects"
-                  :key="project.id"
-                  class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-left transition-all"
-                  :class="
-                    project.active
-                      ? 'bg-container text-primary shadow-border-xs'
-                      : 'text-secondary hover:bg-surface-hover hover:text-primary'
-                  "
-                >
-                  <div
-                    class="w-2 h-2 rounded-full"
-                    :class="project.active ? 'bg-brand' : 'bg-muted'"
-                  ></div>
-                  <span class="text-sm truncate">{{ project.name }}</span>
-                </button>
-                <button
-                  class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-secondary hover:bg-surface-hover hover:text-primary transition-all text-left"
-                >
-                  <Plus :size="16" />
-                  <span class="text-sm">New Project</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Competitors section -->
-            <div class="mb-6">
-              <button
-                @click="toggleCompetitors"
-                class="w-full flex items-center justify-between px-3 py-2 text-muted hover:text-primary transition-colors"
-              >
-                <div class="flex items-center gap-2">
-                  <Users :size="16" />
-                  <span class="text-xs font-semibold uppercase tracking-wider">Competitors</span>
-                </div>
-                <ChevronDown
-                  :size="16"
-                  class="transition-transform"
-                  :class="{ 'rotate-180': !competitorsExpanded }"
-                />
-              </button>
-              <div v-show="competitorsExpanded" class="mt-1 space-y-0.5">
-                <div
-                  v-for="competitor in competitors"
-                  :key="competitor.id"
-                  class="flex items-center justify-between px-3 py-2 text-secondary hover:bg-surface-hover hover:text-primary rounded-lg transition-all cursor-pointer"
-                >
-                  <span class="text-sm truncate">{{ competitor.name }}</span>
-                  <span class="text-xs text-muted">{{ competitor.mentions }}</span>
-                </div>
-                <button
-                  class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-secondary hover:bg-surface-hover hover:text-primary transition-all text-left"
-                >
-                  <Plus :size="16" />
-                  <span class="text-sm">Add Competitor</span>
-                </button>
-              </div>
-            </div>
-
             <!-- Tracking section -->
-            <div>
+            <div class="font-mono">
               <button
                 @click="toggleTracking"
                 class="w-full flex items-center justify-between px-3 py-2 text-muted hover:text-primary transition-colors"
               >
                 <div class="flex items-center gap-2">
                   <TrendingUp :size="16" />
-                  <span class="text-xs font-semibold uppercase tracking-wider">Tracking</span>
+                  <span class="text-[11px] font-semibold uppercase tracking-wide">Tracking</span>
                 </div>
                 <ChevronDown
                   :size="16"
@@ -661,20 +629,50 @@ const handleClickOutside = (event: MouseEvent) => {
                   :class="{ 'rotate-180': !trackingExpanded }"
                 />
               </button>
-              <div v-show="trackingExpanded" class="mt-1 space-y-0.5">
+              <div v-show="trackingExpanded" class="mt-1 space-y-1">
                 <div
-                  v-for="keyword in trackedKeywords"
-                  :key="keyword.id"
-                  class="flex items-center justify-between px-3 py-2 text-secondary hover:bg-surface-hover hover:text-primary rounded-lg transition-all cursor-pointer"
+                  v-if="trackedAlertsLoading"
+                  class="px-3 py-2 text-xs text-muted"
                 >
-                  <span class="text-sm truncate">{{ keyword.keyword }}</span>
-                  <span
-                    class="text-xs"
-                    :class="keyword.trend.startsWith('+') ? 'text-success' : 'text-error'"
-                  >
-                    {{ keyword.trend }}
-                  </span>
+                  Loading tracking data...
                 </div>
+                <div
+                  v-else-if="trackedAlertsError"
+                  class="px-3 py-2 text-xs text-error"
+                >
+                  Unable to load tracking right now.
+                </div>
+                <div
+                  v-else-if="trackedAlerts.length === 0"
+                  class="px-3 py-2 text-xs text-muted"
+                >
+                  {{ trackingEmptyText }}
+                </div>
+                <template v-else>
+                  <router-link
+                    v-for="item in trackedAlerts"
+                    :key="item.alert_id"
+                    :to="`/app/alerts/${item.alert_id}`"
+                    class="flex items-center justify-between gap-3 px-3 py-2 text-secondary hover:bg-surface-hover hover:text-primary rounded-lg transition-all"
+                    @mouseenter="openTrackingPopover($event, item)"
+                    @mouseleave="scheduleTrackingPopoverClose"
+                  >
+                    <div class="min-w-0 flex-1">
+                      <p class="text-[12px] font-medium truncate">{{ item.alert_name }}</p>
+                    </div>
+                    <div
+                      class="flex items-center gap-1 shrink-0 text-[11px] font-semibold"
+                      :class="getTrendClass(item)"
+                    >
+                      <ArrowUpRight v-if="item.trend_direction === 'up'" :size="12" />
+                      <ArrowDownRight v-else-if="item.trend_direction === 'down'" :size="12" />
+                      <Minus v-else :size="12" />
+                      <span class="tabular-nums">
+                        {{ formatTrendPercent(item.mention_change_pct) }}
+                      </span>
+                    </div>
+                  </router-link>
+                </template>
               </div>
             </div>
           </div>
@@ -702,6 +700,96 @@ const handleClickOutside = (event: MouseEvent) => {
           </button>
         </div>
       </aside>
+    </div>
+
+    <!-- Tracking Popover (Desktop floating panel) -->
+    <div
+      v-if="trackingPopoverVisible && trackingPopoverItem && showLeftSidebar"
+      class="hidden lg:block fixed z-[120] w-[340px] max-h-[70vh] overflow-y-auto rounded-xl border border-secondary bg-elevated p-3.5"
+      :style="trackingPopoverStyle"
+      @mouseenter="keepTrackingPopoverOpen"
+      @mouseleave="scheduleTrackingPopoverClose"
+    >
+      <div class="font-mono">
+        <div class="flex items-start justify-between gap-3 border-b border-secondary pb-2.5">
+          <div class="min-w-0">
+            <p class="text-[12px] uppercase tracking-wide text-muted">Alert Tracking</p>
+            <p class="mt-1 text-[13px] font-semibold text-primary truncate">
+              {{ trackingPopoverItem.alert_name }}
+            </p>
+          </div>
+          <div
+            class="mt-0.5 flex items-center gap-1 text-[11px] font-semibold tabular-nums"
+            :class="getTrendClass(trackingPopoverItem)"
+          >
+            <ArrowUpRight v-if="trackingPopoverItem.trend_direction === 'up'" :size="12" />
+            <ArrowDownRight v-else-if="trackingPopoverItem.trend_direction === 'down'" :size="12" />
+            <Minus v-else :size="12" />
+            <span>{{ formatTrendPercent(trackingPopoverItem.mention_change_pct) }}</span>
+          </div>
+        </div>
+
+        <div class="mt-3 space-y-1.5 text-[11px] text-secondary">
+          <p class="flex items-center justify-between">
+            <span>Mentions (7d)</span>
+            <span class="tabular-nums text-primary">{{ trackingPopoverItem.mention_count_current }}</span>
+          </p>
+          <p class="flex items-center justify-between">
+            <span>Previous window</span>
+            <span class="tabular-nums text-primary">{{ trackingPopoverItem.mention_count_previous }}</span>
+          </p>
+          <p class="flex items-center justify-between">
+            <span>Runs</span>
+            <span class="tabular-nums text-primary">{{ trackingPopoverItem.runs_current }}</span>
+          </p>
+          <p class="flex items-center justify-between">
+            <span>Success rate</span>
+            <span class="tabular-nums text-primary">{{ trackingPopoverItem.run_success_rate.toFixed(0) }}%</span>
+          </p>
+        </div>
+
+        <div class="mt-3 border-t border-secondary pt-2.5">
+          <p class="text-[11px] uppercase tracking-wide text-muted">Keywords</p>
+          <p v-if="trackingPopoverItem.keywords_tracked.length === 0" class="mt-2 text-[11px] text-muted">
+            No parsed keywords found for this alert.
+          </p>
+          <div v-else class="mt-2 space-y-1.5">
+            <p class="text-[11px] text-secondary truncate">
+              {{ trackingPopoverItem.keywords_tracked.join('; ') }}
+            </p>
+
+            <div class="mt-2 space-y-1">
+              <div
+                v-for="keywordStat in trackingPopoverItem.keyword_stats"
+                :key="`${trackingPopoverItem.alert_id}-${keywordStat.keyword}`"
+                class="flex items-center justify-between gap-2 rounded-md px-1 py-1 hover:bg-surface-hover"
+              >
+                <span class="text-[11px] text-primary truncate">{{ keywordStat.keyword }}</span>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="text-[11px] tabular-nums text-muted">{{ keywordStat.hits_current }}</span>
+                  <span
+                    class="text-[11px] font-semibold tabular-nums"
+                    :class="getKeywordTrendClass(keywordStat.trend_direction)"
+                  >
+                    {{ formatTrendPercent(keywordStat.hit_change_pct) }}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-3 border-t border-secondary pt-2.5 text-[11px] text-muted space-y-1">
+          <p class="flex items-center justify-between gap-2">
+            <span>Last run</span>
+            <span class="truncate text-secondary">{{ formatDateTime(trackingPopoverItem.last_run_at) }}</span>
+          </p>
+          <p class="flex items-center justify-between gap-2">
+            <span>Next run</span>
+            <span class="truncate text-secondary">{{ formatDateTime(trackingPopoverItem.next_run_at) }}</span>
+          </p>
+        </div>
+      </div>
     </div>
 
     <!-- SHARED - Main content -->
