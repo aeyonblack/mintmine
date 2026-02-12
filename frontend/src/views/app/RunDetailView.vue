@@ -21,6 +21,10 @@ import { useThreadDetail } from '@/composables/useThreadDetail'
 import { useRunDetail } from '@/composables/useRunDetail'
 import { useCanvasFilters } from '@/stores/canvasFilters'
 import { sortResults, SORT_OPTIONS } from '@/utils/sortResults'
+import {
+  DESKTOP_CANVAS_SPLIT_BREAKPOINT,
+  getCanvasPanelWidthVw,
+} from '@/utils/canvasLayout'
 import type { ThreadSource } from '@/types/thread'
 import { trackResultOpen } from '@/services/engagement'
 
@@ -76,6 +80,13 @@ const canvasFilterStore = useCanvasFilters()
 
 // Window size
 const windowWidth = ref(window.innerWidth)
+const canvasSplitWidth = computed(() => canvasWidth.value)
+const canvasPanelWidth = computed(() =>
+  getCanvasPanelWidthVw(canvasSplitWidth.value, windowWidth.value),
+)
+const isDesktopCanvasSplit = computed(
+  () => canvasOpen.value && windowWidth.value >= DESKTOP_CANVAS_SPLIT_BREAKPOINT,
+)
 
 // Provide run detail state for canvas panel
 provide('searchResults', displayResults)
@@ -258,9 +269,9 @@ watch(canvasOpen, (isOpen) => {
   <!-- Canvas split wrapper -->
   <div
     class="transition-all duration-500 ease-out"
-    :style="canvasOpen && windowWidth >= 1280 ? { marginRight: `${canvasWidth}vw` } : {}"
+    :style="isDesktopCanvasSplit ? { marginRight: `${canvasSplitWidth}vw` } : {}"
   >
-    <AppLayout>
+    <AppLayout :align-content-right="isDesktopCanvasSplit">
       <!-- Breadcrumbs with Canvas Toggle -->
       <template #breadcrumbs>
         <div class="flex items-center justify-between gap-3 flex-1">
@@ -576,7 +587,8 @@ watch(canvasOpen, (isOpen) => {
       v-model:activeTab="activeCanvasTab"
       :open="canvasOpen"
       :window-width="windowWidth"
-      :canvas-width="canvasWidth"
+      :canvas-width="canvasPanelWidth"
+      :split-start-vw="canvasSplitWidth"
       :tabs="canvasTabs"
       :search-sources="displayAlert?.sources ?? []"
       :search-keywords="keywords"

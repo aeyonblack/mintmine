@@ -20,6 +20,11 @@ import { useCanvasFilters } from '@/stores/canvasFilters'
 import { useKeywordAnalytics } from '@/stores/keywordAnalytics'
 import { useSearchState } from '@/stores/searchState'
 import { sortResults, SORT_OPTIONS } from '@/utils/sortResults'
+import {
+  DEFAULT_CANVAS_SPLIT_VW,
+  DESKTOP_CANVAS_SPLIT_BREAKPOINT,
+  getCanvasPanelWidthVw,
+} from '@/utils/canvasLayout'
 import type { SourceId, SearchMode, TimeRange, SearchReach } from '@/types/search'
 import type { AlertCreate } from '@/types/alert'
 import type { ThreadSource } from '@/types/thread'
@@ -304,7 +309,11 @@ watch(() => searchStore.paginatedReviews, (newReviews) => {
 
 // Canvas panel state
 const windowWidth = ref(window.innerWidth)
-const canvasWidth = 50 // Fixed 50% width
+const canvasSplitWidth = DEFAULT_CANVAS_SPLIT_VW
+const canvasWidth = computed(() => getCanvasPanelWidthVw(canvasSplitWidth, windowWidth.value))
+const isDesktopCanvasSplit = computed(
+  () => searchStore.canvasOpen && windowWidth.value >= DESKTOP_CANVAS_SPLIT_BREAKPOINT,
+)
 const canvasTabs = [
   { id: 'trends', label: 'Trends' },
   { id: 'sources', label: 'Sources' },
@@ -642,9 +651,9 @@ watch(() => searchStore.selectedMode, (newMode) => {
 <template>
   <div
     class="transition-all duration-500 ease-out"
-    :style="searchStore.canvasOpen && windowWidth >= 1280 ? { marginRight: `${canvasWidth}vw` } : {}"
+    :style="isDesktopCanvasSplit ? { marginRight: `${canvasSplitWidth}vw` } : {}"
   >
-    <AppLayout>
+    <AppLayout :align-content-right="isDesktopCanvasSplit">
       <!-- Breadcrumbs (always visible) -->
       <template #breadcrumbs>
         <div class="flex items-center gap-1.5 text-sm">
@@ -819,6 +828,7 @@ watch(() => searchStore.selectedMode, (newMode) => {
         :open="searchStore.canvasOpen"
         :window-width="windowWidth"
         :canvas-width="canvasWidth"
+        :split-start-vw="canvasSplitWidth"
         :tabs="canvasTabs"
         :search-sources="searchStore.selectedSources"
         :search-keywords="searchKeywords"

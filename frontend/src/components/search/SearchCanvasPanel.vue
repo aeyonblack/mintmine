@@ -13,20 +13,30 @@ import SourcesTab from '@/components/canvas/SourcesTab.vue'
 import KeywordsTab from '@/components/canvas/KeywordsTab.vue'
 import ThreadDetailView from '@/components/thread/ThreadDetailView.vue'
 import type { ThreadDetail } from '@/types/thread'
+import {
+  DEFAULT_CANVAS_SPLIT_VW,
+  DESKTOP_CANVAS_SPLIT_BREAKPOINT,
+} from '@/utils/canvasLayout'
 
-const props = defineProps<{
-  open: boolean
-  windowWidth: number
-  canvasWidth: number
-  tabs: Array<{ id: string; label: string }>
-  searchSources?: string[]
-  searchKeywords?: string[]
-  // Thread detail props
-  threadDetail?: ThreadDetail | null
-  isThreadViewActive?: boolean
-  isThreadLoading?: boolean
-  threadError?: string | null
-}>()
+const props = withDefaults(
+  defineProps<{
+    open: boolean
+    windowWidth: number
+    canvasWidth: number
+    splitStartVw?: number
+    tabs: Array<{ id: string; label: string }>
+    searchSources?: string[]
+    searchKeywords?: string[]
+    // Thread detail props
+    threadDetail?: ThreadDetail | null
+    isThreadViewActive?: boolean
+    isThreadLoading?: boolean
+    threadError?: string | null
+  }>(),
+  {
+    splitStartVw: DEFAULT_CANVAS_SPLIT_VW,
+  },
+)
 
 const emit = defineEmits<{
   (e: 'close'): void
@@ -53,9 +63,9 @@ provide(
       leave-to-class="opacity-0 translate-x-8"
     >
       <div
-        v-if="props.open && props.windowWidth >= 1280"
-        class="fixed top-0 right-0 h-screen transition-all duration-500 ease-out z-50 p-3"
-        :style="{ width: `${props.canvasWidth}vw` }"
+        v-if="props.open && props.windowWidth >= DESKTOP_CANVAS_SPLIT_BREAKPOINT"
+        class="fixed top-0 h-screen transition-all duration-500 ease-out z-50 p-3"
+        :style="{ left: `${props.splitStartVw}vw`, width: `${props.canvasWidth}vw` }"
       >
         <div
           class="bg-strata-900 rounded-3xl shadow-2xl shadow-black/20 h-full flex flex-col border border-strata-800 overflow-hidden"
@@ -113,7 +123,7 @@ provide(
       leave-to-class="opacity-0 translate-y-full"
     >
       <div
-        v-if="props.open && props.windowWidth < 1280"
+        v-if="props.open && props.windowWidth < DESKTOP_CANVAS_SPLIT_BREAKPOINT"
         class="fixed inset-0 z-50 bg-strata-900 flex flex-col"
       >
         <!-- Thread Detail View (when active) -->

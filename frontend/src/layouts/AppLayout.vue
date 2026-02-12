@@ -34,6 +34,14 @@ import type { AlertTrackingItem } from '@/types/alert'
 const route = useRoute()
 const inboxStore = useInboxStore()
 const LAST_ALERTS_ROUTE_KEY = 'mintmine-last-alerts-route'
+const props = withDefaults(
+  defineProps<{
+    alignContentRight?: boolean
+  }>(),
+  {
+    alignContentRight: false,
+  },
+)
 
 // Sidebar state - persisted in localStorage
 const SIDEBAR_STATE_KEY = 'mintmine-sidebar-state'
@@ -794,7 +802,10 @@ const handleClickOutside = (event: MouseEvent) => {
 
     <!-- SHARED - Main content -->
     <main class="flex-1 overflow-y-auto bg-base scrollbar-hide">
-      <div class="w-full min-h-full px-4 lg:px-8 pb-6 max-w-3xl mx-auto">
+      <div
+        class="w-full min-h-full px-4 lg:px-8 pb-6 max-w-3xl"
+        :class="props.alignContentRight ? 'mx-0 lg:ml-auto lg:mr-0' : 'mx-auto'"
+      >
         <!-- Top bar: Sidebar toggle + Breadcrumbs (sticky) -->
         <div class="hidden lg:flex items-center gap-3 sticky top-0 z-10 bg-base pt-4 pb-3">
           <button
