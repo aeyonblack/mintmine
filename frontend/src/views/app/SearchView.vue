@@ -19,6 +19,7 @@ import { useResultsFilter } from '@/composables/useResultsFilter'
 import { useCanvasFilters } from '@/stores/canvasFilters'
 import { useKeywordAnalytics } from '@/stores/keywordAnalytics'
 import { useSearchState } from '@/stores/searchState'
+import { useAuthStore } from '@/stores/auth'
 import { sortResults, SORT_OPTIONS } from '@/utils/sortResults'
 import {
   DEFAULT_CANVAS_SPLIT_VW,
@@ -42,7 +43,7 @@ import ProductHuntIcon from '@/assets/product-hunt-vertical-logo-red.png'
  */
 
 // User greeting
-const userName = ref('there') // TODO: Replace with actual user name from auth
+const userName = ref('there')
 const greeting = ref('')
 
 const greetings = [
@@ -69,6 +70,7 @@ function pickRandomGreeting(): string {
 
 // Search state store (persists across navigation)
 const searchStore = useSearchState()
+const authStore = useAuthStore()
 
 // Available sources with brand icons
 const availableSources = [
@@ -612,6 +614,7 @@ const scrollToTop = () => {
 
 onMounted(() => {
   window.addEventListener('resize', handleWindowResize)
+  userName.value = authStore.displayName || 'there'
   // Set random greeting on mount
   greeting.value = pickRandomGreeting()
   // Add scroll listener to main element
