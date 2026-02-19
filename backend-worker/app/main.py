@@ -10,10 +10,17 @@ from dotenv import load_dotenv
 load_dotenv(dotenv_path=Path(__file__).resolve().parents[1] / ".env")
 
 from fastapi import FastAPI
+from fastapi import HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
+from app.database import SessionLocal
+from app.lib.auth import authenticate_request, should_require_auth
 from app.lib.env_guard import validate_runtime_env
+from app.lib.user_context import UserContext
+from app.models.user import User
 from app.routers import (
+    auth,
     shopify,
     reddit,
     google_play,
@@ -52,7 +59,51 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+def _is_disabled_user(user_id) -> bool:
+    db = SessionLocal()
+    try:
+        status_row = db.query(User.account_status).filter(User.id == user_id).first()
+        if not status_row:
+            return False
+        account_status = status_row[0]
+        return account_status == "disabled"
+    finally:
+        db.close()
+
+
+@app.middleware("http")
+async def auth_middleware(request: Request, call_next):
+    """
+    Enforce bearer auth on protected /api routes.
+
+    Public health/docs and specific webhook/OAuth callback endpoints remain open.
+    """
+    if not should_require_auth(request):
+        return await call_next(request)
+
+    try:
+        principal = await authenticate_request(request)
+    except HTTPException as exc:
+        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+
+    if request.url.path != "/api/auth/me" and _is_disabled_user(principal.user_id):
+        return JSONResponse(status_code=403, content={"detail": "Account disabled"})
+
+    request.state.auth_principal = principal
+    request.state.user_ctx = UserContext(
+        user_id=principal.user_id,
+        source="supabase_jwt",
+        email=principal.email,
+        full_name=principal.full_name,
+        avatar_url=principal.avatar_url,
+        provider=principal.provider,
+        provider_user_id=principal.provider_user_id,
+    )
+    return await call_next(request)
+
 # Include routers
+app.include_router(auth.router)  # Auth/profile/onboarding
 app.include_router(search.router)  # Unified search endpoint
 app.include_router(reviews.router)  # Paginated review fetching for review mining
 app.include_router(analytics.router)  # Analytics endpoints (keywords, features, etc.)
