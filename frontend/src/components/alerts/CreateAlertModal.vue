@@ -10,6 +10,7 @@ import TelegramIcon from '@/assets/telegram-svgrepo-com.svg'
 import SlackIcon from '@/assets/slack-icon-svgrepo-com.svg'
 import DiscordIcon from '@/assets/discord-svgrepo-com.svg'
 import { getChannelStatus } from '@/services/notifications'
+import { supabase } from '@/services/supabase'
 
 const props = defineProps<{
   open: boolean
@@ -573,6 +574,32 @@ async function loadChannelStatus() {
     channelStatusLoading.value = false
   }
 }
+
+function _shouldAttachAccessToken(url: string) {
+  return /\/api\/(slack|discord)\/connect/.test(url)
+}
+
+function _appendAccessToken(url: string, accessToken: string) {
+  const parsed = new URL(url, window.location.origin)
+  parsed.searchParams.set('access_token', accessToken)
+  if (url.startsWith('http://') || url.startsWith('https://')) {
+    return parsed.toString()
+  }
+  return `${parsed.pathname}${parsed.search}${parsed.hash}`
+}
+
+async function openConnectLink(url: string) {
+  let targetUrl = url
+  if (_shouldAttachAccessToken(url)) {
+    const { data } = await supabase.auth.getSession()
+    const accessToken = data.session?.access_token
+    if (accessToken) {
+      targetUrl = _appendAccessToken(url, accessToken)
+    }
+  }
+
+  window.open(targetUrl, '_blank', 'noopener')
+}
 </script>
 
 <template>
@@ -889,15 +916,14 @@ async function loadChannelStatus() {
                         {{ channel.name }}
                         <span class="text-tertiary font-normal">· Not connected</span>
                       </span>
-                      <a
+                      <button
                         v-if="channel.connectUrl"
-                        :href="channel.connectUrl"
-                        target="_blank"
-                        rel="noopener"
+                        type="button"
+                        @click="openConnectLink(channel.connectUrl)"
                         class="px-3 py-1.5 rounded-lg border border-strata-700 bg-strata-900 text-xs font-semibold text-primary hover:bg-strata-800 transition-colors"
                       >
                         Connect
-                      </a>
+                      </button>
                       <button
                         v-else
                         disabled
