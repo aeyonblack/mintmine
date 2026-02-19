@@ -14,7 +14,6 @@ import {
 import AppLayout from '@/layouts/AppLayout.vue'
 import CreateAlertModal from '@/components/alerts/CreateAlertModal.vue'
 import ToastContainer from '@/components/ui/ToastContainer.vue'
-import StackedSourceIcons from '@/components/ui/StackedSourceIcons.vue'
 import DeliveryChannelIcons from '@/components/ui/DeliveryChannelIcons.vue'
 import { useToast } from '@/composables/useToast'
 import { formatNextAlert } from '@/utils/alerts'
@@ -76,20 +75,21 @@ const filteredAlerts = computed(() => {
 })
 
 // Pagination
-const itemsPerPage = 5
+const PAGE_SIZE_OPTIONS = [5, 10] as const
+const itemsPerPage = ref<(typeof PAGE_SIZE_OPTIONS)[number]>(5)
 const currentPage = ref(1)
 const totalPages = computed(() =>
-  Math.max(1, Math.ceil(filteredAlerts.value.length / itemsPerPage)),
+  Math.max(1, Math.ceil(filteredAlerts.value.length / itemsPerPage.value)),
 )
 const paginatedAlerts = computed(() => {
-  const start = (currentPage.value - 1) * itemsPerPage
-  return filteredAlerts.value.slice(start, start + itemsPerPage)
+  const start = (currentPage.value - 1) * itemsPerPage.value
+  return filteredAlerts.value.slice(start, start + itemsPerPage.value)
 })
 const pageStart = computed(() =>
-  filteredAlerts.value.length === 0 ? 0 : (currentPage.value - 1) * itemsPerPage + 1,
+  filteredAlerts.value.length === 0 ? 0 : (currentPage.value - 1) * itemsPerPage.value + 1,
 )
 const pageEnd = computed(() =>
-  Math.min(currentPage.value * itemsPerPage, filteredAlerts.value.length),
+  Math.min(currentPage.value * itemsPerPage.value, filteredAlerts.value.length),
 )
 
 function goToPage(page: number) {
@@ -105,7 +105,13 @@ function prevPage() {
   goToPage(currentPage.value - 1)
 }
 
-watch([filterTab, searchQuery], () => {
+function handleItemsPerPageChange(size: (typeof PAGE_SIZE_OPTIONS)[number]) {
+  if (itemsPerPage.value === size) return
+  itemsPerPage.value = size
+  currentPage.value = 1
+}
+
+watch([filterTab, searchQuery, itemsPerPage], () => {
   currentPage.value = 1
 })
 
@@ -123,6 +129,7 @@ function persistViewState() {
     filterTab: filterTab.value,
     searchQuery: searchQuery.value,
     currentPage: currentPage.value,
+    itemsPerPage: itemsPerPage.value,
   }
   localStorage.setItem(ALERTS_VIEW_STATE_KEY, JSON.stringify(state))
 }
@@ -136,6 +143,7 @@ function restoreViewState() {
       filterTab?: string
       searchQuery?: string
       currentPage?: number
+      itemsPerPage?: number
     }
 
     const validTabs = new Set(['all', 'active', 'paused', 'once-off'])
@@ -148,12 +156,15 @@ function restoreViewState() {
     if (typeof parsed.currentPage === 'number' && parsed.currentPage > 0) {
       currentPage.value = Math.max(1, Math.floor(parsed.currentPage))
     }
+    if (parsed.itemsPerPage === 5 || parsed.itemsPerPage === 10) {
+      itemsPerPage.value = parsed.itemsPerPage
+    }
   } catch {
     // Ignore malformed persisted state.
   }
 }
 
-watch([filterTab, searchQuery, currentPage], persistViewState)
+watch([filterTab, searchQuery, currentPage, itemsPerPage], persistViewState)
 
 // Stats
 const activeCount = computed(
@@ -553,7 +564,23 @@ function nextRunLabel(alert: Alert): string {
             class="mt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-sm text-[#cbd5e1]"
           >
             <div>Showing {{ pageStart }}–{{ pageEnd }} of {{ filteredAlerts.length }}</div>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 sm:gap-3">
+              <div class="inline-flex items-center gap-2 rounded-lg border border-strata-800 bg-strata-900/70 p-1">
+                <span class="pl-2 pr-1 text-[11px] uppercase tracking-wide text-tertiary">Rows</span>
+                <button
+                  v-for="size in PAGE_SIZE_OPTIONS"
+                  :key="size"
+                  @click="handleItemsPerPageChange(size)"
+                  class="px-2.5 py-1 rounded-md text-xs font-medium transition-all"
+                  :class="
+                    itemsPerPage === size
+                      ? 'bg-strata-800 text-primary'
+                      : 'text-tertiary hover:text-primary'
+                  "
+                >
+                  {{ size }}
+                </button>
+              </div>
               <button
                 @click="prevPage"
                 :disabled="currentPage === 1"
