@@ -70,6 +70,8 @@ develop-eggs/
 downloads/
 eggs/
 lib/
+!backend-worker/app/lib/
+!backend-worker/app/lib/**/*.py
 lib64/
 parts/
 sdist/
