@@ -67,11 +67,13 @@ def init_db():
     from app.models.discord import DiscordLink
     from app.models.inbox import InAppNotification
     from app.models.engagement import EngagementEvent
+    from app.models.user import User, UserIdentity
 
     Base.metadata.create_all(bind=engine)
     _migrate_alert_runs_results()
     _migrate_alerts_discord_enabled()
     _migrate_alerts_once_off_fields()
+    _migrate_users_onboarding_fields()
     print("✅ Database tables created successfully!")
 
 
@@ -146,3 +148,98 @@ def _migrate_alerts_once_off_fields():
             )
             conn.commit()
             print("✅ Migrated: added alerts.trigger_channel column")
+
+
+def _migrate_users_onboarding_fields():
+    """Add users onboarding columns if users table exists from older schema."""
+    from sqlalchemy import text
+
+    with engine.connect() as conn:
+        users_table_exists = conn.execute(
+            text(
+                "SELECT 1 FROM information_schema.tables "
+                "WHERE table_name = 'users'"
+            )
+        ).first()
+        if users_table_exists is None:
+            return
+
+        onboarding_status_row = conn.execute(
+            text(
+                "SELECT 1 FROM information_schema.columns "
+                "WHERE table_name = 'users' AND column_name = 'onboarding_status'"
+            )
+        ).first()
+        if onboarding_status_row is None:
+            conn.execute(
+                text(
+                    "ALTER TABLE users "
+                    "ADD COLUMN onboarding_status VARCHAR(20) NOT NULL DEFAULT 'pending'"
+                )
+            )
+            conn.commit()
+            print("✅ Migrated: added users.onboarding_status column")
+
+        onboarding_step_row = conn.execute(
+            text(
+                "SELECT 1 FROM information_schema.columns "
+                "WHERE table_name = 'users' AND column_name = 'onboarding_step'"
+            )
+        ).first()
+        if onboarding_step_row is None:
+            conn.execute(
+                text(
+                    "ALTER TABLE users "
+                    "ADD COLUMN onboarding_step INTEGER NOT NULL DEFAULT 1"
+                )
+            )
+            conn.commit()
+            print("✅ Migrated: added users.onboarding_step column")
+
+        onboarding_data_row = conn.execute(
+            text(
+                "SELECT 1 FROM information_schema.columns "
+                "WHERE table_name = 'users' AND column_name = 'onboarding_data'"
+            )
+        ).first()
+        if onboarding_data_row is None:
+            conn.execute(
+                text(
+                    "ALTER TABLE users "
+                    "ADD COLUMN onboarding_data JSONB NOT NULL DEFAULT '{}'::jsonb"
+                )
+            )
+            conn.commit()
+            print("✅ Migrated: added users.onboarding_data column")
+
+        onboarding_completed_at_row = conn.execute(
+            text(
+                "SELECT 1 FROM information_schema.columns "
+                "WHERE table_name = 'users' AND column_name = 'onboarding_completed_at'"
+            )
+        ).first()
+        if onboarding_completed_at_row is None:
+            conn.execute(
+                text(
+                    "ALTER TABLE users "
+                    "ADD COLUMN onboarding_completed_at TIMESTAMP WITH TIME ZONE"
+                )
+            )
+            conn.commit()
+            print("✅ Migrated: added users.onboarding_completed_at column")
+
+        account_status_row = conn.execute(
+            text(
+                "SELECT 1 FROM information_schema.columns "
+                "WHERE table_name = 'users' AND column_name = 'account_status'"
+            )
+        ).first()
+        if account_status_row is None:
+            conn.execute(
+                text(
+                    "ALTER TABLE users "
+                    "ADD COLUMN account_status VARCHAR(20) NOT NULL DEFAULT 'active'"
+                )
+            )
+            conn.commit()
+            print("✅ Migrated: added users.account_status column")
