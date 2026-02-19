@@ -6,6 +6,7 @@
 import { API_BASE_URL, DEFAULT_TIMEOUT_MS } from './config'
 import type { ApiError, SearchEvent, RequestOptions } from '@/types/api'
 import { createApiError } from '@/types/api'
+import { supabase } from '@/services/supabase'
 
 // =============================================================================
 // Core Request Methods
@@ -15,14 +16,15 @@ export async function get<T>(
     path: string,
     options: RequestOptions = {}
 ): Promise<T> {
-    const { timeout = DEFAULT_TIMEOUT_MS, signal } = options
+    const { timeout = DEFAULT_TIMEOUT_MS, signal, headers = {} } = options
     const controller = new AbortController()
     const timeoutId = setTimeout(() => controller.abort(), timeout)
 
     try {
+        const requestHeaders = await buildHeaders(headers)
         const response = await fetch(`${API_BASE_URL}${path}`, {
             method: 'GET',
-            headers: { 'Content-Type': 'application/json' },
+            headers: requestHeaders,
             signal: signal || controller.signal,
         })
 
@@ -44,14 +46,15 @@ export async function post<T>(
     body: unknown,
     options: RequestOptions = {}
 ): Promise<T> {
-    const { timeout = DEFAULT_TIMEOUT_MS, signal } = options
+    const { timeout = DEFAULT_TIMEOUT_MS, signal, headers = {} } = options
     const controller = new AbortController()
     const timeoutId = setTimeout(() => controller.abort(), timeout)
 
     try {
+        const requestHeaders = await buildHeaders(headers)
         const response = await fetch(`${API_BASE_URL}${path}`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: requestHeaders,
             body: JSON.stringify(body),
             signal: signal || controller.signal,
         })
@@ -74,14 +77,15 @@ export async function put<T>(
     body: unknown,
     options: RequestOptions = {}
 ): Promise<T> {
-    const { timeout = DEFAULT_TIMEOUT_MS, signal } = options
+    const { timeout = DEFAULT_TIMEOUT_MS, signal, headers = {} } = options
     const controller = new AbortController()
     const timeoutId = setTimeout(() => controller.abort(), timeout)
 
     try {
+        const requestHeaders = await buildHeaders(headers)
         const response = await fetch(`${API_BASE_URL}${path}`, {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
+            headers: requestHeaders,
             body: JSON.stringify(body),
             signal: signal || controller.signal,
         })
@@ -103,14 +107,15 @@ export async function del(
     path: string,
     options: RequestOptions = {}
 ): Promise<void> {
-    const { timeout = DEFAULT_TIMEOUT_MS, signal } = options
+    const { timeout = DEFAULT_TIMEOUT_MS, signal, headers = {} } = options
     const controller = new AbortController()
     const timeoutId = setTimeout(() => controller.abort(), timeout)
 
     try {
+        const requestHeaders = await buildHeaders(headers)
         const response = await fetch(`${API_BASE_URL}${path}`, {
             method: 'DELETE',
-            headers: { 'Content-Type': 'application/json' },
+            headers: requestHeaders,
             signal: signal || controller.signal,
         })
 
@@ -119,6 +124,37 @@ export async function del(
         if (!response.ok) {
             throw await parseErrorResponse(response)
         }
+    } catch (error) {
+        clearTimeout(timeoutId)
+        throw normalizeError(error)
+    }
+}
+
+export async function patch<T>(
+    path: string,
+    body: unknown,
+    options: RequestOptions = {}
+): Promise<T> {
+    const { timeout = DEFAULT_TIMEOUT_MS, signal, headers = {} } = options
+    const controller = new AbortController()
+    const timeoutId = setTimeout(() => controller.abort(), timeout)
+
+    try {
+        const requestHeaders = await buildHeaders(headers)
+        const response = await fetch(`${API_BASE_URL}${path}`, {
+            method: 'PATCH',
+            headers: requestHeaders,
+            body: JSON.stringify(body),
+            signal: signal || controller.signal,
+        })
+
+        clearTimeout(timeoutId)
+
+        if (!response.ok) {
+            throw await parseErrorResponse(response)
+        }
+
+        return await response.json()
     } catch (error) {
         clearTimeout(timeoutId)
         throw normalizeError(error)
@@ -141,12 +177,13 @@ export async function streamPost(
     callbacks: StreamCallbacks,
     options: RequestOptions = {}
 ): Promise<void> {
-    const { signal } = options
+    const { signal, headers = {} } = options
 
     try {
+        const requestHeaders = await buildHeaders(headers)
         const response = await fetch(`${API_BASE_URL}${path}`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: requestHeaders,
             body: JSON.stringify(body),
             signal,
         })
@@ -200,6 +237,21 @@ export async function streamPost(
 // =============================================================================
 // Error Handling
 // =============================================================================
+
+async function buildHeaders(headers: Record<string, string> = {}): Promise<Record<string, string>> {
+    const output: Record<string, string> = {
+        'Content-Type': 'application/json',
+        ...headers,
+    }
+
+    const { data } = await supabase.auth.getSession()
+    const accessToken = data.session?.access_token
+    if (accessToken) {
+        output.Authorization = `Bearer ${accessToken}`
+    }
+
+    return output
+}
 
 async function parseErrorResponse(response: Response): Promise<ApiError> {
     try {
