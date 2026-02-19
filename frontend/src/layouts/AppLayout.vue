@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import {
   PanelLeft,
   X,
@@ -22,6 +22,7 @@ import {
 import LogoSvg from '@/assets/logo_mintmine.svg'
 import GeorgeAvatar from '@/assets/avatars/kathy.svg'
 import { useInboxStore } from '@/stores/inbox'
+import { useAuthStore } from '@/stores/auth'
 import { getAlertTracking } from '@/services/alerts'
 import type { AlertTrackingItem } from '@/types/alert'
 
@@ -32,16 +33,28 @@ import type { AlertTrackingItem } from '@/types/alert'
  */
 
 const route = useRoute()
+const router = useRouter()
 const inboxStore = useInboxStore()
+const authStore = useAuthStore()
 const LAST_ALERTS_ROUTE_KEY = 'mintmine-last-alerts-route'
 const props = withDefaults(
   defineProps<{
     alignContentRight?: boolean
+    contentWidth?: 'default' | 'wide' | 'full'
+    contentInset?: boolean
   }>(),
   {
     alignContentRight: false,
+    contentWidth: 'default',
+    contentInset: true,
   },
 )
+
+const contentWidthClass = computed(() => {
+  if (props.contentWidth === 'wide') return 'max-w-[1400px]'
+  if (props.contentWidth === 'full') return 'max-w-none'
+  return 'max-w-3xl'
+})
 
 // Sidebar state - persisted in localStorage
 const SIDEBAR_STATE_KEY = 'mintmine-sidebar-state'
@@ -53,12 +66,11 @@ const showLeftSidebar = ref(true)
 // Expandable sections state
 const trackingExpanded = ref(false)
 
-// Mock user data
-const user = {
-  name: 'Tanyaradzwa Masvita',
-  email: 'tanyamasvitaog@gmail.com',
+const user = computed(() => ({
+  name: authStore.displayName || 'there',
+  email: authStore.userEmail || '',
   avatar: null,
-}
+}))
 
 // Main navigation items (with routes)
 const mainNavItems = [
@@ -210,10 +222,6 @@ const getNavTarget = (path: string) => {
 // Mobile nav items
 const mobileNavItems = computed(() => mainNavItems)
 
-const toggleMobileSidebar = () => {
-  showMobileSidebar.value = !showMobileSidebar.value
-}
-
 const closeMobileSidebar = () => {
   showMobileSidebar.value = false
 }
@@ -225,15 +233,6 @@ const toggleLeftSidebar = () => {
   }
   // Persist state to localStorage
   localStorage.setItem(SIDEBAR_STATE_KEY, JSON.stringify(showLeftSidebar.value))
-}
-
-const getUserInitials = (name: string) => {
-  return name
-    .split(' ')
-    .map((n) => n[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 2)
 }
 
 // Load persisted state on mount
@@ -318,6 +317,22 @@ const handleClickOutside = (event: MouseEvent) => {
       userMenuOpen.value = false
     }
   }
+}
+
+function openSettings() {
+  userMenuOpen.value = false
+  void router.push('/settings/general')
+}
+
+function openBilling() {
+  userMenuOpen.value = false
+  void router.push('/settings/billing')
+}
+
+async function handleSignOut() {
+  userMenuOpen.value = false
+  await authStore.signOut()
+  await router.push('/login')
 }
 </script>
 
@@ -489,7 +504,7 @@ const handleClickOutside = (event: MouseEvent) => {
         <!-- Menu Items -->
         <div class="py-2">
           <button
-            @click="() => {}"
+            @click="openSettings"
             class="w-full flex items-center gap-3 px-4 py-2.5 text-slate-300 hover:bg-strata-800 hover:text-white transition-all text-left cursor-pointer"
           >
             <Settings :size="18" class="shrink-0" />
@@ -497,7 +512,7 @@ const handleClickOutside = (event: MouseEvent) => {
           </button>
 
           <button
-            @click="() => {}"
+            @click="openBilling"
             class="w-full flex items-center gap-3 px-4 py-2.5 text-slate-300 hover:bg-strata-800 hover:text-white transition-all text-left cursor-pointer"
           >
             <CreditCard :size="18" class="shrink-0" />
@@ -524,7 +539,7 @@ const handleClickOutside = (event: MouseEvent) => {
         <!-- Log Out -->
         <div class="border-t border-strata-700">
           <button
-            @click="() => {}"
+            @click="handleSignOut"
             class="w-full flex items-center gap-3 px-4 py-3 text-red-400 hover:bg-strata-800 hover:text-red-300 transition-all text-left cursor-pointer"
           >
             <LogOut :size="18" class="shrink-0" />
@@ -803,8 +818,8 @@ const handleClickOutside = (event: MouseEvent) => {
     <!-- SHARED - Main content -->
     <main class="flex-1 overflow-y-auto bg-base scrollbar-hide">
       <div
-        class="w-full min-h-full px-4 lg:px-8 pb-6 max-w-3xl"
-        :class="props.alignContentRight ? 'mx-0 lg:ml-auto lg:mr-0' : 'mx-auto'"
+        class="w-full min-h-full px-4 lg:px-8 pb-6"
+        :class="[contentWidthClass, props.alignContentRight ? 'mx-0 lg:ml-auto lg:mr-0' : 'mx-auto']"
       >
         <!-- Top bar: Sidebar toggle + Breadcrumbs (sticky) -->
         <div class="hidden lg:flex items-center gap-3 sticky top-0 z-10 bg-base pt-4 pb-3">
@@ -820,7 +835,7 @@ const handleClickOutside = (event: MouseEvent) => {
         </div>
 
         <!-- Content (indented to align with breadcrumb text) -->
-        <div class="lg:pl-12">
+        <div :class="props.contentInset ? 'lg:pl-12' : ''">
           <slot name="page-header"></slot>
           <slot></slot>
         </div>
