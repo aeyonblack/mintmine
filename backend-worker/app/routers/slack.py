@@ -12,6 +12,7 @@ import os
 import hmac
 import hashlib
 import base64
+import uuid
 import httpx
 
 from app.database import SessionLocal
@@ -44,32 +45,36 @@ def _get_redirect_uri() -> str:
 
 def _build_state(user_id: str) -> str:
     secret = os.getenv("SLACK_OAUTH_STATE_SECRET")
-    if not secret:
-        return "mintmine"
     ts = str(int(datetime.utcnow().timestamp()))
     msg = f"{user_id}:{ts}"
-    sig = hmac.new(secret.encode(), msg.encode(), hashlib.sha256).hexdigest()
+    if secret:
+        sig = hmac.new(secret.encode(), msg.encode(), hashlib.sha256).hexdigest()
+    else:
+        # Development fallback when signature secret is not configured.
+        sig = "nosig"
     payload = f"{msg}:{sig}".encode()
     return base64.urlsafe_b64encode(payload).decode()
 
 
-def _verify_state(state: str, user_id: str) -> bool:
+def _resolve_user_id_from_state(state: str) -> uuid.UUID | None:
     secret = os.getenv("SLACK_OAUTH_STATE_SECRET")
-    if not secret:
-        return True
     try:
         decoded = base64.urlsafe_b64decode(state.encode()).decode()
         parts = decoded.split(":")
         if len(parts) != 3:
-            return False
+            return None
         state_user, ts, sig = parts
-        if state_user != user_id:
-            return False
-        msg = f"{state_user}:{ts}"
-        expected = hmac.new(secret.encode(), msg.encode(), hashlib.sha256).hexdigest()
-        return hmac.compare_digest(sig, expected)
+        if secret:
+            msg = f"{state_user}:{ts}"
+            expected = hmac.new(secret.encode(), msg.encode(), hashlib.sha256).hexdigest()
+            if not hmac.compare_digest(sig, expected):
+                return None
+        elif sig != "nosig":
+            return None
+
+        return uuid.UUID(state_user)
     except Exception:
-        return False
+        return None
 
 
 @router.get("/connect")
@@ -100,7 +105,6 @@ async def slack_oauth_callback(
     state: str | None = Query(default=None),
     error: str | None = Query(default=None),
 ):
-    user_ctx = resolve_user_context(request)
     if error:
         return HTMLResponse(
             content=f"<h3>Slack connection failed</h3><p>{error}</p>",
@@ -110,7 +114,11 @@ async def slack_oauth_callback(
     if not code:
         raise HTTPException(status_code=400, detail="Missing code")
 
-    if state and not _verify_state(state, str(user_ctx.user_id)):
+    if not state:
+        raise HTTPException(status_code=400, detail="Missing OAuth state")
+
+    state_user_id = _resolve_user_id_from_state(state)
+    if state_user_id is None:
         raise HTTPException(status_code=400, detail="Invalid OAuth state")
 
     client_id = os.getenv("SLACK_CLIENT_ID")
@@ -148,7 +156,7 @@ async def slack_oauth_callback(
     try:
         link = upsert_link(
             db,
-            user_id=user_ctx.user_id,
+            user_id=state_user_id,
             team_id=team.get("id"),
             team_name=team.get("name"),
             bot_token=bot_token,
@@ -159,7 +167,7 @@ async def slack_oauth_callback(
         )
         create_notification(
             db,
-            user_id=user_ctx.user_id,
+            user_id=state_user_id,
             notification_type="channel_linked",
             title="Slack workspace linked",
             message=(
