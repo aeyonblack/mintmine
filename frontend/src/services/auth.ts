@@ -1,0 +1,38 @@
+import { get, patch, post } from '@/services/api/client'
+
+export interface AppAuthUser {
+  id: string
+  email: string | null
+  full_name: string | null
+  avatar_url: string | null
+  account_status: 'active' | 'disabled' | string
+  onboarding_status: 'pending' | 'completed' | string
+  onboarding_step: number
+  onboarding_data: Record<string, unknown>
+  onboarding_completed_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+interface UserWrapper {
+  ok: boolean
+  user: AppAuthUser
+}
+
+export function getAuthMe(): Promise<AppAuthUser> {
+  return get<AppAuthUser>('/api/auth/me')
+}
+
+export async function updateOnboarding(payload: {
+  onboarding_step?: number
+  full_name?: string
+  onboarding_data?: Record<string, unknown>
+}): Promise<AppAuthUser> {
+  const response = await patch<UserWrapper>('/api/auth/onboarding', payload)
+  return response.user
+}
+
+export async function completeOnboarding(): Promise<AppAuthUser> {
+  const response = await post<UserWrapper>('/api/auth/onboarding/complete', {})
+  return response.user
+}
