@@ -29,18 +29,19 @@ const unreadCount = computed(() => inboxStore.unreadCount)
 const loading = computed(() => inboxStore.loading)
 const statusFilter = computed(() => inboxStore.filterStatus)
 
-const ITEMS_PER_PAGE = 5
+const PAGE_SIZE_OPTIONS = [5, 10] as const
+const itemsPerPage = ref<(typeof PAGE_SIZE_OPTIONS)[number]>(5)
 const currentPage = ref(1)
 const openMenuId = ref<string | null>(null)
 const menuPositions = ref<Record<string, { top: number; left: number }>>({})
 
-const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / ITEMS_PER_PAGE)))
+const totalPages = computed(() => Math.max(1, Math.ceil(totalCount.value / itemsPerPage.value)))
 const pageStart = computed(() =>
-  totalCount.value === 0 ? 0 : (currentPage.value - 1) * ITEMS_PER_PAGE + 1,
+  totalCount.value === 0 ? 0 : (currentPage.value - 1) * itemsPerPage.value + 1,
 )
 const pageEnd = computed(() => {
   if (totalCount.value === 0) return 0
-  const endByPage = (currentPage.value - 1) * ITEMS_PER_PAGE + notifications.value.length
+  const endByPage = (currentPage.value - 1) * itemsPerPage.value + notifications.value.length
   return Math.min(endByPage, totalCount.value)
 })
 
@@ -149,25 +150,33 @@ function clampPage(page: number): number {
 async function refresh() {
   currentPage.value = clampPage(currentPage.value)
   const status = inboxStore.filterStatus
-  const offset = (currentPage.value - 1) * ITEMS_PER_PAGE
+  const offset = (currentPage.value - 1) * itemsPerPage.value
 
   await inboxStore.refresh({
     status,
     type: null,
-    limit: ITEMS_PER_PAGE,
+    limit: itemsPerPage.value,
     offset,
   })
 
   if (currentPage.value > totalPages.value) {
     currentPage.value = totalPages.value
-    const adjustedOffset = (currentPage.value - 1) * ITEMS_PER_PAGE
+    const adjustedOffset = (currentPage.value - 1) * itemsPerPage.value
     await inboxStore.refresh({
       status,
       type: null,
-      limit: ITEMS_PER_PAGE,
+      limit: itemsPerPage.value,
       offset: adjustedOffset,
     })
   }
+}
+
+async function handleItemsPerPageChange(size: (typeof PAGE_SIZE_OPTIONS)[number]) {
+  if (itemsPerPage.value === size) return
+  itemsPerPage.value = size
+  currentPage.value = 1
+  openMenuId.value = null
+  await refresh()
 }
 
 async function handleFilterStatus(status: 'all' | 'unread') {
@@ -530,7 +539,23 @@ onBeforeUnmount(() => {
           class="mt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-sm text-[#cbd5e1]"
         >
           <div>Showing {{ pageStart }}–{{ pageEnd }} of {{ totalCount }}</div>
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 sm:gap-3">
+            <div class="inline-flex items-center gap-2 rounded-lg border border-strata-800 bg-strata-900/70 p-1">
+              <span class="pl-2 pr-1 text-[11px] uppercase tracking-wide text-tertiary">Rows</span>
+              <button
+                v-for="size in PAGE_SIZE_OPTIONS"
+                :key="size"
+                @click="handleItemsPerPageChange(size)"
+                class="px-2.5 py-1 rounded-md text-xs font-medium transition-all"
+                :class="
+                  itemsPerPage === size
+                    ? 'bg-strata-800 text-primary'
+                    : 'text-tertiary hover:text-primary'
+                "
+              >
+                {{ size }}
+              </button>
+            </div>
             <button
               @click="prevPage"
               :disabled="currentPage === 1"
