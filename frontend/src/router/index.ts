@@ -1,11 +1,30 @@
 import { createRouter, createWebHistory } from 'vue-router'
+
 import LandingView from '../views/landing/LandingView.vue'
 import { trackEngagementEvent } from '@/services/engagement'
+import { useAuthStore } from '@/stores/auth'
+
+export type AuthRouteType = 'public' | 'public-only' | 'auth-required' | 'onboarding-only'
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    auth?: AuthRouteType
+  }
+}
 
 declare global {
   interface Window {
     gtag?: (...args: unknown[]) => void
   }
+}
+
+function sanitizeNextPath(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  if (!trimmed.startsWith('/')) return null
+  if (trimmed.startsWith('//')) return null
+  if (trimmed.includes('://')) return null
+  return trimmed
 }
 
 const router = createRouter({
@@ -15,81 +34,236 @@ const router = createRouter({
       path: '/',
       name: 'landing',
       component: LandingView,
+      meta: { auth: 'public' },
+    },
+    {
+      path: '/login',
+      name: 'login',
+      component: () => import('../views/auth/LoginView.vue'),
+      meta: { auth: 'public-only' },
+    },
+    {
+      path: '/auth/callback',
+      name: 'auth-callback',
+      component: () => import('../views/auth/AuthCallbackView.vue'),
+      meta: { auth: 'public' },
+    },
+    {
+      path: '/onboarding',
+      name: 'onboarding',
+      component: () => import('../views/auth/OnboardingView.vue'),
+      meta: { auth: 'onboarding-only' },
     },
     {
       path: '/app',
       redirect: '/app/search',
+      meta: { auth: 'auth-required' },
     },
     {
       path: '/app/search',
       name: 'app-search',
       component: () => import('../views/app/SearchView.vue'),
+      meta: { auth: 'auth-required' },
     },
     {
       path: '/app/alerts',
       name: 'app-alerts',
       component: () => import('../views/app/AlertsView.vue'),
+      meta: { auth: 'auth-required' },
     },
     {
       path: '/app/alerts/:id',
       name: 'app-alert-detail',
       component: () => import('../views/app/AlertDetailView.vue'),
       props: true,
+      meta: { auth: 'auth-required' },
     },
     {
       path: '/app/alerts/:alertId/runs/:runId',
       name: 'app-run-detail',
       component: () => import('../views/app/RunDetailView.vue'),
       props: true,
+      meta: { auth: 'auth-required' },
     },
     {
       path: '/app/inbox',
       name: 'app-inbox',
       component: () => import('../views/app/InboxView.vue'),
+      meta: { auth: 'auth-required' },
     },
     {
       path: '/app/library',
       name: 'app-library',
       component: () => import('../views/app/LibraryView.vue'),
+      meta: { auth: 'auth-required' },
     },
     {
       path: '/app/engagement',
       name: 'app-engagement',
       component: () => import('../views/app/EngagementView.vue'),
+      meta: { auth: 'auth-required' },
+    },
+    {
+      path: '/settings',
+      component: () => import('../views/app/settings/SettingsLayoutView.vue'),
+      meta: { auth: 'auth-required' },
+      children: [
+        {
+          path: '',
+          redirect: '/settings/general',
+        },
+        {
+          path: 'general',
+          name: 'settings-general',
+          component: () => import('../views/app/settings/GeneralSettingsView.vue'),
+          meta: { auth: 'auth-required' },
+        },
+        {
+          path: 'account',
+          name: 'settings-account',
+          component: () => import('../views/app/settings/AccountSettingsView.vue'),
+          meta: { auth: 'auth-required' },
+        },
+        {
+          path: 'privacy',
+          name: 'settings-privacy',
+          component: () => import('../views/app/settings/PrivacySettingsView.vue'),
+          meta: { auth: 'auth-required' },
+        },
+        {
+          path: 'billing',
+          name: 'settings-billing',
+          component: () => import('../views/app/settings/BillingSettingsView.vue'),
+          meta: { auth: 'auth-required' },
+        },
+        {
+          path: 'capabilities',
+          redirect: '/settings/general',
+        },
+        {
+          path: 'connectors',
+          name: 'settings-connectors',
+          component: () => import('../views/app/settings/ConnectorsSettingsView.vue'),
+          meta: { auth: 'auth-required' },
+        },
+        {
+          path: 'claude-code',
+          redirect: '/settings/general',
+        },
+      ],
     },
     {
       path: '/blog',
       name: 'blog',
       component: () => import('../views/blog/BlogIndexView.vue'),
+      meta: { auth: 'public' },
     },
     {
       path: '/blog/:slug',
       name: 'blog-post',
       component: () => import('../views/blog/BlogPostView.vue'),
       props: true,
+      meta: { auth: 'public' },
     },
     {
       path: '/privacy',
       name: 'privacy',
       component: () => import('../views/landing/PrivacyView.vue'),
+      meta: { auth: 'public' },
     },
     {
       path: '/terms',
       name: 'terms',
       component: () => import('../views/landing/TermsView.vue'),
+      meta: { auth: 'public' },
     },
     {
       path: '/refund',
       name: 'refund',
       component: () => import('../views/landing/RefundView.vue'),
+      meta: { auth: 'public' },
     },
   ],
-  scrollBehavior(to, from, savedPosition) {
+  scrollBehavior(_to, _from, savedPosition) {
     if (savedPosition) {
       return savedPosition
     }
     return { top: 0 }
   },
+})
+
+router.beforeEach(async (to) => {
+  const authStore = useAuthStore()
+  if (!authStore.isReady) {
+    await authStore.initialize()
+  }
+
+  const authMode: AuthRouteType = (to.meta.auth as AuthRouteType) || 'public'
+
+  if (authMode === 'public-only') {
+    if (!authStore.isAuthenticated) {
+      return true
+    }
+
+    try {
+      await authStore.ensureAppUser()
+    } catch {
+      await authStore.signOut()
+      return true
+    }
+
+    if (authStore.isDisabled) {
+      await authStore.signOut()
+      return { path: '/login', query: { error: 'access_denied' } }
+    }
+
+    if (authStore.needsOnboarding) {
+      return { path: '/onboarding' }
+    }
+
+    const nextPath = sanitizeNextPath(to.query.next)
+    return nextPath || '/app/search'
+  }
+
+  if (authMode === 'auth-required' || authMode === 'onboarding-only') {
+    if (!authStore.isAuthenticated) {
+      return {
+        path: '/login',
+        query: { next: to.fullPath },
+      }
+    }
+
+    try {
+      await authStore.ensureAppUser()
+    } catch {
+      await authStore.signOut()
+      return {
+        path: '/login',
+        query: { next: to.fullPath },
+      }
+    }
+
+    if (authStore.isDisabled) {
+      await authStore.signOut()
+      return { path: '/login', query: { error: 'access_denied' } }
+    }
+
+    if (authMode === 'onboarding-only') {
+      if (!authStore.needsOnboarding) {
+        return '/app/search'
+      }
+      return true
+    }
+
+    if (authStore.needsOnboarding) {
+      return {
+        path: '/onboarding',
+        query: { next: to.fullPath },
+      }
+    }
+  }
+
+  return true
 })
 
 // Track page views for SPA navigation
@@ -100,7 +274,7 @@ router.afterEach((to) => {
     })
   }
 
-  if (to.path.startsWith('/app')) {
+  if (to.path.startsWith('/app') || to.path.startsWith('/settings')) {
     trackEngagementEvent({
       event_name: 'ui.page_view',
       source: 'web',
