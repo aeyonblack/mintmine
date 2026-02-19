@@ -16,7 +16,6 @@ import time
 import uuid
 
 from app.database import SessionLocal
-from app.lib.user_context import resolve_user_context
 from app.models.alert import Alert
 from app.services.alerts.on_demand import RunOnceInput, create_and_execute_once_off
 from app.services.telegram.client import TelegramClient
@@ -29,7 +28,17 @@ from app.services.inbox.service import create_notification
 router = APIRouter(prefix="/api/telegram", tags=["telegram"])
 logger = logging.getLogger(__name__)
 
-DEFAULT_USER_ID = resolve_user_context().user_id
+
+def _parse_default_telegram_user_id() -> uuid.UUID:
+    raw = os.getenv("TELEGRAM_DEFAULT_USER_ID", "00000000-0000-0000-0000-000000000000")
+    try:
+        return uuid.UUID(raw)
+    except ValueError:
+        logger.warning("Invalid TELEGRAM_DEFAULT_USER_ID configured, falling back to zero UUID")
+        return uuid.UUID("00000000-0000-0000-0000-000000000000")
+
+
+DEFAULT_USER_ID = _parse_default_telegram_user_id()
 APP_URL = os.getenv("APP_URL", "https://mintmine.dev")
 RUN_SOURCE_ORDER = ["reddit", "hackernews", "producthunt"]
 RUN_SOURCE_LABELS = {
