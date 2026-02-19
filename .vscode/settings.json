@@ -1,0 +1,26 @@
+{
+  "python.defaultInterpreterPath": "${workspaceFolder}/backend-worker/venv/bin/python",
+  "python.envFile": "${workspaceFolder}/backend-worker/.env",
+  "python.autoComplete.extraPaths": [
+    "${workspaceFolder}/backend-worker"
+  ],
+  "python.analysis.extraPaths": [
+    "${workspaceFolder}/backend-worker"
+  ],
+  "python.analysis.include": [
+    "backend-worker/app",
+    "backend-worker/tests",
+    "backend-worker/test_*.py"
+  ],
+  "python.analysis.typeCheckingMode": "basic",
+  "python.analysis.diagnosticSeverityOverrides": {
+    "reportMissingTypeStubs": "none"
+  },
+  "pylint.cwd": "${workspaceFolder}/backend-worker",
+  "python.analysis.exclude": [
+    "**/.git",
+    "**/__pycache__",
+    "**/venv",
+    "**/.venv"
+  ]
+}
