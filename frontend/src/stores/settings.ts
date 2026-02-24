@@ -18,6 +18,7 @@ const DEFAULT_PROFILE: SettingsProfile = {
   preferredName: 'Tanya',
   workFunction: '',
   personalPreferences: '',
+  avatar: null,
 }
 
 const DEFAULT_PRIVACY: SettingsPrivacy = {
