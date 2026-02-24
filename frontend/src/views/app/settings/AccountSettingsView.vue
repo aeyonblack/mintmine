@@ -1,23 +1,65 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { Copy, LogOut, ShieldAlert } from 'lucide-vue-next'
 import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
+import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
 import { useToast } from '@/composables/useToast'
 
 const settingsStore = useSettingsStore()
-const { info: showInfoToast, success: showSuccessToast } = useToast()
+const authStore = useAuthStore()
+const router = useRouter()
+const { error: showErrorToast, success: showSuccessToast } = useToast()
+const isLoggingOutAll = ref(false)
+const isDeletingAccount = ref(false)
+const deleteConfirmation = ref('')
+const canDeleteAccount = computed(() => deleteConfirmation.value.trim().toUpperCase() === 'DELETE')
 
 async function copyOrganizationId() {
   await navigator.clipboard.writeText(settingsStore.accountOrganizationId)
   showSuccessToast('Copied', 'Organization ID copied to clipboard')
 }
 
-function handleLogoutAll() {
-  showInfoToast('Coming soon', 'Auth session management will be wired in a follow-up pass')
+async function handleLogoutAll() {
+  if (isLoggingOutAll.value) return
+  isLoggingOutAll.value = true
+  try {
+    await authStore.signOut('global')
+    await router.replace('/login')
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unable to log out from all devices'
+    showErrorToast('Logout failed', message)
+  } finally {
+    isLoggingOutAll.value = false
+  }
 }
 
-function handleDeleteAccount() {
-  showInfoToast('Coming soon', 'Account deletion will be enabled after auth flow is finalized')
+async function handleDeleteAccount() {
+  if (isDeletingAccount.value) return
+  if (!canDeleteAccount.value) {
+    showErrorToast('Confirmation required', 'Type DELETE to confirm account deletion.')
+    return
+  }
+
+  isDeletingAccount.value = true
+  try {
+    const result = await authStore.deleteAccount(deleteConfirmation.value)
+    if (result.auth_user_deleted) {
+      showSuccessToast('Account deleted', 'Your account and associated data were removed.')
+    } else {
+      showSuccessToast(
+        'Account disabled',
+        'Your local data was removed and account access was disabled.',
+      )
+    }
+    await router.replace('/')
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unable to delete account'
+    showErrorToast('Delete failed', message)
+  } finally {
+    isDeletingAccount.value = false
+  }
 }
 </script>
 
@@ -36,24 +78,35 @@ function handleDeleteAccount() {
         </div>
         <button
           class="px-3.5 py-2 rounded-lg border border-secondary text-sm text-primary hover:bg-surface-hover transition-colors inline-flex items-center gap-2"
+          :disabled="isLoggingOutAll"
           @click="handleLogoutAll"
         >
           <LogOut :size="16" />
-          <span>Log out</span>
+          <span>{{ isLoggingOutAll ? 'Logging out...' : 'Log out' }}</span>
         </button>
       </div>
 
       <div class="px-5 lg:px-6 py-4 border-b border-secondary flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
           <p class="text-base font-medium text-primary">Delete account</p>
-          <p class="text-sm text-secondary">Permanently remove your MintMine account and data.</p>
+          <p class="text-sm text-secondary">
+            Permanently remove your MintMine account and data. Type <code>DELETE</code> to confirm.
+          </p>
+          <input
+            v-model="deleteConfirmation"
+            type="text"
+            autocomplete="off"
+            class="mt-3 w-full max-w-xs rounded-lg border border-secondary bg-container px-3 py-2 text-sm text-primary outline-none transition focus:border-strata-500"
+            placeholder="Type DELETE"
+          />
         </div>
         <button
           class="px-3.5 py-2 rounded-lg border border-error-muted text-sm text-error hover:bg-error/10 transition-colors inline-flex items-center gap-2"
+          :disabled="isDeletingAccount || !canDeleteAccount"
           @click="handleDeleteAccount"
         >
           <ShieldAlert :size="16" />
-          <span>Delete account</span>
+          <span>{{ isDeletingAccount ? 'Deleting...' : 'Delete account' }}</span>
         </button>
       </div>
 
