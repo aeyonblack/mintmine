@@ -19,6 +19,12 @@ interface UserWrapper {
   user: AppAuthUser
 }
 
+export interface DeleteAccountResult {
+  ok: boolean
+  auth_user_deleted: boolean
+  mode: 'hard_deleted' | 'disabled_local_only' | string
+}
+
 export function getAuthMe(): Promise<AppAuthUser> {
   return get<AppAuthUser>('/api/auth/me')
 }
@@ -35,4 +41,8 @@ export async function updateOnboarding(payload: {
 export async function completeOnboarding(): Promise<AppAuthUser> {
   const response = await post<UserWrapper>('/api/auth/onboarding/complete', {})
   return response.user
+}
+
+export async function deleteAccount(confirmation: string): Promise<DeleteAccountResult> {
+  return post<DeleteAccountResult>('/api/auth/delete-account', { confirmation })
 }
