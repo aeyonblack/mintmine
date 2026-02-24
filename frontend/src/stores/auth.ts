@@ -5,10 +5,21 @@ import type { Session, User } from '@supabase/supabase-js'
 import { supabase } from '@/services/supabase'
 import {
   completeOnboarding,
+  deleteAccount as deleteAccountRequest,
+  type DeleteAccountResult,
   getAuthMe,
   type AppAuthUser,
   updateOnboarding,
 } from '@/services/auth'
+
+type SignOutScope = 'global' | 'local' | 'others'
+
+const CLIENT_STORAGE_KEYS = [
+  'mintmine-last-alerts-route',
+  'mintmine-sidebar-state',
+  'mintmine-tracking-expanded',
+  'mintmine-settings-state',
+]
 
 export const useAuthStore = defineStore('auth', () => {
   const isReady = ref(false)
@@ -44,6 +55,13 @@ export const useAuthStore = defineStore('auth', () => {
     authUser.value = nextSession?.user ?? null
     if (!nextSession) {
       appUser.value = null
+    }
+  }
+
+  function clearClientState() {
+    if (typeof window === 'undefined') return
+    for (const key of CLIENT_STORAGE_KEYS) {
+      localStorage.removeItem(key)
     }
   }
 
@@ -159,10 +177,24 @@ export const useAuthStore = defineStore('auth', () => {
     return user
   }
 
-  async function signOut() {
-    await supabase.auth.signOut()
+  async function signOut(scope: SignOutScope = 'local') {
+    await supabase.auth.signOut({ scope })
     setSessionState(null)
     appUser.value = null
+    clearClientState()
+  }
+
+  async function deleteAccount(confirmation: string): Promise<DeleteAccountResult> {
+    const result = await deleteAccountRequest(confirmation)
+    try {
+      await supabase.auth.signOut({ scope: 'global' })
+    } catch {
+      // Backend has already processed deletion; proceed with local cleanup.
+    }
+    setSessionState(null)
+    appUser.value = null
+    clearClientState()
+    return result
   }
 
   return {
@@ -184,5 +216,6 @@ export const useAuthStore = defineStore('auth', () => {
     saveOnboardingProgress,
     finishOnboarding,
     signOut,
+    deleteAccount,
   }
 })
