@@ -18,6 +18,7 @@ export interface SettingsProfile {
   preferredName: string
   workFunction: string
   personalPreferences: string
+  avatar: string | null
 }
 
 export interface SettingsPrivacy {
