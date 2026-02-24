@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+import hmac
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -13,6 +14,7 @@ from app.database import get_db
 from app.lib.auth import AuthPrincipal
 from app.lib.user_context import resolve_user_context
 from app.models.user import User
+from app.services.auth.account_lifecycle import delete_user_account
 from app.services.auth.provisioning import (
     complete_onboarding,
     get_user_by_id,
@@ -21,6 +23,7 @@ from app.services.auth.provisioning import (
 )
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+DELETE_ACCOUNT_CONFIRMATION_TEXT = "DELETE"
 
 
 class AuthMeResponse(BaseModel):
@@ -55,6 +58,16 @@ class OnboardingCompleteResponse(BaseModel):
 class OnboardingUpdateResponse(BaseModel):
     ok: bool
     user: AuthMeResponse
+
+
+class DeleteAccountRequest(BaseModel):
+    confirmation: str = Field(..., min_length=3, max_length=64)
+
+
+class DeleteAccountResponse(BaseModel):
+    ok: bool
+    auth_user_deleted: bool
+    mode: str
 
 
 def _get_principal_from_request(request: Request) -> AuthPrincipal:
@@ -117,3 +130,18 @@ async def post_onboarding_complete(request: Request, db: Session = Depends(get_d
     user = _get_user_or_404(db, request)
     user = complete_onboarding(db, user)
     return {"ok": True, "user": _user_to_response(user)}
+
+
+@router.post("/delete-account", response_model=DeleteAccountResponse)
+async def post_delete_account(
+    payload: DeleteAccountRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    principal = _get_principal_from_request(request)
+    confirmation = payload.confirmation.strip().upper()
+    if not hmac.compare_digest(confirmation, DELETE_ACCOUNT_CONFIRMATION_TEXT):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid deletion confirmation")
+
+    result = await delete_user_account(db, principal.user_id)
+    return {"ok": True, "auth_user_deleted": result.auth_user_deleted, "mode": result.mode}
