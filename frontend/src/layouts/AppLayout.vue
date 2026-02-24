@@ -20,7 +20,8 @@ import {
   Minus,
 } from 'lucide-vue-next'
 import LogoSvg from '@/assets/logo_mintmine.svg'
-import GeorgeAvatar from '@/assets/avatars/kathy.svg'
+import { getAvatarUrl } from '@/utils/avatars'
+import { useSettingsStore } from '@/stores/settings'
 import { useInboxStore } from '@/stores/inbox'
 import { useAuthStore } from '@/stores/auth'
 import { getAlertTracking } from '@/services/alerts'
@@ -66,11 +67,17 @@ const showLeftSidebar = ref(true)
 // Expandable sections state
 const trackingExpanded = ref(false)
 
-const user = computed(() => ({
-  name: authStore.displayName || 'there',
-  email: authStore.userEmail || '',
-  avatar: null,
-}))
+const settingsStore = useSettingsStore()
+
+const user = computed(() => {
+  const profileName = settingsStore.profile.fullName || authStore.displayName || 'there'
+  return {
+    name: profileName,
+    email: authStore.userEmail || '',
+    avatarUrl: getAvatarUrl(settingsStore.profile.avatar),
+    initials: profileName.slice(0, 1).toUpperCase() || 'M',
+  }
+})
 
 // Main navigation items (with routes)
 const mainNavItems = [
@@ -416,22 +423,13 @@ async function handleSignOut() {
             />
           </button>
           <div v-show="trackingExpanded" class="mt-1 space-y-1">
-            <div
-              v-if="trackedAlertsLoading"
-              class="px-3 py-2 text-xs text-muted"
-            >
+            <div v-if="trackedAlertsLoading" class="px-3 py-2 text-xs text-muted">
               Loading tracking data...
             </div>
-            <div
-              v-else-if="trackedAlertsError"
-              class="px-3 py-2 text-xs text-error"
-            >
+            <div v-else-if="trackedAlertsError" class="px-3 py-2 text-xs text-error">
               Unable to load tracking right now.
             </div>
-            <div
-              v-else-if="trackedAlerts.length === 0"
-              class="px-3 py-2 text-xs text-muted"
-            >
+            <div v-else-if="trackedAlerts.length === 0" class="px-3 py-2 text-xs text-muted">
               {{ trackingEmptyText }}
             </div>
             <template v-else>
@@ -444,7 +442,10 @@ async function handleSignOut() {
                 <div class="min-w-0 flex-1">
                   <p class="text-[12px] font-medium truncate">{{ item.alert_name }}</p>
                 </div>
-                <div class="flex items-center gap-1 shrink-0 text-[11px] font-semibold" :class="getTrendClass(item)">
+                <div
+                  class="flex items-center gap-1 shrink-0 text-[11px] font-semibold"
+                  :class="getTrendClass(item)"
+                >
                   <ArrowUpRight v-if="item.trend_direction === 'up'" :size="12" />
                   <ArrowDownRight v-else-if="item.trend_direction === 'down'" :size="12" />
                   <Minus v-else :size="12" />
@@ -464,7 +465,15 @@ async function handleSignOut() {
           <div
             class="w-10 h-10 rounded-full bg-strata-700/50 border border-strata-600/50 flex items-center justify-center overflow-hidden"
           >
-            <img :src="GeorgeAvatar" alt="User avatar" class="w-full h-full object-cover" />
+            <img
+              v-if="user.avatarUrl"
+              :src="user.avatarUrl"
+              alt="User avatar"
+              class="w-full h-full object-cover"
+            />
+            <span v-else class="text-sm font-bold text-[var(--text-primary)]">{{
+              user.initials
+            }}</span>
           </div>
           <div class="flex-1">
             <p class="text-sm font-medium text-primary">{{ user.name }}</p>
@@ -493,7 +502,15 @@ async function handleSignOut() {
           <div
             class="w-12 h-12 rounded-full bg-strata-700/50 border border-strata-600/50 flex items-center justify-center overflow-hidden shrink-0"
           >
-            <img :src="GeorgeAvatar" alt="User avatar" class="w-full h-full object-cover" />
+            <img
+              v-if="user.avatarUrl"
+              :src="user.avatarUrl"
+              alt="User avatar"
+              class="w-full h-full object-cover"
+            />
+            <span v-else class="text-base font-bold text-[var(--text-primary)]">{{
+              user.initials
+            }}</span>
           </div>
           <div class="flex-1 min-w-0">
             <p class="text-white font-semibold text-sm truncate">{{ user.name }}</p>
@@ -653,22 +670,13 @@ async function handleSignOut() {
                 />
               </button>
               <div v-show="trackingExpanded" class="mt-1 space-y-1">
-                <div
-                  v-if="trackedAlertsLoading"
-                  class="px-3 py-2 text-xs text-muted"
-                >
+                <div v-if="trackedAlertsLoading" class="px-3 py-2 text-xs text-muted">
                   Loading tracking data...
                 </div>
-                <div
-                  v-else-if="trackedAlertsError"
-                  class="px-3 py-2 text-xs text-error"
-                >
+                <div v-else-if="trackedAlertsError" class="px-3 py-2 text-xs text-error">
                   Unable to load tracking right now.
                 </div>
-                <div
-                  v-else-if="trackedAlerts.length === 0"
-                  class="px-3 py-2 text-xs text-muted"
-                >
+                <div v-else-if="trackedAlerts.length === 0" class="px-3 py-2 text-xs text-muted">
                   {{ trackingEmptyText }}
                 </div>
                 <template v-else>
@@ -712,7 +720,15 @@ async function handleSignOut() {
             <div
               class="w-9 h-9 rounded-full bg-strata-700/50 border border-strata-600/50 flex items-center justify-center overflow-hidden shrink-0"
             >
-              <img :src="GeorgeAvatar" alt="User avatar" class="w-full h-full object-cover" />
+              <img
+                v-if="user.avatarUrl"
+                :src="user.avatarUrl"
+                alt="User avatar"
+                class="w-full h-full object-cover"
+              />
+              <span v-else class="text-sm font-bold text-[var(--text-primary)]">{{
+                user.initials
+              }}</span>
             </div>
             <div
               class="flex-1 text-left whitespace-nowrap overflow-hidden transition-all duration-300 ease-in-out"
@@ -755,11 +771,15 @@ async function handleSignOut() {
         <div class="mt-3 space-y-1.5 text-[11px] text-secondary">
           <p class="flex items-center justify-between">
             <span>Mentions (7d)</span>
-            <span class="tabular-nums text-primary">{{ trackingPopoverItem.mention_count_current }}</span>
+            <span class="tabular-nums text-primary">{{
+              trackingPopoverItem.mention_count_current
+            }}</span>
           </p>
           <p class="flex items-center justify-between">
             <span>Previous window</span>
-            <span class="tabular-nums text-primary">{{ trackingPopoverItem.mention_count_previous }}</span>
+            <span class="tabular-nums text-primary">{{
+              trackingPopoverItem.mention_count_previous
+            }}</span>
           </p>
           <p class="flex items-center justify-between">
             <span>Runs</span>
@@ -767,13 +787,18 @@ async function handleSignOut() {
           </p>
           <p class="flex items-center justify-between">
             <span>Success rate</span>
-            <span class="tabular-nums text-primary">{{ trackingPopoverItem.run_success_rate.toFixed(0) }}%</span>
+            <span class="tabular-nums text-primary"
+              >{{ trackingPopoverItem.run_success_rate.toFixed(0) }}%</span
+            >
           </p>
         </div>
 
         <div class="mt-3 border-t border-secondary pt-2.5">
           <p class="text-[11px] uppercase tracking-wide text-muted">Keywords</p>
-          <p v-if="trackingPopoverItem.keywords_tracked.length === 0" class="mt-2 text-[11px] text-muted">
+          <p
+            v-if="trackingPopoverItem.keywords_tracked.length === 0"
+            class="mt-2 text-[11px] text-muted"
+          >
             No parsed keywords found for this alert.
           </p>
           <div v-else class="mt-2 space-y-1.5">
@@ -789,7 +814,9 @@ async function handleSignOut() {
               >
                 <span class="text-[11px] text-primary truncate">{{ keywordStat.keyword }}</span>
                 <div class="flex items-center gap-2 shrink-0">
-                  <span class="text-[11px] tabular-nums text-muted">{{ keywordStat.hits_current }}</span>
+                  <span class="text-[11px] tabular-nums text-muted">{{
+                    keywordStat.hits_current
+                  }}</span>
                   <span
                     class="text-[11px] font-semibold tabular-nums"
                     :class="getKeywordTrendClass(keywordStat.trend_direction)"
@@ -805,11 +832,15 @@ async function handleSignOut() {
         <div class="mt-3 border-t border-secondary pt-2.5 text-[11px] text-muted space-y-1">
           <p class="flex items-center justify-between gap-2">
             <span>Last run</span>
-            <span class="truncate text-secondary">{{ formatDateTime(trackingPopoverItem.last_run_at) }}</span>
+            <span class="truncate text-secondary">{{
+              formatDateTime(trackingPopoverItem.last_run_at)
+            }}</span>
           </p>
           <p class="flex items-center justify-between gap-2">
             <span>Next run</span>
-            <span class="truncate text-secondary">{{ formatDateTime(trackingPopoverItem.next_run_at) }}</span>
+            <span class="truncate text-secondary">{{
+              formatDateTime(trackingPopoverItem.next_run_at)
+            }}</span>
           </p>
         </div>
       </div>
@@ -819,7 +850,10 @@ async function handleSignOut() {
     <main class="flex-1 overflow-y-auto bg-base scrollbar-hide">
       <div
         class="w-full min-h-full px-4 lg:px-8 pb-6"
-        :class="[contentWidthClass, props.alignContentRight ? 'mx-0 lg:ml-auto lg:mr-0' : 'mx-auto']"
+        :class="[
+          contentWidthClass,
+          props.alignContentRight ? 'mx-0 lg:ml-auto lg:mr-0' : 'mx-auto',
+        ]"
       >
         <!-- Top bar: Sidebar toggle + Breadcrumbs (sticky) -->
         <div class="hidden lg:flex items-center gap-3 sticky top-0 z-10 bg-base pt-4 pb-3">
