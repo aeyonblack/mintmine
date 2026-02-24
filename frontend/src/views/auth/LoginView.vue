@@ -41,31 +41,101 @@ async function handleGoogleSignIn() {
 </script>
 
 <template>
-  <main class="min-h-screen bg-base text-primary">
-    <div class="mx-auto flex min-h-screen w-full max-w-5xl items-center px-6 py-16 lg:px-10">
-      <section class="w-full rounded-3xl border border-secondary bg-surface p-8 shadow-border-xs md:p-12">
-        <p class="text-xs font-mono uppercase tracking-[0.18em] text-muted">MintMine</p>
-        <h1 class="mt-4 text-3xl font-semibold tracking-tight md:text-4xl">Continue with Google</h1>
-        <p class="mt-3 max-w-2xl text-sm text-secondary md:text-base">
-          Use your Google account to create your MintMine account or sign in. Email/password is disabled for MVP.
-        </p>
+  <main
+    class="relative min-h-screen overflow-hidden bg-[var(--color-strata-950)] text-[var(--text-primary)] flex items-center justify-center p-6 font-sans"
+  >
+    <!-- Subtle Honeycomb Background Pattern -->
+    <div class="absolute inset-0 z-0 opacity-40 pointer-events-none">
+      <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <pattern id="login-honeycomb" width="56" height="48.5" patternUnits="userSpaceOnUse">
+            <!-- First hexagon -->
+            <path
+              d="M28 1 L41 9 L41 24 L28 32 L15 24 L15 9 Z"
+              fill="none"
+              stroke="var(--color-strata-800)"
+              stroke-width="1"
+            />
+            <!-- Second hexagon (offset) -->
+            <path
+              d="M0 25 L13 33 L13 48 L0 56 L-13 48 L-13 33 Z"
+              fill="none"
+              stroke="var(--color-strata-800)"
+              stroke-width="1"
+            />
+            <!-- Third hexagon (offset, right side) -->
+            <path
+              d="M56 25 L69 33 L69 48 L56 56 L43 48 L43 33 Z"
+              fill="none"
+              stroke="var(--color-strata-800)"
+              stroke-width="1"
+            />
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="url(#login-honeycomb)" />
+      </svg>
+    </div>
 
-        <div v-if="routeError" class="mt-6 rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
-          {{ routeError }}
-        </div>
-        <div v-if="errorMessage" class="mt-6 rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-3 text-sm text-red-200">
-          {{ errorMessage }}
-        </div>
+    <div
+      class="relative z-10 w-full max-w-sm border p-6 rounded-3xl border-[var(--color-strata-800)] bg-[var(--color-strata-950)] shadow-2xl"
+    >
+      <!-- Branding / Header -->
+      <div class="mb-12 flex flex-col items-center text-center">
+        <img src="@/assets/logo_mintmine.svg" alt="MintMine Logo" class="mb-6 h-8 w-auto" />
+        <h1 class="text-2xl font-medium tracking-tight mb-2">Sign in to MintMine</h1>
+        <p class="text-sm text-[var(--text-secondary)]">Welcome back.</p>
+      </div>
 
+      <!-- Error States -->
+      <div
+        v-if="routeError"
+        class="mb-6 rounded-lg bg-[var(--color-pain)]/10 px-4 py-3 text-sm text-[var(--color-pain)] border border-[var(--color-pain)]/20 text-center font-medium"
+      >
+        {{ routeError }}
+      </div>
+      <div
+        v-if="errorMessage"
+        class="mb-6 rounded-lg bg-[var(--color-pain)]/10 px-4 py-3 text-sm text-[var(--color-pain)] border border-[var(--color-pain)]/20 text-center font-medium"
+      >
+        {{ errorMessage }}
+      </div>
+
+      <!-- Actions -->
+      <div class="flex flex-col">
         <button
           type="button"
-          class="mt-8 inline-flex items-center justify-center rounded-xl border border-secondary bg-container px-5 py-3 text-sm font-medium text-primary transition hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-70"
+          class="group flex w-full items-center justify-center gap-3 rounded-lg bg-white px-4 py-3.5 text-sm font-semibold text-black transition-all hover:bg-gray-100 hover:scale-[1.02] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50"
           :disabled="isSubmitting"
           @click="handleGoogleSignIn"
         >
-          {{ isSubmitting ? 'Redirecting to Google...' : 'Continue with Google' }}
+          <img src="@/assets/google-svgrepo-com.svg" alt="Google" class="h-5 w-5" />
+          <span>{{ isSubmitting ? 'Authenticating...' : 'Continue with Google' }}</span>
         </button>
-      </section>
+      </div>
+
+      <!-- Footer -->
+      <div class="mt-10 text-center text-xs text-[var(--text-muted)]">
+        By continuing, you agree to our <br />
+        <a
+          href="#"
+          class="transition-colors hover:text-[var(--text-primary)] hover:underline underline-offset-4"
+          >Terms of Service</a
+        >
+        and
+        <a
+          href="#"
+          class="transition-colors hover:text-[var(--text-primary)] hover:underline underline-offset-4"
+          >Privacy Policy</a
+        >
+      </div>
     </div>
   </main>
 </template>
+
+<style scoped>
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+</style>
