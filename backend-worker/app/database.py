@@ -67,13 +67,14 @@ def init_db():
     from app.models.discord import DiscordLink
     from app.models.inbox import InAppNotification
     from app.models.engagement import EngagementEvent
-    from app.models.user import User, UserIdentity
+    from app.models.user import User, UserIdentity, UserSession
 
     Base.metadata.create_all(bind=engine)
     _migrate_alert_runs_results()
     _migrate_alerts_discord_enabled()
     _migrate_alerts_once_off_fields()
     _migrate_users_onboarding_fields()
+    _migrate_users_profile_fields()
     print("✅ Database tables created successfully!")
 
 
@@ -243,3 +244,66 @@ def _migrate_users_onboarding_fields():
             )
             conn.commit()
             print("✅ Migrated: added users.account_status column")
+
+
+def _migrate_users_profile_fields():
+    """Add user profile columns introduced after initial auth rollout."""
+    from sqlalchemy import text
+
+    with engine.connect() as conn:
+        users_table_exists = conn.execute(
+            text(
+                "SELECT 1 FROM information_schema.tables "
+                "WHERE table_name = 'users'"
+            )
+        ).first()
+        if users_table_exists is None:
+            return
+
+        preferred_name_row = conn.execute(
+            text(
+                "SELECT 1 FROM information_schema.columns "
+                "WHERE table_name = 'users' AND column_name = 'preferred_name'"
+            )
+        ).first()
+        if preferred_name_row is None:
+            conn.execute(
+                text(
+                    "ALTER TABLE users "
+                    "ADD COLUMN preferred_name VARCHAR(120)"
+                )
+            )
+            conn.commit()
+            print("✅ Migrated: added users.preferred_name column")
+
+        work_function_row = conn.execute(
+            text(
+                "SELECT 1 FROM information_schema.columns "
+                "WHERE table_name = 'users' AND column_name = 'work_function'"
+            )
+        ).first()
+        if work_function_row is None:
+            conn.execute(
+                text(
+                    "ALTER TABLE users "
+                    "ADD COLUMN work_function VARCHAR(120)"
+                )
+            )
+            conn.commit()
+            print("✅ Migrated: added users.work_function column")
+
+        avatar_id_row = conn.execute(
+            text(
+                "SELECT 1 FROM information_schema.columns "
+                "WHERE table_name = 'users' AND column_name = 'avatar_id'"
+            )
+        ).first()
+        if avatar_id_row is None:
+            conn.execute(
+                text(
+                    "ALTER TABLE users "
+                    "ADD COLUMN avatar_id VARCHAR(64)"
+                )
+            )
+            conn.commit()
+            print("✅ Migrated: added users.avatar_id column")

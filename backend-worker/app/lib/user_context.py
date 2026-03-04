@@ -14,6 +14,7 @@ class UserContext:
     source: str
     email: str | None = None
     full_name: str | None = None
+    preferred_name: str | None = None
     avatar_url: str | None = None
     provider: str | None = None
     provider_user_id: str | None = None

@@ -19,6 +19,7 @@ from app.lib.auth import authenticate_request, should_require_auth
 from app.lib.env_guard import validate_runtime_env
 from app.lib.user_context import UserContext
 from app.models.user import User
+from app.services.auth.sessions import touch_user_session
 from app.routers import (
     auth,
     shopify,
@@ -72,6 +73,14 @@ def _is_disabled_user(user_id) -> bool:
         db.close()
 
 
+def _record_session_activity(request: Request, principal) -> None:
+    db = SessionLocal()
+    try:
+        touch_user_session(db, principal, request)
+    finally:
+        db.close()
+
+
 @app.middleware("http")
 async def auth_middleware(request: Request, call_next):
     """
@@ -96,10 +105,18 @@ async def auth_middleware(request: Request, call_next):
         source="supabase_jwt",
         email=principal.email,
         full_name=principal.full_name,
+        preferred_name=principal.preferred_name,
         avatar_url=principal.avatar_url,
         provider=principal.provider,
         provider_user_id=principal.provider_user_id,
     )
+
+    try:
+        _record_session_activity(request, principal)
+    except Exception:
+        # Session telemetry should never block API requests.
+        pass
+
     return await call_next(request)
 
 # Include routers

@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
 from dataclasses import dataclass
+import hashlib
+import json
 import os
 import time
 from threading import Lock
@@ -20,7 +24,10 @@ class AuthPrincipal:
     user_id: uuid.UUID
     email: str | None
     full_name: str | None
+    preferred_name: str | None
     avatar_url: str | None
+    session_id: str | None
+    token_fingerprint: str
     provider: str
     provider_user_id: str
     raw_user: dict[str, Any]
@@ -122,7 +129,44 @@ def _extract_provider_identity(payload: dict[str, Any]) -> tuple[str, str]:
     return provider, provider_user_id
 
 
-def _principal_from_supabase_user(payload: dict[str, Any]) -> AuthPrincipal:
+def _decode_jwt_claims_without_verify(token: str) -> dict[str, Any]:
+    """
+    Decode JWT payload claims without signature verification.
+
+    We only use this for non-security metadata (session display/tracking keys).
+    Auth validity is still enforced by Supabase introspection.
+    """
+    parts = token.split(".")
+    if len(parts) != 3:
+        return {}
+
+    payload_segment = parts[1]
+    padded = payload_segment + "=" * (-len(payload_segment) % 4)
+    try:
+        decoded = base64.urlsafe_b64decode(padded.encode("utf-8"))
+        claims = json.loads(decoded.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError, binascii.Error, json.JSONDecodeError):
+        return {}
+
+    if not isinstance(claims, dict):
+        return {}
+    return claims
+
+
+def _extract_session_id_from_token(token: str) -> str | None:
+    claims = _decode_jwt_claims_without_verify(token)
+    for key in ("session_id", "sid"):
+        value = claims.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return None
+
+
+def _token_fingerprint(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _principal_from_supabase_user(payload: dict[str, Any], token: str) -> AuthPrincipal:
     user_id_raw = payload.get("id")
     if not user_id_raw:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid auth token")
@@ -135,6 +179,7 @@ def _principal_from_supabase_user(payload: dict[str, Any]) -> AuthPrincipal:
     user_metadata = payload.get("user_metadata") or {}
     email = payload.get("email")
     full_name = user_metadata.get("full_name") or user_metadata.get("name")
+    preferred_name = user_metadata.get("preferred_name") or user_metadata.get("given_name")
     avatar_url = user_metadata.get("avatar_url") or user_metadata.get("picture")
 
     provider, provider_user_id = _extract_provider_identity(payload)
@@ -148,7 +193,10 @@ def _principal_from_supabase_user(payload: dict[str, Any]) -> AuthPrincipal:
         user_id=user_id,
         email=str(email) if email else None,
         full_name=str(full_name) if full_name else None,
+        preferred_name=str(preferred_name) if preferred_name else None,
         avatar_url=str(avatar_url) if avatar_url else None,
+        session_id=_extract_session_id_from_token(token),
+        token_fingerprint=_token_fingerprint(token),
         provider=provider,
         provider_user_id=provider_user_id,
         raw_user=payload,
@@ -240,7 +288,7 @@ async def verify_bearer_token(token: str) -> AuthPrincipal:
     if not isinstance(payload, dict):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid auth token")
 
-    principal = _principal_from_supabase_user(payload)
+    principal = _principal_from_supabase_user(payload, token)
     _cache_set(token, principal)
     return principal
 

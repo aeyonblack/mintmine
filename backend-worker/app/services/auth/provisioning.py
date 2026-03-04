@@ -26,11 +26,16 @@ def _apply_principal_updates(user: User, principal: AuthPrincipal) -> None:
         user.email = principal.email
         changed = True
 
-    if principal.full_name and user.full_name != principal.full_name:
+    # Keep user-edited profile values stable; only hydrate provider defaults when blank.
+    if principal.full_name and not user.full_name:
         user.full_name = principal.full_name
         changed = True
 
-    if principal.avatar_url and user.avatar_url != principal.avatar_url:
+    if principal.preferred_name and not user.preferred_name:
+        user.preferred_name = principal.preferred_name
+        changed = True
+
+    if principal.avatar_url and not user.avatar_url:
         user.avatar_url = principal.avatar_url
         changed = True
 
@@ -71,6 +76,7 @@ def _create_user_from_principal(principal: AuthPrincipal) -> User:
         id=principal.user_id,
         email=principal.email,
         full_name=principal.full_name,
+        preferred_name=principal.preferred_name,
         avatar_url=principal.avatar_url,
         account_status="active",
         onboarding_status="pending",

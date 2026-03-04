@@ -16,7 +16,7 @@ from app.models.engagement import EngagementEvent
 from app.models.inbox import InAppNotification
 from app.models.slack import SlackLink
 from app.models.telegram import TelegramLink
-from app.models.user import User, UserIdentity
+from app.models.user import User, UserIdentity, UserSession
 
 
 @dataclass(frozen=True)
@@ -75,6 +75,7 @@ def _purge_local_user_data(db: Session, user_id: uuid.UUID) -> None:
     db.query(TelegramLink).filter(TelegramLink.user_id == user_id).delete(synchronize_session=False)
     db.query(SlackLink).filter(SlackLink.user_id == user_id).delete(synchronize_session=False)
     db.query(DiscordLink).filter(DiscordLink.user_id == user_id).delete(synchronize_session=False)
+    db.query(UserSession).filter(UserSession.user_id == user_id).delete(synchronize_session=False)
 
 
 async def delete_user_account(db: Session, user_id: uuid.UUID) -> AccountDeletionResult:
@@ -102,6 +103,9 @@ async def delete_user_account(db: Session, user_id: uuid.UUID) -> AccountDeletio
             user.account_status = "disabled"
             user.email = None
             user.full_name = None
+            user.preferred_name = None
+            user.work_function = None
+            user.avatar_id = None
             user.avatar_url = None
             user.onboarding_data = {}
             user.updated_at = datetime.utcnow()
@@ -109,4 +113,3 @@ async def delete_user_account(db: Session, user_id: uuid.UUID) -> AccountDeletio
 
     db.commit()
     return AccountDeletionResult(mode=mode, auth_user_deleted=auth_user_deleted)
-
