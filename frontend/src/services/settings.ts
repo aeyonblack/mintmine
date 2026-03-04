@@ -143,15 +143,6 @@ export async function listSettingsConnectors(): Promise<SettingsConnector[]> {
       actionUrl: status?.discord?.connect_url ?? null,
       source: 'channel',
     },
-    {
-      id: 'whatsapp',
-      name: 'WhatsApp',
-      description: 'Reserved for later MVP expansion.',
-      connected: status?.whatsapp.connected ?? false,
-      actionLabel: status?.whatsapp.connected ? 'Manage' : 'Coming soon',
-      actionUrl: status?.whatsapp.connect_url ?? null,
-      source: 'channel',
-    },
   ]
 
   return [...channelConnectors, ...APP_CONNECTORS]

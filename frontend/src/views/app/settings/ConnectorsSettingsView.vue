@@ -5,7 +5,6 @@ import DiscordLogo from '@/assets/discord-svgrepo-com.svg'
 import GmailLogo from '@/assets/gmail-svgrepo-com.svg'
 import SlackLogo from '@/assets/slack-icon-svgrepo-com.svg'
 import TelegramLogo from '@/assets/telegram-svgrepo-com.svg'
-import WhatsAppLogo from '@/assets/whatsapp-icon-logo-svgrepo-com.svg'
 import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
 import { useSettingsStore } from '@/stores/settings'
 import { useToast } from '@/composables/useToast'
@@ -17,14 +16,12 @@ const connectorLogoMap: Record<string, string> = {
   telegram: TelegramLogo,
   slack: SlackLogo,
   discord: DiscordLogo,
-  whatsapp: WhatsAppLogo,
   gmail: GmailLogo,
 }
 
 const channelConnectors = computed(() =>
-  settingsStore.connectors.filter((item) => item.source === 'channel'),
+  settingsStore.connectors.filter((item) => item.source === 'channel' && item.id !== 'whatsapp'),
 )
-const connectedChannelCount = computed(() => channelConnectors.value.filter((item) => item.connected).length)
 
 function openConnector(connector: { actionUrl: string | null }) {
   if (!connector.actionUrl || connector.actionUrl === '#') {
@@ -51,35 +48,35 @@ onMounted(() => {
   <div class="space-y-6">
     <SettingsSectionHeader
       title="Connectors"
-      description="Connect channels to send alerts where you already work."
+      description="Connect delivery channels to send alerts where your team works."
     />
 
-    <section class="rounded-xl border border-strata-800/60 bg-surface/50 overflow-hidden">
-      <div class="px-5 lg:px-6 py-4 border-b border-strata-800/60 flex items-center justify-between gap-3">
-        <div>
-          <h3 class="text-base font-medium text-primary">Delivery channels</h3>
-          <p class="text-sm text-secondary">
-            {{ connectedChannelCount }} connected delivery channels.
-          </p>
-        </div>
-        <button class="px-3.5 py-2 rounded-lg border border-strata-800/60 text-sm text-primary hover:bg-surface-hover transition-colors">
-          Browse connectors
-        </button>
+    <section class="rounded-xl border border-secondary bg-surface/50 overflow-hidden">
+      <div class="px-5 lg:px-6 py-4 border-b border-secondary">
+        <h3 class="text-base font-medium text-primary">Delivery channels</h3>
+        <p class="text-sm text-secondary mt-0.5">
+          Configure Telegram, Slack, and Discord delivery.
+        </p>
       </div>
 
       <div v-if="settingsStore.connectorsLoading" class="px-5 lg:px-6 py-4 space-y-2">
-        <div v-for="i in 4" :key="i" class="h-14 rounded-lg border border-strata-800/60 shimmer" />
+        <div v-for="i in 3" :key="i" class="h-14 rounded-lg border border-secondary shimmer" />
       </div>
 
-      <div v-else class="divide-y divide-strata-800/60">
-        <div class="px-5 lg:px-6 py-3 text-xs uppercase tracking-wide text-tertiary">Channels</div>
+      <div v-else-if="channelConnectors.length === 0" class="px-5 lg:px-6 py-6">
+        <p class="text-sm text-secondary">No connectors available yet.</p>
+      </div>
+
+      <div v-else class="divide-y divide-strata-800/50">
         <div
           v-for="connector in channelConnectors"
           :key="connector.id"
-          class="px-5 lg:px-6 py-3 flex items-center justify-between gap-3"
+          class="px-5 lg:px-6 py-4 flex items-center justify-between gap-3"
         >
           <div class="flex items-center gap-3 min-w-0">
-            <div class="h-10 w-10 rounded-lg border border-strata-800/60 bg-container flex items-center justify-center overflow-hidden">
+            <div
+              class="h-10 w-10 rounded-lg border border-secondary bg-container flex items-center justify-center overflow-hidden"
+            >
               <img
                 v-if="connectorLogoMap[connector.id]"
                 :src="connectorLogoMap[connector.id]"
@@ -99,14 +96,14 @@ onMounted(() => {
               class="text-xs px-2 py-1 rounded-md border"
               :class="
                 connector.connected
-                  ? 'border-info/30 text-info bg-info/10'
-                  : 'border-strata-800/60 text-tertiary bg-surface-hover'
+                  ? 'border-secondary text-info bg-info/10'
+                  : 'border-secondary text-secondary bg-container'
               "
             >
               {{ connector.connected ? 'Connected' : 'Not connected' }}
             </span>
             <button
-              class="px-3 py-1.5 rounded-lg border border-strata-800/60 text-sm text-primary hover:bg-surface-hover transition-colors inline-flex items-center gap-1.5"
+              class="px-3 py-1.5 rounded-lg border border-secondary text-sm text-primary hover:bg-surface-hover transition-colors inline-flex items-center gap-1.5"
               @click="openConnector(connector)"
             >
               <span>{{ connector.actionLabel }}</span>

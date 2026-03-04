@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { reactive, watch } from 'vue'
-import { ChevronRight } from 'lucide-vue-next'
+import { computed, reactive, watch } from 'vue'
 import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
 import SettingsToggle from '@/components/settings/SettingsToggle.vue'
 import { useSettingsStore } from '@/stores/settings'
@@ -25,7 +24,16 @@ watch(
   { immediate: true, deep: true },
 )
 
+const hasUnsavedChanges = computed(() => {
+  return (
+    form.sharedChats !== settingsStore.privacy.sharedChats ||
+    form.locationMetadataEnabled !== settingsStore.privacy.locationMetadataEnabled ||
+    form.improveModelEnabled !== settingsStore.privacy.improveModelEnabled
+  )
+})
+
 function savePrivacy() {
+  if (!hasUnsavedChanges.value) return
   settingsStore.updatePrivacy({ ...form })
   showSuccessToast('Privacy settings saved', 'Your privacy preferences were updated')
 }
@@ -34,7 +42,7 @@ function handleExportData() {
   showInfoToast('Export queued', 'Data export will be emailed when auth is fully enabled')
 }
 
-function handleManageSharedChats() {
+function toggleSharedChats() {
   form.sharedChats = form.sharedChats === 'private' ? 'team' : 'private'
 }
 </script>
@@ -46,87 +54,68 @@ function handleManageSharedChats() {
       description="Control how data is retained and used in MintMine."
     />
 
-    <section class="rounded-xl border border-secondary bg-surface/50 p-5 lg:p-6 space-y-6">
-      <div class="space-y-1.5">
-        <h3 class="text-base font-medium text-primary">Data transparency</h3>
-        <p class="text-sm text-secondary">
-          Learn how MintMine handles data and protects user information across alert workflows.
-        </p>
-      </div>
-
-      <div class="space-y-2">
+    <section class="rounded-xl border border-secondary bg-surface/50 overflow-hidden">
+      <div class="px-5 lg:px-6 py-4 border-b border-secondary flex items-center justify-between gap-4">
+        <div>
+          <h3 class="text-base font-medium text-primary">Privacy controls</h3>
+          <p class="text-sm text-secondary mt-0.5">
+            Configure sharing and data preferences for your workspace.
+          </p>
+        </div>
         <button
-          class="w-full px-3.5 py-3 rounded-lg border border-secondary bg-container text-left text-sm text-primary hover:bg-surface-hover transition-colors inline-flex items-center justify-between"
+          type="button"
+          :disabled="!hasUnsavedChanges"
+          class="shrink-0 px-4 py-2 rounded-lg bg-white text-black text-sm font-semibold transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-white"
+          @click="savePrivacy"
         >
-          <span>How we protect your data</span>
-          <ChevronRight :size="16" class="text-tertiary" />
-        </button>
-        <button
-          class="w-full px-3.5 py-3 rounded-lg border border-secondary bg-container text-left text-sm text-primary hover:bg-surface-hover transition-colors inline-flex items-center justify-between"
-        >
-          <span>How we use your data</span>
-          <ChevronRight :size="16" class="text-tertiary" />
+          Save Changes
         </button>
       </div>
 
-      <div class="pt-2 border-t border-secondary space-y-4">
-        <h3 class="text-base font-medium text-primary">Privacy controls</h3>
-
-        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="p-5 lg:p-6 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 rounded-lg border border-secondary bg-container px-4 py-3">
           <div>
             <p class="text-sm font-medium text-primary">Export data</p>
-            <p class="text-xs text-secondary">Get an export of your account data and alert history.</p>
+            <p class="text-xs text-secondary">Get a copy of account data and alert history.</p>
           </div>
           <button
-            class="px-3.5 py-2 rounded-lg border border-secondary text-sm text-primary hover:bg-surface-hover transition-colors"
+            class="px-3 py-1.5 rounded-lg border border-secondary text-sm text-primary hover:bg-surface-hover transition-colors"
             @click="handleExportData"
           >
-            Export data
+            Export
           </button>
         </div>
 
-        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 rounded-lg border border-secondary bg-container px-4 py-3">
           <div>
             <p class="text-sm font-medium text-primary">Shared chats</p>
             <p class="text-xs text-secondary">
-              Current mode:
-              <span class="text-primary font-medium">{{
-                form.sharedChats === 'private' ? 'Private' : 'Team shared'
-              }}</span>
+              Current mode: {{ form.sharedChats === 'private' ? 'Private' : 'Team shared' }}
             </p>
           </div>
           <button
-            class="px-3.5 py-2 rounded-lg border border-secondary text-sm text-primary hover:bg-surface-hover transition-colors"
-            @click="handleManageSharedChats"
+            class="px-3 py-1.5 rounded-lg border border-secondary text-sm text-primary hover:bg-surface-hover transition-colors"
+            @click="toggleSharedChats"
           >
-            Manage
+            Toggle
           </button>
         </div>
 
-        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 rounded-lg border border-secondary bg-container px-4 py-3">
           <div>
             <p class="text-sm font-medium text-primary">Location metadata</p>
-            <p class="text-xs text-secondary">Use coarse location (city/region) to improve relevance.</p>
+            <p class="text-xs text-secondary">Use city/region signals to improve relevance.</p>
           </div>
           <SettingsToggle v-model="form.locationMetadataEnabled" />
         </div>
 
-        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 rounded-lg border border-secondary bg-container px-4 py-3">
           <div>
             <p class="text-sm font-medium text-primary">Help improve MintMine</p>
             <p class="text-xs text-secondary">Allow anonymous usage data to improve features.</p>
           </div>
           <SettingsToggle v-model="form.improveModelEnabled" />
         </div>
-      </div>
-
-      <div class="pt-1 flex justify-end">
-        <button
-          class="px-4 py-2 rounded-lg bg-info text-primary text-sm font-semibold hover:bg-info-dark transition-colors"
-          @click="savePrivacy"
-        >
-          Save changes
-        </button>
       </div>
     </section>
   </div>
