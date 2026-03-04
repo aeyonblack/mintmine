@@ -9,6 +9,7 @@ import {
   type DeleteAccountResult,
   getAuthMe,
   type AppAuthUser,
+  updateProfile as updateProfileRequest,
   updateOnboarding,
 } from '@/services/auth'
 
@@ -39,6 +40,7 @@ export const useAuthStore = defineStore('auth', () => {
   })
 
   const displayName = computed(() => {
+    if (appUser.value?.preferred_name) return appUser.value.preferred_name
     if (appUser.value?.full_name) return appUser.value.full_name
     const metadataName = authUser.value?.user_metadata?.full_name || authUser.value?.user_metadata?.name
     if (typeof metadataName === 'string' && metadataName.trim()) {
@@ -177,6 +179,17 @@ export const useAuthStore = defineStore('auth', () => {
     return user
   }
 
+  async function updateProfile(payload: {
+    full_name?: string | null
+    preferred_name?: string | null
+    work_function?: string | null
+    avatar_id?: string | null
+  }) {
+    const user = await updateProfileRequest(payload)
+    appUser.value = user
+    return user
+  }
+
   async function signOut(scope: SignOutScope = 'local') {
     await supabase.auth.signOut({ scope })
     setSessionState(null)
@@ -215,6 +228,7 @@ export const useAuthStore = defineStore('auth', () => {
     handleAuthCallback,
     saveOnboardingProgress,
     finishOnboarding,
+    updateProfile,
     signOut,
     deleteAccount,
   }

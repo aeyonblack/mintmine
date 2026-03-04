@@ -4,6 +4,9 @@ export interface AppAuthUser {
   id: string
   email: string | null
   full_name: string | null
+  preferred_name: string | null
+  work_function: string | null
+  avatar_id: string | null
   avatar_url: string | null
   account_status: 'active' | 'disabled' | string
   onboarding_status: 'pending' | 'completed' | string
@@ -17,6 +20,15 @@ export interface AppAuthUser {
 interface UserWrapper {
   ok: boolean
   user: AppAuthUser
+}
+
+export interface AppAuthSession {
+  id: string
+  label: string
+  location: string
+  current: boolean
+  created_at: string
+  last_seen_at: string
 }
 
 export interface DeleteAccountResult {
@@ -41,6 +53,20 @@ export async function updateOnboarding(payload: {
 export async function completeOnboarding(): Promise<AppAuthUser> {
   const response = await post<UserWrapper>('/api/auth/onboarding/complete', {})
   return response.user
+}
+
+export async function updateProfile(payload: {
+  full_name?: string | null
+  preferred_name?: string | null
+  work_function?: string | null
+  avatar_id?: string | null
+}): Promise<AppAuthUser> {
+  const response = await patch<UserWrapper>('/api/auth/profile', payload)
+  return response.user
+}
+
+export function listAuthSessions(): Promise<AppAuthSession[]> {
+  return get<AppAuthSession[]>('/api/auth/sessions')
 }
 
 export async function deleteAccount(confirmation: string): Promise<DeleteAccountResult> {

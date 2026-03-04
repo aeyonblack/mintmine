@@ -42,36 +42,21 @@ import ProductHuntIcon from '@/assets/product-hunt-vertical-logo-red.png'
  * Feed State: Sticky search bar with results below
  */
 
-// User greeting
-const userName = ref('there')
-const greeting = ref('')
+const authStore = useAuthStore()
+const currentHour = ref(new Date().getHours())
+let greetingClockTimer: number | null = null
 
-const greetings = [
-  () => `Hey ${userName.value}!`,
-  () => `Good ${getTimeOfDay()}, ${userName.value}!`,
-  () => `Ready to mine, ${userName.value}?`,
-  () => `What's on your mind, ${userName.value}?`,
-  () => `Let's discover insights, ${userName.value}!`,
-  () => `Welcome back, ${userName.value}!`,
-]
+const userName = computed(() => authStore.displayName || 'there')
 
-function getTimeOfDay(): string {
-  const hour = new Date().getHours()
-  if (hour < 12) return 'morning'
-  if (hour < 17) return 'afternoon'
-  return 'evening'
-}
-
-function pickRandomGreeting(): string {
-  const randomIndex = Math.floor(Math.random() * greetings.length)
-  const greetingFn = greetings[randomIndex]
-  return greetingFn ? greetingFn() : `Hey ${userName.value}!`
-}
+const greeting = computed(() => {
+  const hour = currentHour.value
+  if (hour < 12) return `Good morning, ${userName.value}!`
+  if (hour < 17) return `Good afternoon, ${userName.value}!`
+  return `Good evening, ${userName.value}!`
+})
 
 // Search state store (persists across navigation)
 const searchStore = useSearchState()
-const authStore = useAuthStore()
-
 // Available sources with brand icons
 const availableSources = [
   {
@@ -614,9 +599,10 @@ const scrollToTop = () => {
 
 onMounted(() => {
   window.addEventListener('resize', handleWindowResize)
-  userName.value = authStore.displayName || 'there'
-  // Set random greeting on mount
-  greeting.value = pickRandomGreeting()
+  currentHour.value = new Date().getHours()
+  greetingClockTimer = window.setInterval(() => {
+    currentHour.value = new Date().getHours()
+  }, 60_000)
   // Add scroll listener to main element
   const mainElement = document.querySelector('main')
   if (mainElement) {
@@ -626,6 +612,10 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', handleWindowResize)
+  if (greetingClockTimer !== null) {
+    window.clearInterval(greetingClockTimer)
+    greetingClockTimer = null
+  }
   const mainElement = document.querySelector('main')
   if (mainElement) {
     mainElement.removeEventListener('scroll', handleScroll)

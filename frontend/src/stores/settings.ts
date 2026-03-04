@@ -7,19 +7,11 @@ import type {
   SettingsCapabilities,
   SettingsConnector,
   SettingsPrivacy,
-  SettingsProfile,
 } from '@/types/settings'
+import { listAuthSessions } from '@/services/auth'
 import { getBillingPlan, listBillingInvoices, listSettingsConnectors } from '@/services/settings'
 
 const SETTINGS_STORAGE_KEY = 'mintmine-settings-state'
-
-const DEFAULT_PROFILE: SettingsProfile = {
-  fullName: 'Tanyaradzwa Masvita',
-  preferredName: 'Tanya',
-  workFunction: '',
-  personalPreferences: '',
-  avatar: null,
-}
 
 const DEFAULT_PRIVACY: SettingsPrivacy = {
   sharedChats: 'private',
@@ -33,25 +25,7 @@ const DEFAULT_CAPABILITIES: SettingsCapabilities = {
   smartDigestEnabled: true,
 }
 
-const DEFAULT_SESSIONS: AccountSession[] = [
-  {
-    id: 'session_current',
-    label: 'Current browser',
-    location: 'Harare, Zimbabwe',
-    lastActive: 'Active now',
-    current: true,
-  },
-  {
-    id: 'session_mobile',
-    label: 'Mobile Safari',
-    location: 'Johannesburg, South Africa',
-    lastActive: '2 days ago',
-    current: false,
-  },
-]
-
 type PersistedSettingsState = {
-  profile: SettingsProfile
   privacy: SettingsPrivacy
   capabilities: SettingsCapabilities
 }
@@ -67,13 +41,33 @@ function loadPersistedState(): PersistedSettingsState | null {
   }
 }
 
+function formatRelativeTime(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return 'Unknown'
+
+  const deltaMs = Date.now() - date.getTime()
+  if (deltaMs < 0) return 'Just now'
+
+  const deltaMinutes = Math.floor(deltaMs / 60_000)
+  if (deltaMinutes <= 1) return 'Active now'
+  if (deltaMinutes < 60) return `${deltaMinutes}m ago`
+
+  const deltaHours = Math.floor(deltaMinutes / 60)
+  if (deltaHours < 24) return `${deltaHours}h ago`
+
+  const deltaDays = Math.floor(deltaHours / 24)
+  if (deltaDays < 7) return `${deltaDays}d ago`
+
+  return date.toLocaleDateString()
+}
+
 export const useSettingsStore = defineStore('settings', () => {
-  const profile = ref<SettingsProfile>({ ...DEFAULT_PROFILE })
   const privacy = ref<SettingsPrivacy>({ ...DEFAULT_PRIVACY })
   const capabilities = ref<SettingsCapabilities>({ ...DEFAULT_CAPABILITIES })
 
-  const accountOrganizationId = ref('4b618f3c-2a31-4d4b-a2d4-f5367f43cafc')
-  const accountSessions = ref<AccountSession[]>(DEFAULT_SESSIONS)
+  const accountSessions = ref<AccountSession[]>([])
+  const accountSessionsLoading = ref(false)
+  const accountSessionsError = ref<string | null>(null)
 
   const plan = ref<BillingPlan | null>(null)
   const invoices = ref<BillingInvoice[]>([])
@@ -87,16 +81,10 @@ export const useSettingsStore = defineStore('settings', () => {
 
   function persist() {
     const payload: PersistedSettingsState = {
-      profile: profile.value,
       privacy: privacy.value,
       capabilities: capabilities.value,
     }
     localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(payload))
-  }
-
-  function updateProfile(next: SettingsProfile) {
-    profile.value = { ...next }
-    persist()
   }
 
   function updatePrivacy(next: SettingsPrivacy) {
@@ -107,6 +95,29 @@ export const useSettingsStore = defineStore('settings', () => {
   function updateCapabilities(next: SettingsCapabilities) {
     capabilities.value = { ...next }
     persist()
+  }
+
+  async function refreshAccountSessions() {
+    accountSessionsLoading.value = true
+    accountSessionsError.value = null
+    try {
+      const sessions = await listAuthSessions()
+      accountSessions.value = sessions.map((session) => ({
+        id: session.id,
+        label: session.label,
+        location: session.location,
+        lastActive: formatRelativeTime(session.last_seen_at),
+        current: session.current,
+        createdAt: session.created_at,
+        lastSeenAt: session.last_seen_at,
+      }))
+    } catch (error: unknown) {
+      accountSessionsError.value =
+        error instanceof Error ? error.message : 'Unable to load sessions right now'
+      accountSessions.value = []
+    } finally {
+      accountSessionsLoading.value = false
+    }
   }
 
   async function refreshConnectors() {
@@ -138,23 +149,22 @@ export const useSettingsStore = defineStore('settings', () => {
 
     const persisted = loadPersistedState()
     if (persisted) {
-      profile.value = { ...DEFAULT_PROFILE, ...persisted.profile }
       privacy.value = { ...DEFAULT_PRIVACY, ...persisted.privacy }
       capabilities.value = { ...DEFAULT_CAPABILITIES, ...persisted.capabilities }
     }
 
-    await Promise.all([refreshConnectors(), refreshBilling()])
+    await Promise.all([refreshConnectors(), refreshBilling(), refreshAccountSessions()])
     initialized.value = true
   }
 
   const activeConnectorCount = computed(() => connectors.value.filter((item) => item.connected).length)
 
   return {
-    profile,
     privacy,
     capabilities,
-    accountOrganizationId,
     accountSessions,
+    accountSessionsLoading,
+    accountSessionsError,
     plan,
     invoices,
     connectors,
@@ -162,9 +172,9 @@ export const useSettingsStore = defineStore('settings', () => {
     connectorsError,
     billingLoading,
     activeConnectorCount,
-    updateProfile,
     updatePrivacy,
     updateCapabilities,
+    refreshAccountSessions,
     refreshConnectors,
     refreshBilling,
     initialize,

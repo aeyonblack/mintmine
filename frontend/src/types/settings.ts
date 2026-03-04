@@ -17,7 +17,6 @@ export interface SettingsProfile {
   fullName: string
   preferredName: string
   workFunction: string
-  personalPreferences: string
   avatar: string | null
 }
 
@@ -39,6 +38,8 @@ export interface AccountSession {
   lastActive: string
   location: string
   current: boolean
+  createdAt?: string
+  lastSeenAt?: string
 }
 
 export type InvoiceStatus = 'paid' | 'due' | 'failed'

@@ -21,7 +21,6 @@ import {
 } from 'lucide-vue-next'
 import LogoSvg from '@/assets/logo_mintmine.svg'
 import { getAvatarUrl } from '@/utils/avatars'
-import { useSettingsStore } from '@/stores/settings'
 import { useInboxStore } from '@/stores/inbox'
 import { useAuthStore } from '@/stores/auth'
 import { getAlertTracking } from '@/services/alerts'
@@ -67,14 +66,13 @@ const showLeftSidebar = ref(true)
 // Expandable sections state
 const trackingExpanded = ref(false)
 
-const settingsStore = useSettingsStore()
-
 const user = computed(() => {
-  const profileName = settingsStore.profile.fullName || authStore.displayName || 'there'
+  const profileName = authStore.displayName || 'there'
+  const avatarUrl = getAvatarUrl(authStore.appUser?.avatar_id ?? null) || authStore.appUser?.avatar_url || null
   return {
     name: profileName,
     email: authStore.userEmail || '',
-    avatarUrl: getAvatarUrl(settingsStore.profile.avatar),
+    avatarUrl,
     initials: profileName.slice(0, 1).toUpperCase() || 'M',
   }
 })
