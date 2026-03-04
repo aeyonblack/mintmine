@@ -2,7 +2,6 @@
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  Plus,
   Search,
   MoreVertical,
   ChevronRight,
@@ -18,7 +17,7 @@ import DeliveryChannelIcons from '@/components/ui/DeliveryChannelIcons.vue'
 import { useToast } from '@/composables/useToast'
 import { formatNextAlert } from '@/utils/alerts'
 import { useAlertsStore } from '@/stores/alerts'
-import type { Alert } from '@/types/alert'
+import type { Alert, AlertUpdate } from '@/types/alert'
 import { trackEngagementEvent } from '@/services/engagement'
 
 const router = useRouter()
@@ -179,21 +178,7 @@ const alertModalOpen = ref(false)
 const editAlert = ref<Alert | undefined>(undefined) // undefined = create mode, Alert = edit mode
 const { success: showSuccessToast, error: showErrorToast } = useToast()
 
-function handleCreateAlert() {
-  editAlert.value = undefined
-  alertModalOpen.value = true
-}
-
-async function handleAlertCreated(payload: any) {
-  try {
-    await alertsStore.create(payload)
-    showSuccessToast('Alert Created', 'Your new alert is now active')
-  } catch (e: unknown) {
-    showErrorToast('Failed to create alert', e instanceof Error ? e.message : 'Unknown error')
-  }
-}
-
-async function handleAlertUpdated(alertId: string, payload: any) {
+async function handleAlertUpdated(alertId: string, payload: AlertUpdate) {
   try {
     await alertsStore.update(alertId, payload)
     showSuccessToast('Alert Updated', 'Changes saved successfully')
@@ -609,7 +594,7 @@ function nextRunLabel(alert: Alert): string {
         <div
           class="w-16 h-16 rounded-full bg-strata-850 border border-strata-800 flex items-center justify-center mb-4"
         >
-          <Plus :size="24" class="text-tertiary" />
+          <Search :size="24" class="text-tertiary" />
         </div>
         <h3 class="text-base font-medium text-primary mb-1">
           {{ searchQuery ? 'No alerts found' : 'No alerts yet' }}
@@ -618,16 +603,16 @@ function nextRunLabel(alert: Alert): string {
           {{
             searchQuery
               ? 'Try adjusting your search query'
-              : 'Create your first alert to get notified about important mentions'
+              : 'Start in Search, run a query, then create an alert from that search to ensure enough volume and relevance.'
           }}
         </p>
         <button
           v-if="!searchQuery"
-          @click="handleCreateAlert"
+          @click="router.push('/app/search')"
           class="flex items-center gap-2 px-4 py-2 bg-mint hover:bg-mint-dim text-strata-950 rounded-full transition-all text-sm font-semibold shadow-lg shadow-mint/20"
         >
-          <Plus :size="16" />
-          <span>Create Alert</span>
+          <Search :size="16" />
+          <span>Go to Search</span>
         </button>
       </div>
     </div>
@@ -641,7 +626,6 @@ function nextRunLabel(alert: Alert): string {
       :keywords="editAlert ? deriveKeywords(editAlert) : []"
       :sources="editAlert?.sources ?? []"
       @close="alertModalOpen = false"
-      @create="handleAlertCreated"
       @update="handleAlertUpdated"
     />
 
