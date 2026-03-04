@@ -125,12 +125,6 @@ const router = createRouter({
           meta: { auth: 'auth-required' },
         },
         {
-          path: 'privacy',
-          name: 'settings-privacy',
-          component: () => import('../views/app/settings/PrivacySettingsView.vue'),
-          meta: { auth: 'auth-required' },
-        },
-        {
           path: 'billing',
           name: 'settings-billing',
           component: () => import('../views/app/settings/BillingSettingsView.vue'),
