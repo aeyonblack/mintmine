@@ -9,7 +9,6 @@ import type {
     UnifiedSearchRequest,
     UnifiedSearchResponse,
     NormalizedResult,
-    SourceId,
 } from '@/types/search'
 import type { ApiError } from '@/types/api'
 import { streamSearch, search } from '@/services/search'
@@ -105,8 +104,14 @@ export function useSearch(): UseSearchReturn {
                 await executeStandardSearch(request, abortController.signal)
             }
         } catch (e) {
-            if ((e as ApiError).code !== 'ABORTED') {
-                error.value = e as ApiError
+            const apiError = e as ApiError
+            if (apiError.code !== 'ABORTED') {
+                error.value = apiError
+                statusMessage.value =
+                    apiError.code === 'TIMEOUT'
+                        ? 'Search timed out. Try again.'
+                        : apiError.message || 'Search failed.'
+                markIncompleteSourcesAsError()
             }
         } finally {
             isSearching.value = false
@@ -258,6 +263,16 @@ export function useSearch(): UseSearchReturn {
             abortController = null
         }
         isSearching.value = false
+    }
+
+    function markIncompleteSourcesAsError(): void {
+        const nextProgress = new Map(sourceProgress.value)
+        nextProgress.forEach((progress) => {
+            if (progress.status === 'pending' || progress.status === 'searching') {
+                progress.status = 'error'
+            }
+        })
+        sourceProgress.value = nextProgress
     }
 
     function reset(): void {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount, watch, provide } from 'vue'
+import { useRoute } from 'vue-router'
 import AppLayout from '@/layouts/AppLayout.vue'
 import SearchInputPanel from '@/components/search/SearchInputPanel.vue'
 import SearchActionBar from '@/components/search/SearchActionBar.vue'
@@ -9,7 +10,6 @@ import SearchLoader from '@/components/search/SearchLoader.vue'
 import AppSelectorModal from '@/components/search/AppSelectorModal.vue'
 import FilterIndicator from '@/components/search/FilterIndicator.vue'
 import CreateAlertModal from '@/components/alerts/CreateAlertModal.vue'
-import ToastContainer from '@/components/ui/ToastContainer.vue'
 import { useToast } from '@/composables/useToast'
 import { useAlertsStore } from '@/stores/alerts'
 import { formatNextAlert } from '@/utils/alerts'
@@ -26,15 +26,21 @@ import {
   DESKTOP_CANVAS_SPLIT_BREAKPOINT,
   getCanvasPanelWidthVw,
 } from '@/utils/canvasLayout'
-import type { SourceId, SearchMode, TimeRange, SearchReach } from '@/types/search'
+import { isApiError } from '@/types/api'
+import type { NormalizedResult, SourceId, SearchMode, SearchReach, TimeRange } from '@/types/search'
 import type { AlertCreate } from '@/types/alert'
 import type { ThreadSource } from '@/types/thread'
 import { trackResultOpen } from '@/services/engagement'
-import { ChevronRight, Feather, Hash, ArrowUp, Star } from 'lucide-vue-next'
+import { ChevronRight, Feather, Hash, ArrowUp } from 'lucide-vue-next'
 import RedditIcon from '@/assets/reddit-color-svgrepo-com.svg'
-import AppStoreIcon from '@/assets/apple-app-store-svgrepo-com.svg'
-import GooglePlayIcon from '@/assets/google-play-svgrepo-com.svg'
 import ProductHuntIcon from '@/assets/product-hunt-vertical-logo-red.png'
+import { buildUpgradePath, isBillingErrorCode } from '@/utils/billingAccess'
+import { SUBREDDIT_OPTIONS } from '@/data/subreddits'
+import {
+  getAllowedSearchReaches,
+  getAllowedSearchTimeRanges,
+  isBuilderPlanActive,
+} from '@/utils/planAccess'
 
 /**
  * MintMine Search - Two-State Layout
@@ -43,6 +49,7 @@ import ProductHuntIcon from '@/assets/product-hunt-vertical-logo-red.png'
  */
 
 const authStore = useAuthStore()
+const route = useRoute()
 const currentHour = ref(new Date().getHours())
 let greetingClockTimer: number | null = null
 
@@ -92,9 +99,6 @@ const availableSources = [
   // },
 ]
 
-// Selected sources (start with Reddit selected)
-const selectedSources = ref<string[]>(['reddit'])
-
 // Search modes
 // Mode configuration: sources and depth values
 const MODE_CONFIG = {
@@ -137,26 +141,53 @@ const searchModes = [
   // },
 ]
 
-const selectedMode = ref<SearchMode>('keyword')
+const availableTimeRanges = computed<TimeRange[]>(() =>
+  getAllowedSearchTimeRanges(authStore.appUser),
+)
 
-// Popular subreddits
-const popularSubreddits = [
-  'AskReddit',
-  'programming',
-  'webdev',
-  'javascript',
-  'learnprogramming',
-  'technology',
-  'startups',
-  'Entrepreneur',
-  'smallbusiness',
-  'marketing',
-  'SaaS',
-  'productivity',
-]
+const availableReaches = computed<SearchReach[]>(() =>
+  getAllowedSearchReaches(authStore.appUser, searchStore.selectedTimeRange),
+)
 
-// Map reach to limit_per_source (mode-specific)
-const reachToLimit = computed(() => {
+const showProSearchLocks = computed(() => isBuilderPlanActive(authStore.appUser))
+
+const proSearchUpgradePath = computed(() =>
+  showProSearchLocks.value
+    ? buildUpgradePath({
+        nextPath: route.fullPath,
+        plan: 'pro',
+        reason: 'feature_not_available',
+        intent: 'search',
+      })
+    : null,
+)
+
+watch(
+  [availableTimeRanges, () => searchStore.selectedTimeRange],
+  ([allowedTimeRanges, selectedTimeRange]) => {
+    if (allowedTimeRanges.includes(selectedTimeRange)) {
+      return
+    }
+    searchStore.setTimeRange(allowedTimeRanges.includes('month') ? 'month' : allowedTimeRanges[0])
+  },
+  { immediate: true },
+)
+
+watch(
+  [availableReaches, () => searchStore.selectedReach],
+  ([allowedReaches, selectedReach]) => {
+    if (allowedReaches.includes(selectedReach)) {
+      return
+    }
+    searchStore.setReach(allowedReaches.includes('standard') ? 'standard' : allowedReaches[0])
+  },
+  { immediate: true },
+)
+
+const subredditOptions = SUBREDDIT_OPTIONS
+
+// Map reach to total result cap
+const reachToResultLimit = computed(() => {
   const config = MODE_CONFIG[searchStore.selectedMode]
   return config.depthValues
 })
@@ -167,7 +198,6 @@ const {
   isSearching,
   sourceProgress,
   statusMessage,
-  error: searchError,
   executeSearch,
   reset: resetSearch,
 } = useSearch()
@@ -190,7 +220,6 @@ const {
   reviews: paginatedReviewsComposable,
   isLoading: isPaginationLoading,
   hasMore: hasMoreReviews,
-  error: paginationError,
   totalLoaded,
   initialize: initializePagination,
   loadMore: loadMoreReviews,
@@ -226,7 +255,7 @@ provide('searchTimeRange', computed(() => searchStore.selectedTimeRange))
 const canvasFilterStore = useCanvasFilters()
 
 // Apply canvas filters to results (chart-driven filtering)
-const { filteredResults, activeFilters, hasFilters, filterCount } = useResultsFilter({
+const { filteredResults, activeFilters } = useResultsFilter({
   results: activeResults,
   dateRange: computed(() => canvasFilterStore.dateRange),
   sentiments: computed(() => canvasFilterStore.sentiments),
@@ -328,6 +357,7 @@ async function handleAlertCreated(alertConfig: AlertCreate) {
     const nextAlert = created?.next_run_at ? formatNextAlert(created.next_run_at) : 'Scheduled'
     showSuccessToast('Alert Created Successfully!', `Next alert: ${nextAlert}`)
   } catch (e: unknown) {
+    if (isApiError(e) && isBillingErrorCode(e.code)) return
     showErrorToast(
       'Failed to create alert',
       e instanceof Error ? e.message : 'Unknown error'
@@ -439,7 +469,7 @@ const handleSearch = async () => {
     filters: {
       subreddits: searchStore.selectedSubreddits,
       time_range: searchStore.selectedTimeRange,
-      limit_per_source: reachToLimit.value[searchStore.selectedReach],
+      result_limit: reachToResultLimit.value[searchStore.selectedReach],
     },
   })
 }
@@ -491,7 +521,7 @@ const handleAppSelection = async (selections: Record<string, string>) => {
       filters: {
         subreddits: searchStore.selectedSubreddits,
         time_range: searchStore.selectedTimeRange,
-        limit_per_source: reachToLimit.value[searchStore.selectedReach],
+        result_limit: reachToResultLimit.value[searchStore.selectedReach],
       },
     })
   }
@@ -518,7 +548,7 @@ const handleSaveResult = (resultId: string) => {
 }
 
 // Handle result click - open thread detail view
-const handleResultClick = async (result: any) => {
+const handleResultClick = async (result: NormalizedResult) => {
   trackResultOpen(result, {
     mode: searchStore.selectedMode,
   })
@@ -673,7 +703,7 @@ watch(() => searchStore.selectedMode, (newMode) => {
           class="relative flex items-start justify-center min-h-[calc(100vh-120px)] px-4 pt-[25vh]"
         >
           <!-- Search box at exact vertical center -->
-          <div class="w-full max-w-3xl relative">
+          <div class="relative w-full max-w-4xl">
             <!-- Greeting floats above search box using absolute positioning -->
             <div class="absolute bottom-full left-0 right-0 mb-6 text-center">
               <h1 class="text-4xl md:text-5xl font-semibold text-primary tracking-tight">
@@ -694,12 +724,16 @@ watch(() => searchStore.selectedMode, (newMode) => {
               v-model:selectedReach="searchStore.selectedReach"
               :available-sources="availableSources"
               :search-modes="searchModes"
-              :popular-subreddits="popularSubreddits"
+              :subreddit-options="subredditOptions"
               :has-searched="searchStore.hasSearched"
               :results-count="searchStore.usingPagination ? totalLoaded : searchStore.searchResults.length"
               :mode-placeholder="MODE_CONFIG[searchStore.selectedMode].placeholder"
               :allowed-sources="MODE_CONFIG[searchStore.selectedMode].allowedSources"
-              :depth-values="reachToLimit"
+              :depth-values="reachToResultLimit"
+              :available-time-ranges="availableTimeRanges"
+              :available-reaches="availableReaches"
+              :show-pro-upgrade-hints="showProSearchLocks"
+              :pro-upgrade-path="proSearchUpgradePath"
               @search="handleSearch"
             />
           </div>
@@ -713,7 +747,10 @@ watch(() => searchStore.selectedMode, (newMode) => {
         enter-from-class="opacity-0 translate-y-4"
         leave-to-class="opacity-0"
       >
-        <div v-if="searchStore.hasSearched" class="flex flex-col min-h-full max-w-5xl mx-auto px-2 md:px-0">
+        <div
+          v-if="searchStore.hasSearched"
+          class="mx-auto flex min-h-full max-w-6xl flex-col px-2 md:px-0"
+        >
           <!-- Sticky Search Bar (compact spacing) -->
           <div class="sticky top-0 z-30 bg-base pt-2">
             <SearchInputPanel
@@ -728,12 +765,16 @@ watch(() => searchStore.selectedMode, (newMode) => {
               v-model:selectedReach="searchStore.selectedReach"
               :available-sources="availableSources"
               :search-modes="searchModes"
-              :popular-subreddits="popularSubreddits"
+              :subreddit-options="subredditOptions"
               :has-searched="searchStore.hasSearched"
               :results-count="searchStore.usingPagination ? totalLoaded : searchStore.searchResults.length"
               :mode-placeholder="MODE_CONFIG[searchStore.selectedMode].placeholder"
               :allowed-sources="MODE_CONFIG[searchStore.selectedMode].allowedSources"
-              :depth-values="reachToLimit"
+              :depth-values="reachToResultLimit"
+              :available-time-ranges="availableTimeRanges"
+              :available-reaches="availableReaches"
+              :show-pro-upgrade-hints="showProSearchLocks"
+              :pro-upgrade-path="proSearchUpgradePath"
               @search="handleSearch"
             />
 
@@ -851,13 +892,10 @@ watch(() => searchStore.selectedMode, (newMode) => {
         :keywords="searchStore.keywords"
         :sources="searchStore.selectedSources"
         :subreddits="searchStore.selectedSubreddits"
-        :subreddit-options="popularSubreddits"
+        :subreddit-options="subredditOptions"
         @close="createAlertModalOpen = false"
         @create="handleAlertCreated"
       />
-
-      <!-- Toast Notifications -->
-      <ToastContainer />
 
       <!-- Back to Top Pill Button -->
       <Transition

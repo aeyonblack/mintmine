@@ -4,7 +4,7 @@
  */
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import type { SourceId, SearchMode, TimeRange, SearchReach } from '@/types/search'
+import type { NormalizedResult, SearchMode, TimeRange, SearchReach } from '@/types/search'
 
 export const useSearchState = defineStore('searchState', () => {
   // Search input state
@@ -18,11 +18,11 @@ export const useSearchState = defineStore('searchState', () => {
   const selectedSources = ref<string[]>(['reddit'])
   const selectedSubreddits = ref<string[]>([])
   const selectedTimeRange = ref<TimeRange>('week')
-  const selectedReach = ref<SearchReach>('standard')
+  const selectedReach = ref<SearchReach>('quick')
 
   // Search results
-  const searchResults = ref<any[]>([])
-  const paginatedReviews = ref<any[]>([])
+  const searchResults = ref<NormalizedResult[]>([])
+  const paginatedReviews = ref<NormalizedResult[]>([])
 
   // UI state
   const hasSearched = ref(false)
@@ -77,11 +77,11 @@ export const useSearchState = defineStore('searchState', () => {
   }
 
   // Actions: Set results
-  function setSearchResults(results: any[]) {
+  function setSearchResults(results: NormalizedResult[]) {
     searchResults.value = results
   }
 
-  function setPaginatedReviews(reviews: any[]) {
+  function setPaginatedReviews(reviews: NormalizedResult[]) {
     paginatedReviews.value = reviews
   }
 
@@ -143,7 +143,7 @@ export const useSearchState = defineStore('searchState', () => {
     selectedSources.value = ['reddit']
     selectedSubreddits.value = []
     selectedTimeRange.value = 'week'
-    selectedReach.value = 'standard'
+    selectedReach.value = 'quick'
     searchResults.value = []
     paginatedReviews.value = []
     hasSearched.value = false

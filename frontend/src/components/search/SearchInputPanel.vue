@@ -14,6 +14,7 @@ import {
   Search,
 } from 'lucide-vue-next'
 import type { TimeRange, SearchReach } from '@/types/search'
+import { mergeSubredditOptions, normalizeSubredditKey } from '@/services/subreddits'
 
 interface SearchMode {
   id: string
@@ -32,12 +33,16 @@ interface SourceOption {
 const props = defineProps<{
   availableSources: SourceOption[]
   searchModes: SearchMode[]
-  popularSubreddits: string[]
+  subredditOptions: string[]
   hasSearched: boolean
   resultsCount: number
   modePlaceholder?: string
   allowedSources?: string[]
   depthValues?: { quick: number; standard: number; deep: number }
+  availableTimeRanges?: TimeRange[]
+  availableReaches?: SearchReach[]
+  showProUpgradeHints?: boolean
+  proUpgradePath?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -87,26 +92,36 @@ const reachOptions = computed(() => {
     {
       id: 'quick',
       name: 'Quick',
-      description: 'Top results from each source',
+      description: 'Focused scan of the strongest matches',
       count: `~${depths.quick}`,
       icon: Rocket,
     },
     {
       id: 'standard',
       name: 'Standard',
-      description: 'Balanced exploration',
+      description: 'Balanced depth across the selected window',
       count: `~${depths.standard}`,
       icon: Layers,
     },
     {
       id: 'deep',
       name: 'Deep',
-      description: 'Exhaustive semantic search',
+      description: 'The widest semantic sweep',
       count: `~${depths.deep}`,
       icon: Search,
     },
   ] as { id: SearchReach; name: string; description: string; count: string; icon: typeof Rocket }[]
 })
+
+const isReachAvailable = (reach: SearchReach) => {
+  if (!props.availableReaches || props.availableReaches.length === 0) return true
+  return props.availableReaches.includes(reach)
+}
+
+const isTimeRangeAvailable = (range: TimeRange) => {
+  if (!props.availableTimeRanges || props.availableTimeRanges.length === 0) return true
+  return props.availableTimeRanges.includes(range)
+}
 
 // Combined compact label for button display
 const filtersLabelCompact = computed(() => {
@@ -126,6 +141,12 @@ const filtersLabelCompact = computed(() => {
   }
   return `${timeLabels[selectedTimeRange.value]} · ${reachLabels[selectedReach.value]}`
 })
+
+const hasLockedTimeRanges = computed(() =>
+  timeRangeOptions.some((option) => !isTimeRangeAvailable(option.id)),
+)
+
+const hasLockedReaches = computed(() => reachOptions.value.some((option) => !isReachAvailable(option.id)))
 
 const isRedditSelected = computed(() => selectedSources.value.includes('reddit'))
 
@@ -150,11 +171,31 @@ const isSourceAllowed = (sourceId: string) => {
   return props.allowedSources.includes(sourceId)
 }
 
+const MAX_VISIBLE_DEFAULT = 120
+const MAX_VISIBLE_SEARCH = 300
+
+const allSubredditOptions = computed(() =>
+  mergeSubredditOptions(selectedSubreddits.value, props.subredditOptions),
+)
+
+const normalizedSubredditSearch = computed(() => subredditSearch.value.trim().toLowerCase())
+const typedSubredditPreview = computed(() => normalizeSubredditKey(subredditSearch.value))
+const subredditInputHint = computed(() => {
+  if (!typedSubredditPreview.value) {
+    return 'Type any subreddit and press Enter to add it.'
+  }
+  return `Press Enter to add r/${typedSubredditPreview.value}.`
+})
+
 const filteredSubreddits = computed(() => {
-  if (!subredditSearch.value) return props.popularSubreddits
-  return props.popularSubreddits.filter((sub) =>
-    sub.toLowerCase().includes(subredditSearch.value.toLowerCase()),
-  )
+  const query = normalizedSubredditSearch.value
+  if (!query) return allSubredditOptions.value
+  return allSubredditOptions.value.filter((sub) => sub.toLowerCase().includes(query))
+})
+
+const visibleSubreddits = computed(() => {
+  const limit = normalizedSubredditSearch.value ? MAX_VISIBLE_SEARCH : MAX_VISIBLE_DEFAULT
+  return filteredSubreddits.value.slice(0, limit)
 })
 
 const selectedSourcesData = computed(() => {
@@ -219,14 +260,18 @@ const selectMode = (modeId: string) => {
 const toggleSubreddit = (subreddit: string) => {
   if (subreddit === '') {
     selectedSubreddits.value = []
+    subredditSearch.value = ''
     return
   }
 
-  const index = selectedSubreddits.value.indexOf(subreddit)
+  const subredditKey = normalizeSubredditKey(subreddit)
+  const index = selectedSubreddits.value.findIndex(
+    (selected) => normalizeSubredditKey(selected) === subredditKey,
+  )
   if (index > -1) {
     selectedSubreddits.value.splice(index, 1)
   } else {
-    selectedSubreddits.value.push(subreddit)
+    selectedSubreddits.value.push(subreddit.replace(/^r\//i, '').trim())
   }
 }
 
@@ -234,7 +279,17 @@ const isSubredditSelected = (subreddit: string) => {
   if (subreddit === '') {
     return selectedSubreddits.value.length === 0
   }
-  return selectedSubreddits.value.includes(subreddit)
+  const subredditKey = normalizeSubredditKey(subreddit)
+  return selectedSubreddits.value.some((selected) => normalizeSubredditKey(selected) === subredditKey)
+}
+
+const addTypedSubreddit = () => {
+  const normalized = normalizeSubredditKey(subredditSearch.value)
+  if (!normalized) return
+  if (!selectedSubreddits.value.some((selected) => normalizeSubredditKey(selected) === normalized)) {
+    selectedSubreddits.value.push(normalized)
+  }
+  subredditSearch.value = ''
 }
 
 const addKeyword = () => {
@@ -357,10 +412,12 @@ const toggleFiltersPopup = () => {
 }
 
 const selectTimeRange = (range: TimeRange) => {
+  if (!isTimeRangeAvailable(range)) return
   selectedTimeRange.value = range
 }
 
 const selectReach = (reach: SearchReach) => {
+  if (!isReachAvailable(reach)) return
   selectedReach.value = reach
 }
 
@@ -409,7 +466,7 @@ onBeforeUnmount(() => {
             <span>{{ keyword }}</span>
             <button
               @click="removeKeyword(index)"
-              class="hover:bg-blue-500/30 rounded p-0.5 transition-colors"
+              class="rounded p-0.5 text-secondary transition-colors hover:bg-surface-hover hover:text-primary"
             >
               <svg
                 xmlns="http://www.w3.org/2000/svg"
@@ -675,7 +732,11 @@ onBeforeUnmount(() => {
                       placeholder="Search subreddits..."
                       class="input-base text-sm focus-ring-brand"
                       @click.stop
+                      @keydown.enter.prevent.stop="addTypedSubreddit"
                     />
+                    <p class="px-1 pt-2 text-xs text-tertiary">
+                      {{ subredditInputHint }}
+                    </p>
                   </div>
 
                   <!-- Subreddit List -->
@@ -697,7 +758,7 @@ onBeforeUnmount(() => {
                       </div>
                     </button>
                     <button
-                      v-for="subreddit in filteredSubreddits"
+                      v-for="subreddit in visibleSubreddits"
                       :key="subreddit"
                       @click.stop="toggleSubreddit(subreddit)"
                       class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary text-secondary"
@@ -757,16 +818,33 @@ onBeforeUnmount(() => {
                           v-for="option in timeRangeOptions"
                           :key="option.id"
                           @click.stop="selectTimeRange(option.id)"
-                          class="px-2.5 py-1.5 rounded-xl text-[11px] font-medium transition-all text-center"
+                          :disabled="!isTimeRangeAvailable(option.id)"
+                          :aria-disabled="!isTimeRangeAvailable(option.id)"
+                          class="px-2.5 py-1.5 rounded-xl text-[11px] font-medium transition-all text-center border"
                           :class="
-                            selectedTimeRange === option.id
-                              ? 'bg-info text-primary'
-                              : 'bg-strata-800 text-secondary hover:bg-strata-700 hover:text-primary'
+                            !isTimeRangeAvailable(option.id)
+                              ? 'bg-strata-900 border-strata-800/90 text-subtle opacity-55 cursor-not-allowed'
+                              : selectedTimeRange === option.id
+                                ? 'bg-info border-info text-primary'
+                                : 'bg-strata-800 border-strata-700 text-secondary hover:bg-strata-700 hover:text-primary'
                           "
                         >
                           {{ option.label }}
                         </button>
                       </div>
+                      <p
+                        v-if="showProUpgradeHints && hasLockedTimeRanges"
+                        class="mt-2 text-xs text-tertiary"
+                      >
+                        Past 3 months and longer unlock on Pro.
+                        <RouterLink
+                          v-if="proUpgradePath"
+                          :to="proUpgradePath"
+                          class="ml-1 font-medium text-primary underline decoration-strata-600 underline-offset-4 hover:decoration-primary"
+                        >
+                          Upgrade to Pro
+                        </RouterLink>
+                      </p>
                     </div>
 
                     <!-- Divider -->
@@ -782,11 +860,15 @@ onBeforeUnmount(() => {
                           v-for="option in reachOptions"
                           :key="option.id"
                           @click.stop="selectReach(option.id)"
-                          class="flex flex-col items-start p-2.5 rounded-xl text-left transition-all"
+                          :disabled="!isReachAvailable(option.id)"
+                          :aria-disabled="!isReachAvailable(option.id)"
+                          class="flex flex-col items-start p-2.5 rounded-xl text-left transition-all border"
                           :class="
-                            selectedReach === option.id
-                              ? 'bg-info'
-                              : 'bg-strata-800 hover:bg-strata-700'
+                            !isReachAvailable(option.id)
+                              ? 'bg-strata-900 border-strata-800/90 opacity-55 cursor-not-allowed'
+                              : selectedReach === option.id
+                                ? 'bg-info border-info hover:-translate-y-px'
+                                : 'bg-strata-800 border-strata-700 hover:bg-strata-700 hover:-translate-y-px'
                           "
                         >
                           <div class="flex items-center gap-2 w-full mb-0.5">
@@ -794,21 +876,31 @@ onBeforeUnmount(() => {
                               :is="option.icon"
                               :size="14"
                               :class="
-                                selectedReach === option.id ? 'text-primary' : 'text-secondary'
+                                !isReachAvailable(option.id)
+                                  ? 'text-subtle'
+                                  : selectedReach === option.id
+                                    ? 'text-primary'
+                                    : 'text-secondary'
                               "
                             />
                             <span
                               class="text-[13px] font-semibold"
-                              :class="selectedReach === option.id ? 'text-primary' : 'text-primary'"
+                              :class="
+                                !isReachAvailable(option.id)
+                                  ? 'text-muted'
+                                  : 'text-primary'
+                              "
                             >
                               {{ option.name }}
                             </span>
                             <span
                               class="ml-auto text-[10px] font-medium px-1.5 py-0.5 rounded"
                               :class="
-                                selectedReach === option.id
-                                  ? 'bg-strata-900/20 text-primary'
-                                  : 'bg-strata-700 text-muted'
+                                !isReachAvailable(option.id)
+                                  ? 'bg-strata-800 text-subtle'
+                                  : selectedReach === option.id
+                                    ? 'bg-strata-900/20 text-primary'
+                                    : 'bg-strata-700 text-muted'
                               "
                             >
                               {{ option.count }}
@@ -816,12 +908,35 @@ onBeforeUnmount(() => {
                           </div>
                           <p
                             class="text-[11px] leading-relaxed"
-                            :class="selectedReach === option.id ? 'text-secondary' : 'text-muted'"
+                            :class="
+                              !isReachAvailable(option.id)
+                                ? 'text-subtle'
+                                : selectedReach === option.id
+                                  ? 'text-secondary'
+                                  : 'text-muted'
+                            "
                           >
-                            {{ option.description }}
+                            {{
+                              isReachAvailable(option.id)
+                                ? option.description
+                                : 'Unavailable for the selected time period'
+                            }}
                           </p>
                         </button>
                       </div>
+                      <p
+                        v-if="showProUpgradeHints && hasLockedReaches"
+                        class="mt-2 text-xs text-tertiary"
+                      >
+                        500-result depth unlocks on Pro with longer history windows.
+                        <RouterLink
+                          v-if="proUpgradePath"
+                          :to="proUpgradePath"
+                          class="ml-1 font-medium text-primary underline decoration-strata-600 underline-offset-4 hover:decoration-primary"
+                        >
+                          Upgrade to Pro
+                        </RouterLink>
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -835,7 +950,7 @@ onBeforeUnmount(() => {
               class="flex items-center justify-center w-9 h-9 md:w-10 md:h-10 rounded-xl transition-all flex-shrink-0"
               :class="
                 canSearch
-                  ? 'bg-brand hover:scale-108 text-base text-strata-900 cursor-pointer shadow-lg shadow-brand/20'
+                  ? 'bg-[var(--action-primary-bg)] hover:bg-[var(--action-primary-bg-hover)] hover:scale-108 text-base text-[var(--action-primary-text)] cursor-pointer shadow-lg shadow-black/20'
                   : 'bg-strata-700 text-subtle cursor-not-allowed'
               "
             >

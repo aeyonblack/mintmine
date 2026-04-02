@@ -69,6 +69,7 @@ export interface SearchFilters {
     time_range?: TimeRange
     sort?: SortOption
     limit_per_source?: number
+    result_limit?: number
 }
 
 export interface UnifiedSearchRequest {

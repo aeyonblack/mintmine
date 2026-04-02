@@ -11,7 +11,7 @@ import type {
     SourceId,
 } from '@/types/search'
 import type { ApiError, SearchEvent } from '@/types/api'
-import { generateMockResults, generateMockResponse } from '@/mocks/searchMocks'
+import { generateMockResponse } from '@/mocks/searchMocks'
 
 // =============================================================================
 // Standard Search (Request/Response)
@@ -26,7 +26,11 @@ export async function search(
         return generateMockResponse(request)
     }
 
-    return post<UnifiedSearchResponse>(ENDPOINTS.search, request, { signal })
+    return post<UnifiedSearchResponse>(ENDPOINTS.search, request, {
+        signal,
+        timeout: STREAM_TIMEOUT_MS,
+        retries: 1,
+    })
 }
 
 // =============================================================================
@@ -95,7 +99,11 @@ export async function streamSearch(
             },
             onError: callbacks.onError,
         },
-        { signal }
+        {
+            signal,
+            timeout: STREAM_TIMEOUT_MS,
+            retries: 1,
+        }
     )
 
     return finalResult
