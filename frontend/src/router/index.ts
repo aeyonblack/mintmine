@@ -3,6 +3,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import LandingView from '../views/landing/LandingView.vue'
 import { trackEngagementEvent } from '@/services/engagement'
 import { useAuthStore } from '@/stores/auth'
+import { sanitizeInternalPath, shouldTrackPageViewForRoute } from '@/utils/billingAccess'
 
 export type AuthRouteType = 'public' | 'public-only' | 'auth-required' | 'onboarding-only'
 
@@ -16,15 +17,6 @@ declare global {
   interface Window {
     gtag?: (...args: unknown[]) => void
   }
-}
-
-function sanitizeNextPath(value: unknown): string | null {
-  if (typeof value !== 'string') return null
-  const trimmed = value.trim()
-  if (!trimmed.startsWith('/')) return null
-  if (trimmed.startsWith('//')) return null
-  if (trimmed.includes('://')) return null
-  return trimmed
 }
 
 const router = createRouter({
@@ -131,6 +123,30 @@ const router = createRouter({
           meta: { auth: 'auth-required' },
         },
         {
+          path: 'billing/review',
+          name: 'settings-billing-review',
+          component: () => import('../views/app/settings/BillingReviewSettingsView.vue'),
+          meta: { auth: 'auth-required' },
+        },
+        {
+          path: 'usage',
+          name: 'settings-usage',
+          component: () => import('../views/app/settings/UsageSettingsView.vue'),
+          meta: { auth: 'auth-required' },
+        },
+        {
+          path: 'billing/overview',
+          redirect: '/settings/billing',
+        },
+        {
+          path: 'billing/usage',
+          redirect: '/settings/usage',
+        },
+        {
+          path: 'billing/history',
+          redirect: '/settings/billing',
+        },
+        {
           path: 'capabilities',
           redirect: '/settings/general',
         },
@@ -145,6 +161,18 @@ const router = createRouter({
           redirect: '/settings/general',
         },
       ],
+    },
+    {
+      path: '/upgrade',
+      name: 'upgrade',
+      component: () => import('../views/app/UpgradeView.vue'),
+      meta: { auth: 'auth-required' },
+    },
+    {
+      path: '/upgrade/review',
+      name: 'upgrade-review',
+      component: () => import('../views/app/UpgradeReviewView.vue'),
+      meta: { auth: 'auth-required' },
     },
     {
       path: '/blog',
@@ -215,7 +243,7 @@ router.beforeEach(async (to) => {
       return { path: '/onboarding' }
     }
 
-    const nextPath = sanitizeNextPath(to.query.next)
+    const nextPath = sanitizeInternalPath(to.query.next)
     return nextPath || '/app/search'
   }
 
@@ -255,6 +283,7 @@ router.beforeEach(async (to) => {
         query: { next: to.fullPath },
       }
     }
+
   }
 
   return true
@@ -262,13 +291,15 @@ router.beforeEach(async (to) => {
 
 // Track page views for SPA navigation
 router.afterEach((to) => {
+  const authStore = useAuthStore()
+
   if (window.gtag) {
     window.gtag('config', 'G-C6KY04DMEF', {
       page_path: to.fullPath,
     })
   }
 
-  if (to.path.startsWith('/app') || to.path.startsWith('/settings')) {
+  if (shouldTrackPageViewForRoute(to.path, authStore.billingGateRequired)) {
     trackEngagementEvent({
       event_name: 'ui.page_view',
       source: 'web',
