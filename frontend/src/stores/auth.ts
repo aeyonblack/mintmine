@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import type { Session, User } from '@supabase/supabase-js'
 
 import { supabase } from '@/services/supabase'
+import { setSessionSnapshot } from '@/services/auth/session'
 import {
   completeOnboarding,
   deleteAccount as deleteAccountRequest,
@@ -31,9 +32,12 @@ export const useAuthStore = defineStore('auth', () => {
   const lastError = ref<string | null>(null)
 
   let initPromise: Promise<void> | null = null
+  let authSubscription: { unsubscribe: () => void } | null = null
+  let appUserPromise: Promise<AppAuthUser | null> | null = null
 
   const isAuthenticated = computed(() => Boolean(session.value?.access_token))
   const isDisabled = computed(() => appUser.value?.account_status === 'disabled')
+  const billingGateRequired = computed(() => Boolean(appUser.value?.billing_gate_required))
   const needsOnboarding = computed(() => {
     if (!isAuthenticated.value || isDisabled.value) return false
     return appUser.value?.onboarding_status !== 'completed'
@@ -55,9 +59,43 @@ export const useAuthStore = defineStore('auth', () => {
   function setSessionState(nextSession: Session | null) {
     session.value = nextSession
     authUser.value = nextSession?.user ?? null
+    setSessionSnapshot(nextSession)
     if (!nextSession) {
       appUser.value = null
     }
+  }
+
+  function queueAppUserSync(force = false) {
+    window.setTimeout(() => {
+      void ensureAppUser(force).catch((error) => {
+        const message = error instanceof Error ? error.message : String(error)
+        lastError.value = message
+      })
+    }, 0)
+  }
+
+  function ensureAuthSubscription() {
+    if (authSubscription) return
+
+    const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      setSessionState(nextSession)
+
+      if (!nextSession) {
+        lastError.value = null
+        return
+      }
+
+      if (event === 'SIGNED_IN' || event === 'USER_UPDATED') {
+        queueAppUserSync(true)
+        return
+      }
+
+      if (!appUser.value) {
+        queueAppUserSync(true)
+      }
+    })
+
+    authSubscription = data.subscription
   }
 
   function clearClientState() {
@@ -78,26 +116,23 @@ export const useAuthStore = defineStore('auth', () => {
       isLoading.value = true
       lastError.value = null
 
-      const { data, error } = await supabase.auth.getSession()
-      if (error) {
-        lastError.value = error.message
-      }
+      try {
+        const { data, error } = await supabase.auth.getSession()
+        if (error) {
+          lastError.value = error.message
+        }
 
-      setSessionState(data.session)
+        setSessionState(data.session)
+        ensureAuthSubscription()
 
-      if (data.session) {
-        await ensureAppUser(true)
-      }
-
-      supabase.auth.onAuthStateChange(async (_event, nextSession) => {
-        setSessionState(nextSession)
-        if (nextSession) {
+        if (data.session) {
           await ensureAppUser(true)
         }
-      })
 
-      isReady.value = true
-      isLoading.value = false
+        isReady.value = true
+      } finally {
+        isLoading.value = false
+      }
     })().finally(() => {
       initPromise = null
     })
@@ -115,16 +150,26 @@ export const useAuthStore = defineStore('auth', () => {
       return appUser.value
     }
 
-    try {
-      const me = await getAuthMe()
-      appUser.value = me
-      lastError.value = null
-      return me
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      lastError.value = message
-      throw error
+    if (appUserPromise) {
+      return appUserPromise
     }
+
+    appUserPromise = (async () => {
+      try {
+        const me = await getAuthMe()
+        appUser.value = me
+        lastError.value = null
+        return me
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        lastError.value = message
+        throw error
+      } finally {
+        appUserPromise = null
+      }
+    })()
+
+    return appUserPromise
   }
 
   async function signInWithGoogle(nextPath: string): Promise<void> {
@@ -215,6 +260,7 @@ export const useAuthStore = defineStore('auth', () => {
     isLoading,
     isAuthenticated,
     isDisabled,
+    billingGateRequired,
     needsOnboarding,
     session,
     authUser,

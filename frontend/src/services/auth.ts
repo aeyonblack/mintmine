@@ -13,6 +13,9 @@ export interface AppAuthUser {
   onboarding_step: number
   onboarding_data: Record<string, unknown>
   onboarding_completed_at: string | null
+  plan_slug: 'builder' | 'pro' | null
+  subscription_status: 'none' | 'active' | 'past_due' | 'cancelled' | 'expired' | string
+  billing_gate_required: boolean
   created_at: string
   updated_at: string
 }
