@@ -6,8 +6,46 @@ These models provide a consistent interface regardless of the source.
 """
 
 from datetime import datetime
+from math import ceil
 from typing import Optional, Literal, Dict
 from pydantic import BaseModel, Field, model_validator
+
+SEARCH_DEPTH_OPTIONS_BY_TIME_RANGE: dict[str, tuple[int, ...]] = {
+    "day": (50,),
+    "week": (50,),
+    "month": (50, 100),
+    "3months": (50, 100),
+    "6months": (50, 100, 500),
+    "year": (50, 100, 500),
+    "all": (50, 100, 500),
+}
+
+SEARCH_FETCH_BUFFER_BY_TIME_RANGE: dict[str, float] = {
+    "day": 1.0,
+    "week": 1.0,
+    "month": 1.15,
+    "3months": 1.25,
+    "6months": 1.4,
+    "year": 1.5,
+    "all": 1.5,
+}
+
+
+def allowed_search_depths_for_time_range(time_range: str) -> tuple[int, ...]:
+    return SEARCH_DEPTH_OPTIONS_BY_TIME_RANGE.get(time_range, (50, 100, 500))
+
+
+def compute_fetch_limit_per_source(
+    *,
+    result_limit: int,
+    source_count: int,
+    time_range: str,
+) -> int:
+    normalized_source_count = max(source_count, 1)
+    base_limit = ceil(result_limit / normalized_source_count)
+    multiplier = SEARCH_FETCH_BUFFER_BY_TIME_RANGE.get(time_range, 1.0)
+    buffered_limit = ceil(base_limit * multiplier)
+    return max(25, min(buffered_limit, 500))
 
 
 class Engagement(BaseModel):
@@ -50,11 +88,23 @@ class SearchFilters(BaseModel):
     time_range: Literal["day", "week", "month", "3months", "6months", "year", "all"] = "week"
     sort: Literal["relevance", "date", "engagement"] = "relevance"
     limit_per_source: int = Field(default=100, ge=1, le=500)
+    result_limit: int = Field(default=50, ge=1, le=500)
     num_expanded_queries: int = Field(
         default=1, 
         ge=1,
         description="Number of query variations (used for overfetch budget calculation)"
     )
+
+    @model_validator(mode='after')
+    def validate_result_limit(self) -> 'SearchFilters':
+        allowed_limits = allowed_search_depths_for_time_range(self.time_range)
+        if self.result_limit not in allowed_limits:
+            allowed_str = ", ".join(str(limit) for limit in allowed_limits)
+            raise ValueError(
+                f"result_limit={self.result_limit} is not allowed for time_range={self.time_range}. "
+                f"Allowed values: {allowed_str}."
+            )
+        return self
 
 
 class AppMetadata(BaseModel):

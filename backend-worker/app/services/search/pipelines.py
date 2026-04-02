@@ -11,7 +11,9 @@ from app.models.search import (
     UnifiedSearchRequest,
     UnifiedSearchResponse,
     NormalizedResult,
-    SourceMetadata
+    SourceMetadata,
+    SearchFilters,
+    compute_fetch_limit_per_source,
 )
 from app.services.search.fetcher import SourceFetcher
 from app.services.search.deduplication import ResultDeduplicator
@@ -127,6 +129,33 @@ class SearchPipeline(ABC):
             message=metadata
         )
 
+    def _build_fetch_filters(
+        self,
+        filters: SearchFilters,
+        *,
+        source_count: int,
+        num_expanded_queries: int = 1,
+    ) -> SearchFilters:
+        fetch_limit_per_source = compute_fetch_limit_per_source(
+            result_limit=filters.result_limit,
+            source_count=source_count,
+            time_range=filters.time_range,
+        )
+        return filters.model_copy(
+            update={
+                "limit_per_source": fetch_limit_per_source,
+                "num_expanded_queries": num_expanded_queries,
+            }
+        )
+
+    def _cap_results(
+        self,
+        results: List[NormalizedResult],
+        *,
+        result_limit: int,
+    ) -> List[NormalizedResult]:
+        return results[:result_limit]
+
 
 class KeywordPipeline(SearchPipeline):
     """
@@ -142,12 +171,13 @@ class KeywordPipeline(SearchPipeline):
         import time
         start_time = time.time()
         filters = request.get_filters()
+        fetch_filters = self._build_fetch_filters(filters, source_count=len(request.sources))
 
         # 1. Fetch (with progress callback)
         source_results = await self.fetcher.fetch_all(
             request.query,
             request.sources,
-            filters,
+            fetch_filters,
             targets=request.targets,
             on_progress=on_progress,
         )
@@ -175,6 +205,7 @@ class KeywordPipeline(SearchPipeline):
             all_results = self.enrichment.enrich(all_results)
 
             all_results = self._sort_results(all_results, filters.sort)
+            all_results = self._cap_results(all_results, result_limit=filters.result_limit)
 
             elapsed_ms = int((time.time() - start_time) * 1000)
 
@@ -197,7 +228,7 @@ class KeywordPipeline(SearchPipeline):
         all_results = self.deduplicator.deduplicate(all_results)
 
         # 3. Filter (Pattern/Quality)
-        target_count = filters.limit_per_source * len(request.sources)
+        target_count = filters.result_limit
         filtered_result = self.result_filter.filter_with_progressive_relaxation(
             results=all_results,
             query=request.query,
@@ -220,6 +251,7 @@ class KeywordPipeline(SearchPipeline):
 
         # 6. Sort
         all_results = self._sort_results(all_results, filters.sort)
+        all_results = self._cap_results(all_results, result_limit=filters.result_limit)
 
         elapsed_ms = int((time.time() - start_time) * 1000)
 
@@ -283,6 +315,7 @@ class HybridPipeline(SearchPipeline):
         logger = logging.getLogger(__name__)
         start_time = time.time()
         filters = request.get_filters()
+        fetch_filters = self._build_fetch_filters(filters, source_count=len(request.sources))
         
         # Separate sources into targeted (app stores with target_id) and query-based
         targets = request.targets or {}
@@ -330,7 +363,7 @@ class HybridPipeline(SearchPipeline):
             targeted_results = await self.fetcher.fetch_all(
                 request.query,
                 targeted_sources,
-                filters,
+                fetch_filters,
                 targets=targets,
                 on_progress=on_progress,
             )
@@ -348,7 +381,7 @@ class HybridPipeline(SearchPipeline):
             # Buffer accounts for deduplication losses
             num_queries = len(search_queries)
             buffer_factor = 1.5 if num_queries > 1 else 1.0
-            per_query_limit = math.ceil(filters.limit_per_source / num_queries * buffer_factor)
+            per_query_limit = math.ceil(fetch_filters.limit_per_source / num_queries * buffer_factor)
             
             # Cap at source limits to avoid rate limiting issues
             SOURCE_CAPS = {
@@ -360,12 +393,15 @@ class HybridPipeline(SearchPipeline):
             per_query_limit = min(per_query_limit, max_source_cap)
             
             # Create adjusted filters for query expansion using Pydantic's model_copy
-            adjusted_filters = filters.model_copy(update={
+            adjusted_filters = fetch_filters.model_copy(update={
                 "limit_per_source": per_query_limit,
                 "num_expanded_queries": num_queries
             })
             
-            logger.info(f"Query expansion: {num_queries} queries, per-query limit: {per_query_limit} (user limit: {filters.limit_per_source})")
+            logger.info(
+                f"Query expansion: {num_queries} queries, per-query limit: {per_query_limit} "
+                f"(result limit: {filters.result_limit}, base fetch limit: {fetch_filters.limit_per_source})"
+            )
             
             # Emit progress for multi-source fetch
             if on_progress:
@@ -416,7 +452,7 @@ class HybridPipeline(SearchPipeline):
         filtered_result = self.result_filter.filter_with_progressive_relaxation(
             results=all_results,
             query=request.query,
-            target_count=len(all_results)
+            target_count=filters.result_limit
         )
         candidates = filtered_result.results
         
@@ -447,13 +483,15 @@ class HybridPipeline(SearchPipeline):
                 message="Deep ranking with AI..."
             ))
         
-        # 6. Cross-Encoder Rerank (cap at user's limit or CROSS_ENCODER_MAX)
-        cross_encoder_k = min(self.CROSS_ENCODER_MAX, filters.limit_per_source * len(request.sources))
-        reranked = self.semantic.rerank_cross_encoder(
+        # 6. Cross-Encoder Rerank the top slice, then append the remaining
+        cross_encoder_k = min(self.CROSS_ENCODER_MAX, filters.result_limit)
+        reranked_top = self.semantic.rerank_cross_encoder(
             request.query,
             relevant_results,
             top_k=cross_encoder_k
         )
+        reranked_ids = {result.id for result in reranked_top}
+        reranked = reranked_top + [result for result in relevant_results if result.id not in reranked_ids]
         
         # 7. Semantic Deduplication (Post-rerank cleanup)
         semantic_dedupe = self.semantic.deduplicate(reranked, threshold=0.90)
@@ -465,6 +503,8 @@ class HybridPipeline(SearchPipeline):
         # 9. Final Sort (User Override)
         if filters.sort != "relevance":
             final_results = self._sort_override(final_results, filters.sort)
+        
+        final_results = self._cap_results(final_results, result_limit=filters.result_limit)
         
         if on_progress:
             await on_progress(create_event(
