@@ -68,6 +68,15 @@ def init_db():
     from app.models.inbox import InAppNotification
     from app.models.engagement import EngagementEvent
     from app.models.user import User, UserIdentity, UserSession
+    from app.models.billing import (
+        BillingCustomer,
+        BillingEvent,
+        BillingInvoice,
+        BillingSubscription,
+        FeatureOverride,
+        UsageCounter,
+        UsageEvent,
+    )
 
     Base.metadata.create_all(bind=engine)
     _migrate_alert_runs_results()

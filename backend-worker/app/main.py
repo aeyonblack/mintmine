@@ -20,6 +20,9 @@ from app.lib.env_guard import validate_runtime_env
 from app.lib.user_context import UserContext
 from app.models.user import User
 from app.services.auth.sessions import touch_user_session
+from app.services.billing.entitlements import should_enforce_billing_gate
+from app.services.billing.errors import BillingError, billing_error_response
+from app.services.billing.state import get_user_billing_state
 from app.routers import (
     auth,
     shopify,
@@ -42,6 +45,7 @@ from app.routers import (
     discord,
     inbox,
     engagement,
+    billing,
 )
 
 # Create FastAPI app
@@ -61,6 +65,11 @@ app.add_middleware(
 )
 
 
+@app.exception_handler(BillingError)
+async def billing_error_handler(_request: Request, exc: BillingError):
+    return billing_error_response(exc)
+
+
 def _is_disabled_user(user_id) -> bool:
     db = SessionLocal()
     try:
@@ -77,6 +86,17 @@ def _record_session_activity(request: Request, principal) -> None:
     db = SessionLocal()
     try:
         touch_user_session(db, principal, request)
+    finally:
+        db.close()
+
+
+def _is_billing_gated_user(user_id) -> bool:
+    db = SessionLocal()
+    try:
+        user = db.query(User).filter(User.id == user_id).first()
+        if user is None:
+            return False
+        return get_user_billing_state(db, user).billing_gate_required
     finally:
         db.close()
 
@@ -117,10 +137,24 @@ async def auth_middleware(request: Request, call_next):
         # Session telemetry should never block API requests.
         pass
 
+    if should_enforce_billing_gate(request.url.path) and _is_billing_gated_user(principal.user_id):
+        return billing_error_response(
+            BillingError(
+                "BILLING_REQUIRED",
+                "An active subscription is required to access this feature.",
+                status_code=402,
+                details={
+                    "required_plan": "builder",
+                    "upgrade_path": "/settings/billing",
+                },
+            )
+        )
+
     return await call_next(request)
 
 # Include routers
 app.include_router(auth.router)  # Auth/profile/onboarding
+app.include_router(billing.router)  # Billing + Lemon Squeezy webhooks
 app.include_router(search.router)  # Unified search endpoint
 app.include_router(reviews.router)  # Paginated review fetching for review mining
 app.include_router(analytics.router)  # Analytics endpoints (keywords, features, etc.)
@@ -164,6 +198,8 @@ async def root():
             "alerts": "/api/alerts",
             "inbox": "/api/inbox",
             "engagement": "/api/engagement/*",
+            "billing": "/api/billing/*",
+            "usage": "/api/usage",
             "discord": "/api/discord/*",
             "health": "/api/health",
             "analytics": "/api/analytics/*",

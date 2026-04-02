@@ -15,6 +15,7 @@ from app.lib.auth import AuthPrincipal
 from app.lib.user_context import resolve_user_context
 from app.models.user import User
 from app.services.auth.account_lifecycle import delete_user_account
+from app.services.billing.state import get_user_billing_state
 from app.services.auth.provisioning import (
     complete_onboarding,
     get_user_by_id,
@@ -51,6 +52,9 @@ class AuthMeResponse(BaseModel):
     onboarding_step: int
     onboarding_data: dict[str, Any] = Field(default_factory=dict)
     onboarding_completed_at: datetime | None = None
+    plan_slug: str | None = None
+    subscription_status: str
+    billing_gate_required: bool
     created_at: datetime
     updated_at: datetime
 
@@ -117,7 +121,8 @@ def _get_principal_from_request(request: Request) -> AuthPrincipal:
     return principal
 
 
-def _user_to_response(user: User) -> AuthMeResponse:
+def _user_to_response(db: Session, user: User) -> AuthMeResponse:
+    billing_state = get_user_billing_state(db, user)
     return AuthMeResponse(
         id=user.id,
         email=user.email,
@@ -131,6 +136,9 @@ def _user_to_response(user: User) -> AuthMeResponse:
         onboarding_step=user.onboarding_step or 1,
         onboarding_data=user.onboarding_data or {},
         onboarding_completed_at=user.onboarding_completed_at,
+        plan_slug=billing_state.plan_slug.value if billing_state.plan_slug else None,
+        subscription_status=billing_state.subscription_status.value,
+        billing_gate_required=billing_state.billing_gate_required,
         created_at=user.created_at,
         updated_at=user.updated_at,
     )
@@ -199,7 +207,7 @@ def _build_session_location(ip_address: str | None) -> str:
 async def get_auth_me(request: Request, db: Session = Depends(get_db)):
     principal = _get_principal_from_request(request)
     user = provision_user_from_principal(db, principal)
-    return _user_to_response(user)
+    return _user_to_response(db, user)
 
 
 @router.patch("/profile", response_model=ProfileUpdateResponse)
@@ -242,7 +250,7 @@ async def patch_profile(
         db.commit()
         db.refresh(user)
 
-    return {"ok": True, "user": _user_to_response(user)}
+    return {"ok": True, "user": _user_to_response(db, user)}
 
 
 @router.patch("/onboarding", response_model=OnboardingUpdateResponse)
@@ -259,14 +267,14 @@ async def patch_onboarding(
         full_name=payload.full_name,
         onboarding_data=payload.onboarding_data,
     )
-    return {"ok": True, "user": _user_to_response(user)}
+    return {"ok": True, "user": _user_to_response(db, user)}
 
 
 @router.post("/onboarding/complete", response_model=OnboardingCompleteResponse)
 async def post_onboarding_complete(request: Request, db: Session = Depends(get_db)):
     user = _get_user_or_404(db, request)
     user = complete_onboarding(db, user)
-    return {"ok": True, "user": _user_to_response(user)}
+    return {"ok": True, "user": _user_to_response(db, user)}
 
 
 @router.post("/delete-account", response_model=DeleteAccountResponse)
