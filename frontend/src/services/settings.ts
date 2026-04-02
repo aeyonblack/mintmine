@@ -1,69 +1,5 @@
 import { getChannelStatus } from '@/services/notifications'
-import type { BillingInvoice, BillingPlan, SettingsConnector } from '@/types/settings'
-
-const MOCK_PLAN: BillingPlan = {
-  name: 'MVP plan',
-  subtitle: '$39/mo Growth',
-  priceLabel: 'Billed monthly',
-  features: [
-    'Keyword alerts across Reddit, HN, and Product Hunt',
-    'Delivery to Email, Telegram, Slack, and Discord',
-    'On-demand /run workflows from connected channels',
-    'Web inbox and engagement analytics',
-    'Smart filtering and deduplication',
-  ],
-}
-
-const MOCK_INVOICES: BillingInvoice[] = [
-  {
-    id: 'inv_2026_02_01',
-    date: '2026-02-02',
-    dueDate: '2026-02-16',
-    total: 39.0,
-    status: 'paid',
-    receiptUrl: '#',
-  },
-  {
-    id: 'inv_2026_01_01',
-    date: '2026-01-12',
-    dueDate: '2026-01-16',
-    total: 39.0,
-    status: 'paid',
-    receiptUrl: '#',
-  },
-  {
-    id: 'inv_2025_12_01',
-    date: '2025-12-12',
-    dueDate: '2025-12-16',
-    total: 39.0,
-    status: 'paid',
-    receiptUrl: '#',
-  },
-  {
-    id: 'inv_2025_11_01',
-    date: '2025-11-12',
-    dueDate: '2025-11-16',
-    total: 39.0,
-    status: 'paid',
-    receiptUrl: '#',
-  },
-  {
-    id: 'inv_2025_10_01',
-    date: '2025-10-12',
-    dueDate: '2025-10-16',
-    total: 39.0,
-    status: 'paid',
-    receiptUrl: '#',
-  },
-  {
-    id: 'inv_2025_09_01',
-    date: '2025-09-12',
-    dueDate: '2025-09-16',
-    total: 39.0,
-    status: 'paid',
-    receiptUrl: '#',
-  },
-]
+import type { SettingsConnector } from '@/types/settings'
 
 const APP_CONNECTORS: SettingsConnector[] = [
   {
@@ -103,14 +39,6 @@ const APP_CONNECTORS: SettingsConnector[] = [
     source: 'app',
   },
 ]
-
-export async function getBillingPlan(): Promise<BillingPlan> {
-  return MOCK_PLAN
-}
-
-export async function listBillingInvoices(): Promise<BillingInvoice[]> {
-  return MOCK_INVOICES
-}
 
 export async function listSettingsConnectors(): Promise<SettingsConnector[]> {
   const status = await getChannelStatus().catch(() => null)

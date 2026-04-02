@@ -4,5 +4,6 @@ export const SETTINGS_NAV_ITEMS: SettingsNavItem[] = [
   { key: 'general', label: 'General', to: '/settings/general' },
   { key: 'account', label: 'Account', to: '/settings/account' },
   { key: 'billing', label: 'Billing', to: '/settings/billing' },
+  { key: 'usage', label: 'Usage', to: '/settings/usage' },
   { key: 'connectors', label: 'Connectors', to: '/settings/connectors' },
 ]

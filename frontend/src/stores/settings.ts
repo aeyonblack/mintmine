@@ -2,14 +2,12 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type {
   AccountSession,
-  BillingInvoice,
-  BillingPlan,
   SettingsCapabilities,
   SettingsConnector,
   SettingsPrivacy,
 } from '@/types/settings'
 import { listAuthSessions } from '@/services/auth'
-import { getBillingPlan, listBillingInvoices, listSettingsConnectors } from '@/services/settings'
+import { listSettingsConnectors } from '@/services/settings'
 
 const SETTINGS_STORAGE_KEY = 'mintmine-settings-state'
 
@@ -69,15 +67,11 @@ export const useSettingsStore = defineStore('settings', () => {
   const accountSessionsLoading = ref(false)
   const accountSessionsError = ref<string | null>(null)
 
-  const plan = ref<BillingPlan | null>(null)
-  const invoices = ref<BillingInvoice[]>([])
-
   const connectors = ref<SettingsConnector[]>([])
   const connectorsLoading = ref(false)
   const connectorsError = ref<string | null>(null)
 
   const initialized = ref(false)
-  const billingLoading = ref(false)
 
   function persist() {
     const payload: PersistedSettingsState = {
@@ -133,17 +127,6 @@ export const useSettingsStore = defineStore('settings', () => {
     }
   }
 
-  async function refreshBilling() {
-    billingLoading.value = true
-    try {
-      const [planData, invoiceData] = await Promise.all([getBillingPlan(), listBillingInvoices()])
-      plan.value = planData
-      invoices.value = invoiceData
-    } finally {
-      billingLoading.value = false
-    }
-  }
-
   async function initialize() {
     if (initialized.value) return
 
@@ -153,7 +136,6 @@ export const useSettingsStore = defineStore('settings', () => {
       capabilities.value = { ...DEFAULT_CAPABILITIES, ...persisted.capabilities }
     }
 
-    await Promise.all([refreshConnectors(), refreshBilling(), refreshAccountSessions()])
     initialized.value = true
   }
 
@@ -165,18 +147,14 @@ export const useSettingsStore = defineStore('settings', () => {
     accountSessions,
     accountSessionsLoading,
     accountSessionsError,
-    plan,
-    invoices,
     connectors,
     connectorsLoading,
     connectorsError,
-    billingLoading,
     activeConnectorCount,
     updatePrivacy,
     updateCapabilities,
     refreshAccountSessions,
     refreshConnectors,
-    refreshBilling,
     initialize,
   }
 })

@@ -3,6 +3,7 @@ export type SettingsSectionKey =
   | 'account'
   | 'privacy'
   | 'billing'
+  | 'usage'
   | 'capabilities'
   | 'connectors'
   | 'claude-code'
@@ -40,24 +41,6 @@ export interface AccountSession {
   current: boolean
   createdAt?: string
   lastSeenAt?: string
-}
-
-export type InvoiceStatus = 'paid' | 'due' | 'failed'
-
-export interface BillingInvoice {
-  id: string
-  date: string
-  dueDate: string
-  total: number
-  status: InvoiceStatus
-  receiptUrl: string
-}
-
-export interface BillingPlan {
-  name: string
-  subtitle: string
-  priceLabel: string
-  features: string[]
 }
 
 export interface SettingsConnector {
