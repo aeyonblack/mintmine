@@ -6,14 +6,21 @@ Supports cursor-based pagination for Google Play and App Store.
 """
 
 from typing import Optional, Literal
-from fastapi import APIRouter, Query, HTTPException
+from fastapi import APIRouter, Query, HTTPException, Depends, Request
 from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 
+from app.database import get_db
+from app.lib.user_context import resolve_user_context
 from app.models.search import NormalizedResult
+from app.models.user import User
 from app.services.miners.google_play_miner import GooglePlayMiner
 from app.services.miners.apple_app_store_miner import AppleAppStoreMiner
 from app.services.adapters.googleplay import GooglePlayAdapter
 from app.services.adapters.appstore import AppleAppStoreAdapter
+from app.services.billing.catalog import UsageMetricKey
+from app.services.billing.entitlements import enforce_reviews_request
+from app.services.billing.usage_audit import record_metered_usage
 
 router = APIRouter(prefix="/api/reviews", tags=["reviews"])
 
@@ -29,12 +36,22 @@ class PaginatedReviewsResponse(BaseModel):
     total_fetched: int = Field(description="Number of reviews in this response")
 
 
+def _get_request_user(db: Session, request: Request) -> User:
+    user_ctx = resolve_user_context(request)
+    user = db.query(User).filter(User.id == user_ctx.user_id).first()
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    return user
+
+
 @router.get("", response_model=PaginatedReviewsResponse)
 async def get_reviews(
     app_id: str = Query(..., description="App ID (e.g., 'com.openai.chatgpt' or '6448311069')"),
     source: Literal["googleplay", "appstore"] = Query(..., description="App store source"),
     limit: int = Query(default=50, ge=1, le=200, description="Reviews per page"),
     cursor: Optional[str] = Query(None, description="Pagination cursor from previous response"),
+    request: Request = None,
+    db: Session = Depends(get_db),
 ) -> PaginatedReviewsResponse:
     """
     Fetch paginated reviews for a specific app.
@@ -49,14 +66,32 @@ async def get_reviews(
     - App Store: offset-based (internal tracking)
     """
     print(f"[ReviewsRouter] Fetching {limit} reviews for {app_id} ({source})")
+    user = _get_request_user(db, request)
+    entitlements = enforce_reviews_request(db, user, source=source)
 
     try:
         if source == "googleplay":
-            return await _fetch_googleplay_reviews(app_id, limit, cursor)
+            response = await _fetch_googleplay_reviews(app_id, limit, cursor)
         elif source == "appstore":
-            return await _fetch_appstore_reviews(app_id, limit, cursor)
+            response = await _fetch_appstore_reviews(app_id, limit, cursor)
         else:
             raise HTTPException(status_code=400, detail=f"Unsupported source: {source}")
+        if entitlements.subscription is not None and entitlements.plan is not None:
+            record_metered_usage(
+                db,
+                subscription=entitlements.subscription,
+                plan=entitlements.plan,
+                metric_key=UsageMetricKey.SEARCH_REQUESTS,
+                event_name="search.reviews_page",
+                metadata={
+                    "source": source,
+                    "app_id": app_id,
+                    "limit": limit,
+                    "cursor": bool(cursor),
+                },
+            )
+            db.commit()
+        return response
     except Exception as e:
         print(f"[ReviewsRouter] Error: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to fetch reviews: {str(e)}")

@@ -159,7 +159,7 @@ async def create_and_execute_once_off(
             schedule_hour=9,
             schedule_minute=0,
             schedule_weekday=None,
-            schedule_interval_minutes=15,
+            schedule_interval_minutes=60,
             next_run_at=datetime.utcnow(),
             **_channel_flags(trigger_channel),
         )

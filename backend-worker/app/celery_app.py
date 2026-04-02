@@ -42,6 +42,7 @@ app = Celery(
         "app.services.alerts.scheduler",
         "app.services.alerts.executor",
         "app.services.alerts.notifier",
+        "app.services.billing.tasks",
     ],
 )
 
@@ -81,6 +82,13 @@ app.conf.beat_schedule = {
         "schedule": 60.0,  # Every 60 seconds
         "options": {
             "expires": 55,  # Expire if not picked up in 55 seconds
+        },
+    },
+    "audit-billing-usage-counters": {
+        "task": "app.services.billing.tasks.audit_usage_counters",
+        "schedule": 86400.0,  # Daily
+        "options": {
+            "expires": 3600,
         },
     },
 }

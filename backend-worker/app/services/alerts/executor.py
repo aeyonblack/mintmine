@@ -25,8 +25,13 @@ Integration with existing code:
 
 from app.celery_app import app
 from app.database import SessionLocal
-from app.models.alert import Alert, AlertRun
+from app.models.alert import Alert, AlertRun, normalize_realtime_interval_minutes
+from app.models.user import User
 from app.services.alerts.deduplicator import ResultDeduplicator
+from app.services.billing.catalog import UsageMetricKey
+from app.services.billing.entitlements import enforce_alert_execution
+from app.services.billing.errors import BillingError
+from app.services.billing.usage_audit import record_metered_usage
 from app.services.engagement.events import record_event_safe
 from app.services.inbox.service import create_notification
 from datetime import datetime, timezone
@@ -124,6 +129,34 @@ async def _execute_alert_async_internal(
             logger.info(f"Alert {alert_id} is disabled, skipping execution")
             return None
 
+        user = db.query(User).filter(User.id == alert.user_id).first()
+        if user is None:
+            logger.warning("Alert %s user %s not found", alert_id, alert.user_id)
+            return None
+
+        limit_per_source = alert.filters.get("limit_per_source", 100)
+        try:
+            limit_per_source = int(limit_per_source)
+        except (TypeError, ValueError):
+            limit_per_source = 100
+
+        try:
+            entitlements = enforce_alert_execution(
+                db,
+                user,
+                mode=alert.mode,
+                sources=alert.sources,
+                frequency=alert.frequency,
+                schedule_interval_minutes=normalize_realtime_interval_minutes(
+                    alert.schedule_interval_minutes
+                ),
+                limit_per_source=limit_per_source,
+            )
+        except BillingError as exc:
+            logger.info("Alert %s execution blocked by billing policy: %s", alert_id, exc.message)
+            _create_failed_run(db, alert, exc.message, start_time)
+            return None
+
         logger.info(f"Executing alert {alert_id} ({alert.name})")
         record_event_safe(
             db,
@@ -139,6 +172,31 @@ async def _execute_alert_async_internal(
 
         # 2. Run search using existing pipeline
         try:
+            if entitlements.subscription is not None and entitlements.plan is not None:
+                usage_metadata = {
+                    "alert_id": str(alert.id),
+                    "frequency": alert.frequency,
+                    "sources": alert.sources,
+                    "mode": alert.mode,
+                    "is_once_off": bool(alert.is_once_off),
+                }
+                record_metered_usage(
+                    db,
+                    subscription=entitlements.subscription,
+                    plan=entitlements.plan,
+                    metric_key=UsageMetricKey.SEARCH_REQUESTS,
+                    event_name="search.alert_execution",
+                    metadata=usage_metadata,
+                )
+                record_metered_usage(
+                    db,
+                    subscription=entitlements.subscription,
+                    plan=entitlements.plan,
+                    metric_key=UsageMetricKey.ALERT_RUNS,
+                    event_name="alert.run_execution",
+                    metadata=usage_metadata,
+                )
+                db.commit()
             search_results = await _run_search(alert)
         except Exception as e:
             logger.error(f"Search failed for alert {alert_id}: {e}")

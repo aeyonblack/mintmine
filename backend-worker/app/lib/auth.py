@@ -41,6 +41,7 @@ _PUBLIC_API_PREFIXES: tuple[str, ...] = (
     "/api/telegram/webhook",
     "/api/slack/oauth/callback",
     "/api/discord/oauth/callback",
+    "/api/webhooks/lemonsqueezy",
 )
 
 

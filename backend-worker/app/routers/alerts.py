@@ -27,7 +27,16 @@ from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.lib.user_context import resolve_user_context
-from app.models.alert import Alert, AlertRun, NotificationDelivery
+from app.models.alert import (
+    Alert,
+    AlertRun,
+    NotificationDelivery,
+    normalize_realtime_interval_minutes,
+)
+from app.models.user import User
+from app.services.billing.entitlements import enforce_alert_write, resolve_entitlements_for_user
+from app.services.billing.usage import count_active_alerts
+from app.services.billing.usage_audit import record_active_alert_snapshot
 from app.services.alerts.on_demand import RunOnceInput, create_and_execute_once_off
 from app.services.engagement.events import record_event_safe
 from pydantic import BaseModel, Field, validator, field_serializer
@@ -76,6 +85,27 @@ def _parse_schedule_day(value: Optional[str]) -> Optional[int]:
     if key not in WEEKDAY_MAP:
         raise ValueError("schedule_day must be a valid weekday name")
     return WEEKDAY_MAP[key]
+
+
+def _get_request_user(db: Session, request: Request) -> User:
+    user_ctx = resolve_user_context(request)
+    user = db.query(User).filter(User.id == user_ctx.user_id).first()
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    return user
+
+
+def _extract_limit_per_source(filters: Optional[Dict], *, default: int = 50) -> int:
+    if not isinstance(filters, dict):
+        return default
+    raw = filters.get("limit_per_source")
+    if raw is None:
+        return default
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        return default
+    return max(1, value)
 
 router = APIRouter(prefix="/api/alerts", tags=["alerts"])
 
@@ -200,8 +230,8 @@ class AlertCreate(BaseModel):
         description="Day of week for weekly alerts",
     )
     schedule_interval_minutes: Optional[int] = Field(
-        default=15,
-        description="Realtime interval in minutes (15/30/45/60)",
+        default=60,
+        description="Realtime interval in minutes (60/180/300/420)",
     )
     filters: Optional[Dict] = Field(default_factory=dict)
     email_enabled: bool = Field(default=True)
@@ -238,9 +268,9 @@ class AlertCreate(BaseModel):
     @validator("schedule_interval_minutes")
     def validate_schedule_interval_minutes(cls, v):
         if v is None:
-            return 15
-        if v not in (15, 30, 45, 60):
-            raise ValueError("schedule_interval_minutes must be 15, 30, 45, or 60")
+            return 60
+        if v not in (60, 180, 300, 420):
+            raise ValueError("schedule_interval_minutes must be 60, 180, 300, or 420")
         return v
 
     @validator("timezone")
@@ -305,8 +335,8 @@ class AlertUpdate(BaseModel):
     def validate_schedule_interval_minutes(cls, v):
         if v is None:
             return v
-        if v not in (15, 30, 45, 60):
-            raise ValueError("schedule_interval_minutes must be 15, 30, 45, or 60")
+        if v not in (60, 180, 300, 420):
+            raise ValueError("schedule_interval_minutes must be 60, 180, 300, or 420")
         return v
 
 
@@ -472,10 +502,21 @@ async def create_alert(alert: AlertCreate, request: Request, db: Session = Depen
         Created alert with ID and next_run_at
     """
     user_ctx = resolve_user_context(request)
+    user = _get_request_user(db, request)
+    entitlements = enforce_alert_write(
+        db,
+        user,
+        mode=alert.mode,
+        sources=alert.sources,
+        frequency=alert.frequency,
+        schedule_interval_minutes=alert.schedule_interval_minutes,
+        limit_per_source=_extract_limit_per_source(alert.filters),
+        check_active_capacity=not bool(alert.is_once_off),
+    )
 
     schedule_hour, schedule_minute = _parse_schedule_time(alert.schedule_time)
     schedule_weekday = _parse_schedule_day(alert.schedule_day) if alert.frequency == "weekly" else None
-    schedule_interval = alert.schedule_interval_minutes or 15
+    schedule_interval = normalize_realtime_interval_minutes(alert.schedule_interval_minutes)
 
     # Create alert
     new_alert = Alert(
@@ -509,6 +550,22 @@ async def create_alert(alert: AlertCreate, request: Request, db: Session = Depen
     db.add(new_alert)
     db.commit()
     db.refresh(new_alert)
+
+    if not new_alert.is_once_off:
+        record_active_alert_snapshot(
+            db,
+            user_id=user_ctx.user_id,
+            subscription=entitlements.subscription,
+            plan=entitlements.plan,
+            event_name="alert.active_count_changed",
+            active_alert_count=count_active_alerts(db, user_ctx.user_id),
+            metadata={
+                "action": "created",
+                "alert_id": str(new_alert.id),
+                "frequency": new_alert.frequency,
+            },
+        )
+        db.commit()
 
     record_event_safe(
         db,
@@ -614,6 +671,17 @@ async def run_once_alert(
     Used by chat integrations (Telegram / Slack / Discord) for on-demand runs.
     """
     user_ctx = resolve_user_context(request)
+    user = _get_request_user(db, request)
+    enforce_alert_write(
+        db,
+        user,
+        mode="keyword",
+        sources=payload.sources,
+        frequency="realtime",
+        schedule_interval_minutes=60,
+        limit_per_source=payload.limit,
+        check_active_capacity=False,
+    )
     app_url = os.getenv("APP_URL", "https://mintmine.dev")
 
     try:
@@ -869,9 +937,30 @@ async def update_alert(
 
     previous_enabled = bool(alert.enabled)
     previous_frequency = alert.frequency
+    user = _get_request_user(db, request)
+    entitlements = None
 
     # Update fields
     update_data = updates.dict(exclude_unset=True)
+    next_sources = update_data.get("sources", alert.sources)
+    next_mode = update_data.get("mode", alert.mode)
+    next_frequency = update_data.get("frequency", alert.frequency)
+    next_enabled = bool(update_data.get("enabled", alert.enabled))
+    next_filters = update_data.get("filters", alert.filters)
+    if next_enabled:
+        entitlements = enforce_alert_write(
+            db,
+            user,
+            mode=next_mode,
+            sources=next_sources,
+            frequency=next_frequency,
+            schedule_interval_minutes=normalize_realtime_interval_minutes(
+                update_data.get("schedule_interval_minutes", alert.schedule_interval_minutes)
+            ),
+            limit_per_source=_extract_limit_per_source(next_filters),
+            exclude_alert_id=alert.id,
+            check_active_capacity=not bool(alert.is_once_off),
+        )
 
     # Handle schedule updates (time/day)
     schedule_time = update_data.pop("schedule_time", None)
@@ -886,7 +975,7 @@ async def update_alert(
 
     schedule_interval = update_data.pop("schedule_interval_minutes", None)
     if schedule_interval is not None:
-        alert.schedule_interval_minutes = schedule_interval
+        alert.schedule_interval_minutes = normalize_realtime_interval_minutes(schedule_interval)
 
     for field, value in update_data.items():
         setattr(alert, field, value)
@@ -909,6 +998,29 @@ async def update_alert(
 
     db.commit()
     db.refresh(alert)
+
+    if not alert.is_once_off and (("enabled" in update_data and previous_enabled != bool(alert.enabled))):
+        if entitlements is None:
+            current_entitlements = resolve_entitlements_for_user(db, user)
+            plan = current_entitlements.plan
+            subscription = current_entitlements.subscription
+        else:
+            plan = entitlements.plan
+            subscription = entitlements.subscription
+        record_active_alert_snapshot(
+            db,
+            user_id=user_ctx.user_id,
+            subscription=subscription,
+            plan=plan,
+            event_name="alert.active_count_changed",
+            active_alert_count=count_active_alerts(db, user_ctx.user_id),
+            metadata={
+                "action": "enabled" if alert.enabled else "disabled",
+                "alert_id": str(alert.id),
+                "frequency": alert.frequency,
+            },
+        )
+        db.commit()
 
     event_name = "alert.updated"
     if "enabled" in update_data and not alert.is_once_off:
@@ -946,6 +1058,7 @@ async def delete_alert(alert_id: str, request: Request, db: Session = Depends(ge
     Associated runs and deliveries are removed via cascade.
     """
     user_ctx = resolve_user_context(request)
+    user = _get_request_user(db, request)
     alert = _get_user_alert(db, alert_id, user_ctx.user_id)
 
     if not alert:
@@ -957,8 +1070,26 @@ async def delete_alert(alert_id: str, request: Request, db: Session = Depends(ge
         "is_once_off": bool(alert.is_once_off),
     }
 
+    entitlements = resolve_entitlements_for_user(db, user)
+
     db.delete(alert)
     db.commit()
+
+    if not alert.is_once_off:
+        record_active_alert_snapshot(
+            db,
+            user_id=user_ctx.user_id,
+            subscription=entitlements.subscription,
+            plan=entitlements.plan,
+            event_name="alert.active_count_changed",
+            active_alert_count=count_active_alerts(db, user_ctx.user_id),
+            metadata={
+                "action": "deleted",
+                "alert_id": alert_id,
+                "frequency": alert.frequency,
+            },
+        )
+        db.commit()
 
     record_event_safe(
         db,

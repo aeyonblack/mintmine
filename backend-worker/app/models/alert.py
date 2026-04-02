@@ -24,6 +24,18 @@ import pytz
 
 from app.database import Base
 
+SUPPORTED_REALTIME_INTERVAL_MINUTES = (60, 180, 300, 420)
+
+
+def normalize_realtime_interval_minutes(value: int | None) -> int:
+    try:
+        interval = int(value) if value is not None else 60
+    except (TypeError, ValueError):
+        return 60
+    if interval in SUPPORTED_REALTIME_INTERVAL_MINUTES:
+        return interval
+    return 60
+
 
 class Alert(Base):
     """
@@ -65,7 +77,7 @@ class Alert(Base):
     schedule_hour = Column(Integer, nullable=False, default=9)
     schedule_minute = Column(Integer, nullable=False, default=0)
     schedule_weekday = Column(Integer, nullable=True)  # 0=Monday ... 6=Sunday (weekly only)
-    schedule_interval_minutes = Column(Integer, nullable=False, default=15)  # realtime only
+    schedule_interval_minutes = Column(Integer, nullable=False, default=60)  # realtime only
     next_run_at = Column(DateTime(timezone=True), nullable=False, index=True)
 
     # Status
@@ -110,19 +122,11 @@ class Alert(Base):
         Return list of enabled notification channels.
 
         Returns:
-            List of channel names: ['email', 'telegram', 'whatsapp', 'slack', 'discord']
+            Launch scope keeps delivery email-only even if legacy channel flags exist.
         """
         channels = []
         if self.email_enabled:
             channels.append("email")
-        if self.telegram_enabled:
-            channels.append("telegram")
-        if self.whatsapp_enabled:
-            channels.append("whatsapp")
-        if self.slack_enabled:
-            channels.append("slack")
-        if self.discord_enabled:
-            channels.append("discord")
         return channels
 
     def calculate_next_run(self) -> datetime:
@@ -135,7 +139,7 @@ class Alert(Base):
         Frequencies:
         - daily: Next occurrence at user's selected time
         - weekly: Next occurrence on selected weekday/time
-        - realtime: 15 minutes from now
+        - realtime: next run based on the selected interval
         """
         user_tz = pytz.timezone(self.timezone)
         now = datetime.now(user_tz)
@@ -157,8 +161,7 @@ class Alert(Base):
             if days_ahead == 0 and next_run <= now:
                 next_run = next_run + timedelta(days=7)
         elif self.frequency == "realtime":
-            # 15 minutes from now
-            interval = self.schedule_interval_minutes or 15
+            interval = normalize_realtime_interval_minutes(self.schedule_interval_minutes)
             next_run = now + timedelta(minutes=interval)
         else:
             # Default: 1 day

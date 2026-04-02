@@ -27,6 +27,7 @@ Example task flow:
 from app.celery_app import app
 from app.database import SessionLocal
 from app.models.alert import Alert, AlertRun, NotificationDelivery
+from app.models.user import User
 from app.services.alerts.notifiers.factory import NotifierFactory
 from app.services.alerts.notifiers.base import (
     TransientNotificationError,
@@ -111,7 +112,7 @@ async def _send_notification_async(
             return None
 
         # 3. Get recipient based on channel
-        recipient = _get_recipient(alert, channel)
+        recipient = _get_recipient(db, alert, channel)
         if not recipient:
             logger.warning("%s No recipient configured", correlation)
             _record_delivery_failure(
@@ -238,14 +239,12 @@ async def _send_notification_async(
         db.close()
 
 
-def _get_recipient(alert: Alert, channel: str):
+def _get_recipient(db, alert: Alert, channel: str):
     """
     Get recipient identifier for channel.
 
-    For testing: Uses environment variables.
-    In production: Will get from user profile after auth is implemented.
-
     Args:
+        db: Active database session
         alert: Alert model instance
         channel: Channel name
 
@@ -255,9 +254,10 @@ def _get_recipient(alert: Alert, channel: str):
     import os
 
     if channel == "email":
-        # For testing: Use env variable
-        # TODO: Get from user.email after auth is implemented
-        return os.getenv("ALERT_RECIPIENT_EMAIL", "tanyamasvitaog@gmail.com")
+        user = db.query(User).filter(User.id == alert.user_id).first()
+        if user and user.email:
+            return user.email
+        return os.getenv("ALERT_RECIPIENT_EMAIL")
 
     elif channel == "telegram":
         # Prefer linked chat_id if available, fallback to env for testing
