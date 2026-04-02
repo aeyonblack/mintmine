@@ -11,6 +11,7 @@ import {
   Check,
 } from 'lucide-vue-next'
 import AppLayout from '@/layouts/AppLayout.vue'
+import FeatureAccessNotice from '@/components/billing/FeatureAccessNotice.vue'
 import SearchResultsSection from '@/components/search/SearchResultsSection.vue'
 import SearchCanvasPanel from '@/components/search/SearchCanvasPanel.vue'
 import StackedSourceIcons from '@/components/ui/StackedSourceIcons.vue'
@@ -19,12 +20,14 @@ import FilterIndicator from '@/components/search/FilterIndicator.vue'
 import { useToast } from '@/composables/useToast'
 import { useThreadDetail } from '@/composables/useThreadDetail'
 import { useRunDetail } from '@/composables/useRunDetail'
+import { useAuthStore } from '@/stores/auth'
 import { useCanvasFilters } from '@/stores/canvasFilters'
 import { sortResults, SORT_OPTIONS } from '@/utils/sortResults'
 import {
   DESKTOP_CANVAS_SPLIT_BREAKPOINT,
   getCanvasPanelWidthVw,
 } from '@/utils/canvasLayout'
+import type { NormalizedResult } from '@/types/search'
 import type { ThreadSource } from '@/types/thread'
 import { trackResultOpen } from '@/services/engagement'
 
@@ -37,6 +40,8 @@ import { trackResultOpen } from '@/services/engagement'
 const route = useRoute()
 const router = useRouter()
 const { success: showSuccessToast } = useToast()
+const authStore = useAuthStore()
+const isBillingGated = computed(() => authStore.billingGateRequired)
 
 // Destructure composable — top-level refs/computeds are auto-unwrapped in templates
 const {
@@ -124,10 +129,6 @@ const channels = computed(() => {
   if (!displayAlert.value) return []
   const ch: string[] = []
   if (displayAlert.value.email_enabled) ch.push('email')
-  if (displayAlert.value.telegram_enabled) ch.push('telegram')
-  if (displayAlert.value.whatsapp_enabled) ch.push('whatsapp')
-  if (displayAlert.value.slack_enabled) ch.push('slack')
-  if (displayAlert.value.discord_enabled) ch.push('discord')
   return ch
 })
 
@@ -191,7 +192,7 @@ function handleClearAllFilters() {
   canvasFilterStore.resetTrends()
 }
 
-async function handleResultClick(result: any) {
+async function handleResultClick(result: NormalizedResult) {
   trackResultOpen(result, {
     alert_id: alertId.value,
     run_id: runId.value,
@@ -225,7 +226,9 @@ function handleResize() {
 onMounted(() => {
   window.addEventListener('resize', handleResize)
   document.addEventListener('click', handleClickOutside)
-  fetchRunDetail(alertId.value, runId.value)
+  if (!isBillingGated.value) {
+    void fetchRunDetail(alertId.value, runId.value)
+  }
 })
 
 onBeforeUnmount(() => {
@@ -234,10 +237,20 @@ onBeforeUnmount(() => {
 })
 
 watch([() => route.params.alertId, () => route.params.runId], ([newAlertId, newRunId]) => {
+  if (isBillingGated.value) return
   if (newAlertId && newRunId) {
-    fetchRunDetail(newAlertId as string, newRunId as string)
+    void fetchRunDetail(newAlertId as string, newRunId as string)
   }
 })
+
+watch(
+  () => isBillingGated.value,
+  (billingGateRequired) => {
+    if (!billingGateRequired && alertId.value && runId.value) {
+      void fetchRunDetail(alertId.value, runId.value)
+    }
+  },
+)
 
 watch(
   () => route.query.canvas,
@@ -316,8 +329,25 @@ watch(canvasOpen, (isOpen) => {
         <div></div>
       </template>
 
+      <FeatureAccessNotice
+        v-if="isBillingGated"
+        eyebrow="Run detail"
+        title="Unlock result-level run analysis."
+        description="Open the run workspace now, then activate billing to inspect real results, source mix, and thread-level drill-downs."
+        intent="alerts"
+        :highlights="[
+          'Inspect run outcomes, result quality, and delivery channels in one place.',
+          'Canvas filters and result sorting stay ready when billing resumes.',
+          'Upgrading returns you to the exact run you were trying to open.',
+        ]"
+      />
+
+      <template v-else>
       <!-- Loading state -->
-      <div v-if="loading" class="flex flex-col mt-6 min-h-full max-w-5xl mx-auto px-2 md:px-0 space-y-6">
+      <div
+        v-if="loading"
+        class="mx-auto mt-6 flex min-h-full max-w-6xl flex-col space-y-6 px-2 md:px-0"
+      >
         <!-- Header + stats + keywords -->
         <div class="space-y-3">
           <div class="flex items-center gap-3">
@@ -387,7 +417,10 @@ watch(canvasOpen, (isOpen) => {
       </div>
 
       <!-- Error state -->
-      <div v-else-if="runError" class="flex flex-col min-h-full max-w-5xl mx-auto px-2 md:px-0">
+      <div
+        v-else-if="runError"
+        class="mx-auto flex min-h-full max-w-6xl flex-col px-2 md:px-0"
+      >
         <div class="flex flex-col items-center justify-center py-16 px-4 text-center flex-1">
           <div
             class="w-16 h-16 rounded-full bg-strata-850 border border-strata-800 flex items-center justify-center mb-4"
@@ -402,7 +435,7 @@ watch(canvasOpen, (isOpen) => {
       <!-- Run content -->
       <div
         v-else-if="displayRun && displayAlert"
-        class="flex flex-col mt-6 min-h-full max-w-5xl mx-auto px-2 md:px-0"
+        class="mx-auto mt-6 flex min-h-full max-w-6xl flex-col px-2 md:px-0"
       >
         <!-- Header block -->
         <div class="mb-5">
@@ -569,7 +602,7 @@ watch(canvasOpen, (isOpen) => {
       </div>
 
       <!-- Run not found -->
-      <div v-else class="flex flex-col min-h-full max-w-5xl mx-auto px-2 md:px-0">
+      <div v-else class="mx-auto flex min-h-full max-w-6xl flex-col px-2 md:px-0">
         <div class="flex flex-col items-center justify-center py-16 px-4 text-center flex-1">
           <div
             class="w-16 h-16 rounded-full bg-strata-850 border border-strata-800 flex items-center justify-center mb-4"
@@ -580,10 +613,12 @@ watch(canvasOpen, (isOpen) => {
           <p class="text-sm text-secondary">This run doesn't exist.</p>
         </div>
       </div>
+      </template>
     </AppLayout>
 
     <!-- Canvas Panel -->
     <SearchCanvasPanel
+      v-if="!isBillingGated"
       v-model:activeTab="activeCanvasTab"
       :open="canvasOpen"
       :window-width="windowWidth"

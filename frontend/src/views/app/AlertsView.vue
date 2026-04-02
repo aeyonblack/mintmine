@@ -12,16 +12,20 @@ import {
 } from 'lucide-vue-next'
 import AppLayout from '@/layouts/AppLayout.vue'
 import CreateAlertModal from '@/components/alerts/CreateAlertModal.vue'
-import ToastContainer from '@/components/ui/ToastContainer.vue'
+import FeatureAccessNotice from '@/components/billing/FeatureAccessNotice.vue'
 import DeliveryChannelIcons from '@/components/ui/DeliveryChannelIcons.vue'
 import { useToast } from '@/composables/useToast'
 import { formatNextAlert } from '@/utils/alerts'
 import { useAlertsStore } from '@/stores/alerts'
+import { useAuthStore } from '@/stores/auth'
+import { isApiError } from '@/types/api'
 import type { Alert, AlertUpdate } from '@/types/alert'
 import { trackEngagementEvent } from '@/services/engagement'
+import { isBillingErrorCode } from '@/utils/billingAccess'
 
 const router = useRouter()
 const alertsStore = useAlertsStore()
+const authStore = useAuthStore()
 const ALERTS_VIEW_STATE_KEY = 'mintmine-alerts-view-state'
 
 // Derive keywords from the semicolon-separated query for keyword-mode alerts
@@ -37,10 +41,6 @@ function deriveKeywords(alert: Alert): string[] {
 function deriveChannels(alert: Alert): string[] {
   const channels: string[] = []
   if (alert.email_enabled) channels.push('email')
-  if (alert.telegram_enabled) channels.push('telegram')
-  if (alert.whatsapp_enabled) channels.push('whatsapp')
-  if (alert.slack_enabled) channels.push('slack')
-  if (alert.discord_enabled) channels.push('discord')
   return channels
 }
 
@@ -177,12 +177,18 @@ const totalMentions = computed(() =>
 const alertModalOpen = ref(false)
 const editAlert = ref<Alert | undefined>(undefined) // undefined = create mode, Alert = edit mode
 const { success: showSuccessToast, error: showErrorToast } = useToast()
+const isBillingGated = computed(() => authStore.billingGateRequired)
+
+function shouldSuppressBillingToast(error: unknown): boolean {
+  return isApiError(error) && isBillingErrorCode(error.code)
+}
 
 async function handleAlertUpdated(alertId: string, payload: AlertUpdate) {
   try {
     await alertsStore.update(alertId, payload)
     showSuccessToast('Alert Updated', 'Changes saved successfully')
   } catch (e: unknown) {
+    if (shouldSuppressBillingToast(e)) return
     showErrorToast('Failed to update alert', e instanceof Error ? e.message : 'Unknown error')
   }
 }
@@ -227,6 +233,7 @@ async function handleDelete(alertId: string) {
     await alertsStore.remove(alertId)
     showSuccessToast('Alert Deleted', 'Alert deleted successfully')
   } catch (e: unknown) {
+    if (shouldSuppressBillingToast(e)) return
     showErrorToast('Failed to delete alert', e instanceof Error ? e.message : 'Unknown error')
   }
 }
@@ -246,6 +253,7 @@ async function handleTogglePause(alertId: string) {
       alert.enabled ? 'Alert notifications paused' : 'Alert is now active',
     )
   } catch (e: unknown) {
+    if (shouldSuppressBillingToast(e)) return
     showErrorToast('Failed to update alert', e instanceof Error ? e.message : 'Unknown error')
   }
 }
@@ -260,12 +268,23 @@ function handleClickOutside(event: MouseEvent) {
 onMounted(() => {
   document.addEventListener('click', handleClickOutside)
   restoreViewState()
-  alertsStore.fetchAlerts()
+  if (!isBillingGated.value) {
+    void alertsStore.fetchAlerts()
+  }
 })
 
 onBeforeUnmount(() => {
   document.removeEventListener('click', handleClickOutside)
 })
+
+watch(
+  () => isBillingGated.value,
+  (billingGateRequired) => {
+    if (!billingGateRequired && alertsStore.alerts.length === 0 && !alertsStore.loading) {
+      void alertsStore.fetchAlerts()
+    }
+  },
+)
 
 function handleAlertClick(alertId: string) {
   trackEngagementEvent({
@@ -293,6 +312,20 @@ function nextRunLabel(alert: Alert): string {
 
     <!-- Main Content -->
     <div class="flex flex-col min-h-full">
+      <FeatureAccessNotice
+        v-if="isBillingGated"
+        eyebrow="Alerts access"
+        title="Turn searches into live alerts."
+        description="Browse the alerts workspace now. Creating alerts, resuming paused monitors, and loading fresh run activity requires an active plan."
+        intent="alerts"
+        :highlights="[
+          'Realtime monitoring unlocks immediately once billing is active.',
+          'Builder and Pro set how many active alerts you can run at once.',
+          'Existing alert history stays ready for reactivation.',
+        ]"
+      />
+
+      <template v-else>
       <!-- Filter Bar (sticky below breadcrumbs) -->
       <div
         class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sticky top-16 z-[9] bg-base pb-4"
@@ -410,7 +443,7 @@ function nextRunLabel(alert: Alert): string {
             <div class="overflow-x-auto">
               <table class="min-w-full text-sm table-fixed">
                 <thead
-                  class="bg-strata-850/70 text-[14px] text-[#94a3b8] uppercase border-b border-strata-800 tracking-wide"
+                  class="border-b border-secondary bg-elevated text-[14px] uppercase tracking-wide text-tertiary"
                 >
                   <tr>
                     <th
@@ -457,7 +490,7 @@ function nextRunLabel(alert: Alert): string {
                             </div>
                           </div>
                           <div class="pl-4 space-y-1">
-                            <div class="text-[15px] text-[#94a3b8] truncate">
+                            <div class="truncate text-[15px] text-secondary">
                               {{
                                 alert.mode === 'keyword'
                                   ? deriveKeywords(alert).join('; ')
@@ -546,7 +579,7 @@ function nextRunLabel(alert: Alert): string {
 
           <!-- Pagination -->
           <div
-            class="mt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-sm text-[#cbd5e1]"
+            class="mt-4 flex flex-col items-start justify-between gap-3 text-sm text-secondary sm:flex-row sm:items-center"
           >
             <div>Showing {{ pageStart }}–{{ pageEnd }} of {{ filteredAlerts.length }}</div>
             <div class="flex items-center gap-2 sm:gap-3">
@@ -609,12 +642,13 @@ function nextRunLabel(alert: Alert): string {
         <button
           v-if="!searchQuery"
           @click="router.push('/app/search')"
-          class="flex items-center gap-2 px-4 py-2 bg-mint hover:bg-mint-dim text-strata-950 rounded-full transition-all text-sm font-semibold shadow-lg shadow-mint/20"
+          class="inline-flex items-center gap-2 rounded-2xl bg-[var(--action-primary-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--action-primary-text)] transition-colors hover:bg-[var(--action-primary-bg-hover)]"
         >
           <Search :size="16" />
           <span>Go to Search</span>
         </button>
       </div>
+      </template>
     </div>
 
     <!-- Create / Edit Alert Modal -->
@@ -628,8 +662,5 @@ function nextRunLabel(alert: Alert): string {
       @close="alertModalOpen = false"
       @update="handleAlertUpdated"
     />
-
-    <!-- Toast Notifications -->
-    <ToastContainer />
   </AppLayout>
 </template>

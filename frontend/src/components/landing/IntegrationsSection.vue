@@ -19,17 +19,17 @@ import WhatsAppLogo from '@/assets/whatsapp-icon-logo-svgrepo-com.svg'
           class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-strata-800/80 border border-strata-700 text-xs font-medium text-mint mb-6"
         >
           <Workflow :size="12" />
-          <span>Integrations</span>
+          <span>Delivery roadmap</span>
         </div>
 
         <h2 class="text-3xl sm:text-4xl md:text-5xl font-black text-white mb-5 tracking-tight">
-          Fits Right Into
+          Email today.
           <span class="text-transparent bg-clip-text bg-gradient-to-r from-mint to-mint-glow">
-            Your Workflow
+            More connectors next.
           </span>
         </h2>
         <p class="text-slate-400 text-lg sm:text-xl max-w-2xl mx-auto leading-relaxed">
-          Get insights delivered where you already work. No context switching.
+          Launch starts with email delivery. Chat and workspace integrations are staged for a later release.
         </p>
       </div>
 
@@ -98,28 +98,28 @@ import WhatsAppLogo from '@/assets/whatsapp-icon-logo-svgrepo-com.svg'
           <img :src="SlackLogo" alt="Slack" class="w-6 h-6" />
           <div>
             <p class="text-white font-bold text-sm">Slack</p>
-            <p class="text-slate-500 text-xs">Get alerts in channels</p>
+            <p class="text-slate-500 text-xs">Planned</p>
           </div>
         </div>
         <div class="flex items-center gap-3">
           <img :src="DiscordLogo" alt="Discord" class="w-6 h-6" />
           <div>
             <p class="text-white font-bold text-sm">Discord</p>
-            <p class="text-slate-500 text-xs">Bot notifications</p>
+            <p class="text-slate-500 text-xs">Planned</p>
           </div>
         </div>
         <div class="flex items-center gap-3">
           <img :src="GmailLogo" alt="Gmail" class="w-6 h-6" />
           <div>
-            <p class="text-white font-bold text-sm">Gmail</p>
-            <p class="text-slate-500 text-xs">Email insights</p>
+            <p class="text-white font-bold text-sm">Email</p>
+            <p class="text-slate-500 text-xs">Live today</p>
           </div>
         </div>
         <div class="flex items-center gap-3">
           <img :src="WhatsAppLogo" alt="WhatsApp" class="w-6 h-6" />
           <div>
             <p class="text-white font-bold text-sm">WhatsApp</p>
-            <p class="text-slate-500 text-xs">Instant alerts</p>
+            <p class="text-slate-500 text-xs">Planned</p>
           </div>
         </div>
         <div class="flex items-center gap-3">
@@ -128,7 +128,7 @@ import WhatsAppLogo from '@/assets/whatsapp-icon-logo-svgrepo-com.svg'
           </svg>
           <div>
             <p class="text-white font-bold text-sm">GitHub</p>
-            <p class="text-slate-500 text-xs">Create issues directly</p>
+            <p class="text-slate-500 text-xs">Planned</p>
           </div>
         </div>
       </div>

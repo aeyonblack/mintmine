@@ -32,26 +32,20 @@ const errorMessage = ref<string | null>(null)
 const draft = ref<OnboardingDraft>({
   full_name: '',
   primary_goal: '',
-  channels: [],
+  channels: ['email'],
 })
+
+const accountEmail = computed(() => authStore.userEmail || 'your account email')
 
 const stepTitle = computed(() => {
   if (step.value === 1) return 'Set up your profile'
   if (step.value === 2) return 'Tell us your goal'
-  return 'Choose notification channels'
+  return 'Confirm alert delivery'
 })
 
 const progressWidth = computed(() => `${Math.round((step.value / TOTAL_STEPS) * 100)}%`)
 
 const nextPath = computed(() => sanitizeNextPath(route.query.next))
-
-function toggleChannel(channel: string) {
-  if (draft.value.channels.includes(channel)) {
-    draft.value.channels = draft.value.channels.filter((item) => item !== channel)
-    return
-  }
-  draft.value.channels = [...draft.value.channels, channel]
-}
 
 async function persistStep(currentStep: number) {
   await authStore.saveOnboardingProgress({
@@ -118,9 +112,7 @@ onMounted(async () => {
   draft.value.full_name = appUser.full_name || authStore.displayName || ''
   draft.value.primary_goal =
     typeof onboardingData.primary_goal === 'string' ? onboardingData.primary_goal : ''
-  draft.value.channels = Array.isArray(onboardingData.channels)
-    ? onboardingData.channels.filter((item): item is string => typeof item === 'string')
-    : []
+  draft.value.channels = ['email']
 
   step.value = Math.min(Math.max(appUser.onboarding_step || 1, 1), TOTAL_STEPS)
 })
@@ -134,7 +126,7 @@ onMounted(async () => {
         <h1 class="mt-3 text-3xl font-semibold tracking-tight">{{ stepTitle }}</h1>
 
         <div class="mt-6 h-2 w-full rounded-full bg-container">
-          <div class="h-2 rounded-full bg-strata-500 transition-all" :style="{ width: progressWidth }" />
+          <div class="h-2 rounded-full bg-info-400 transition-all" :style="{ width: progressWidth }" />
         </div>
 
         <div v-if="step === 1" class="mt-8 space-y-3">
@@ -159,41 +151,21 @@ onMounted(async () => {
           />
         </div>
 
-        <div v-else class="mt-8 space-y-3">
-          <p class="text-sm font-medium text-secondary">Preferred notification channels</p>
-          <div class="grid gap-3 sm:grid-cols-2">
-            <button
-              type="button"
-              class="rounded-xl border px-4 py-3 text-left text-sm transition"
-              :class="draft.channels.includes('email') ? 'border-strata-500 bg-container text-primary' : 'border-secondary text-secondary hover:bg-surface-hover'"
-              @click="toggleChannel('email')"
-            >
-              Email
-            </button>
-            <button
-              type="button"
-              class="rounded-xl border px-4 py-3 text-left text-sm transition"
-              :class="draft.channels.includes('slack') ? 'border-strata-500 bg-container text-primary' : 'border-secondary text-secondary hover:bg-surface-hover'"
-              @click="toggleChannel('slack')"
-            >
-              Slack
-            </button>
-            <button
-              type="button"
-              class="rounded-xl border px-4 py-3 text-left text-sm transition"
-              :class="draft.channels.includes('discord') ? 'border-strata-500 bg-container text-primary' : 'border-secondary text-secondary hover:bg-surface-hover'"
-              @click="toggleChannel('discord')"
-            >
-              Discord
-            </button>
-            <button
-              type="button"
-              class="rounded-xl border px-4 py-3 text-left text-sm transition"
-              :class="draft.channels.includes('telegram') ? 'border-strata-500 bg-container text-primary' : 'border-secondary text-secondary hover:bg-surface-hover'"
-              @click="toggleChannel('telegram')"
-            >
-              Telegram
-            </button>
+        <div v-else class="mt-8 space-y-4">
+          <div class="rounded-2xl border border-secondary bg-container px-5 py-5">
+            <p class="text-sm font-medium text-primary">Email delivery is live at launch</p>
+            <p class="mt-1 text-sm leading-6 text-secondary">
+              MintMine will send alerts to
+              <span class="font-medium text-primary">{{ accountEmail }}</span>.
+            </p>
+          </div>
+
+          <div class="rounded-2xl border border-secondary bg-surface px-5 py-5">
+            <p class="text-sm font-medium text-primary">More connectors are coming soon</p>
+            <p class="mt-1 text-sm leading-6 text-secondary">
+              Slack, Discord, and Telegram will appear in settings after launch. Nothing extra is
+              needed for email delivery.
+            </p>
           </div>
         </div>
 
@@ -213,7 +185,7 @@ onMounted(async () => {
 
           <button
             type="button"
-            class="rounded-xl border border-secondary bg-container px-5 py-2.5 text-sm font-medium text-primary transition hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-70"
+            class="rounded-xl bg-[var(--action-primary-bg)] px-5 py-2.5 text-sm font-medium text-[var(--action-primary-text)] transition hover:bg-[var(--action-primary-bg-hover)] disabled:cursor-not-allowed disabled:opacity-70"
             :disabled="isSaving"
             @click="handleContinue"
           >

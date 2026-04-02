@@ -18,7 +18,7 @@ export interface AlertCreate {
   frequency: 'daily' | 'weekly' | 'realtime'
   schedule_time?: string
   schedule_day?: 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday'
-  schedule_interval_minutes?: 15 | 30 | 45 | 60
+  schedule_interval_minutes?: 60 | 180 | 300 | 420
   filters: AlertFilters
   email_enabled: boolean
   telegram_enabled: boolean
@@ -114,7 +114,7 @@ export interface AlertUpdate {
   frequency?: 'daily' | 'weekly' | 'realtime'
   schedule_time?: string
   schedule_day?: 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday'
-  schedule_interval_minutes?: 15 | 30 | 45 | 60
+  schedule_interval_minutes?: 60 | 180 | 300 | 420
   filters?: AlertFilters
   enabled?: boolean
   email_enabled?: boolean

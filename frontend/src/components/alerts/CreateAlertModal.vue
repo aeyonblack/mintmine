@@ -1,16 +1,21 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { X, Check, ChevronLeft, ChevronRight, ChevronDown, Clock, Hash } from 'lucide-vue-next'
 import type { SearchMode } from '@/types/search'
-import type { Alert } from '@/types/alert'
+import type { Alert, AlertCreate, AlertFilters, AlertUpdate } from '@/types/alert'
 import RedditIcon from '@/assets/reddit-color-svgrepo-com.svg'
 import ProductHuntIcon from '@/assets/product-hunt-vertical-logo-red.png'
-import WhatsAppIcon from '@/assets/whatsapp-icon-logo-svgrepo-com.svg'
-import TelegramIcon from '@/assets/telegram-svgrepo-com.svg'
-import SlackIcon from '@/assets/slack-icon-svgrepo-com.svg'
-import DiscordIcon from '@/assets/discord-svgrepo-com.svg'
-import { getChannelStatus } from '@/services/notifications'
-import { supabase } from '@/services/supabase'
+import { useAuthStore } from '@/stores/auth'
+import { mergeSubredditOptions, normalizeSubredditKey } from '@/services/subreddits'
+import { buildUpgradePath } from '@/utils/billingAccess'
+import {
+  hasProPlanAccess,
+  isBuilderPlanActive,
+  isSupportedRealtimeInterval,
+  PRO_REALTIME_INTERVAL_OPTIONS,
+  type SupportedRealtimeIntervalMinutes,
+} from '@/utils/planAccess'
 
 const props = defineProps<{
   open: boolean
@@ -25,13 +30,17 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'close'): void
-  (e: 'create', alert: any): void
-  (e: 'update', alertId: string, payload: any): void
+  (e: 'create', alert: AlertCreate): void
+  (e: 'update', alertId: string, payload: AlertUpdate): void
 }>()
 
+const authStore = useAuthStore()
+const route = useRoute()
+const router = useRouter()
 const userTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 
 const isEditing = computed(() => !!props.alert)
+const accountEmail = computed(() => authStore.userEmail || 'your account email')
 
 // 3-step flow
 const currentStep = ref(1)
@@ -45,27 +54,11 @@ const frequency = ref<'daily' | 'weekly' | 'realtime'>('weekly')
 const weekDay = ref<'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday'>('monday')
 const dailyTime = ref('09:00')
 const weeklyTime = ref('09:00')
-const realtimeInterval = ref<15 | 30 | 45 | 60>(15)
+const realtimeInterval = ref<SupportedRealtimeIntervalMinutes>(60)
 const emailEnabled = ref(true)
-const telegramEnabled = ref(false)
-const whatsappEnabled = ref(false)
-const slackEnabled = ref(false)
-const discordEnabled = ref(false)
-const telegramConnected = ref(false)
-const whatsappConnected = ref(false)
-const slackConnected = ref(false)
-const discordConnected = ref(false)
-const telegramConnectUrl = ref<string | null>(null)
-const whatsappConnectUrl = ref<string | null>(null)
-const slackConnectUrl = ref<string | null>(null)
-const discordConnectUrl = ref<string | null>(null)
-const channelStatusLoading = ref(false)
-
-const slackConnectFallback = import.meta.env.VITE_SLACK_CONNECT_URL || '/api/slack/connect'
-const discordConnectFallback = import.meta.env.VITE_DISCORD_CONNECT_URL || '/#integrations'
 
 // Filters (Step 1)
-const subreddits = ref<string[]>([])
+const selectedSubreddits = ref<string[]>([])
 const minEngagement = ref(1)
 
 // Subreddit dropdown
@@ -94,43 +87,6 @@ const availableSources = [
   { id: 'producthunt', name: 'Product Hunt', icon: ProductHuntIcon, iconType: 'image' as const },
 ]
 
-// Channels
-const availableChannels = computed(() => [
-  { id: 'email', name: 'Email', icon: 'email', enabled: emailEnabled, connected: true },
-  {
-    id: 'telegram',
-    name: 'Telegram',
-    icon: TelegramIcon,
-    enabled: telegramEnabled,
-    connected: telegramConnected.value,
-    connectUrl: telegramConnectUrl.value,
-  },
-  {
-    id: 'slack',
-    name: 'Slack',
-    icon: SlackIcon,
-    enabled: slackEnabled,
-    connected: slackConnected.value,
-    connectUrl: slackConnectUrl.value,
-  },
-  {
-    id: 'discord',
-    name: 'Discord',
-    icon: DiscordIcon,
-    enabled: discordEnabled,
-    connected: discordConnected.value,
-    connectUrl: discordConnectUrl.value,
-  },
-  {
-    id: 'whatsapp',
-    name: 'WhatsApp',
-    icon: WhatsAppIcon,
-    enabled: whatsappEnabled,
-    connected: whatsappConnected.value,
-    connectUrl: whatsappConnectUrl.value,
-  },
-])
-
 // Days (Monday - Friday only)
 const weekDays = [
   { value: 'monday', label: 'Monday' },
@@ -140,12 +96,7 @@ const weekDays = [
   { value: 'friday', label: 'Friday' },
 ]
 
-const realtimeIntervals = [
-  { value: 15, label: 'Every 15 min' },
-  { value: 30, label: 'Every 30 min' },
-  { value: 45, label: 'Every 45 min' },
-  { value: 60, label: 'Every hour' },
-]
+const realtimeIntervals = PRO_REALTIME_INTERVAL_OPTIONS
 
 // Subreddit dropdown helpers (scale to large lists)
 const MAX_VISIBLE_DEFAULT = 80
@@ -153,10 +104,16 @@ const MAX_VISIBLE_SEARCH = 200
 
 const allSubredditOptions = computed(() => {
   const options = props.subredditOptions ?? []
-  if (options.length > 0) return options
-  return subreddits.value
+  return mergeSubredditOptions(selectedSubreddits.value, options)
 })
 const normalizedSubredditSearch = computed(() => subredditSearch.value.trim().toLowerCase())
+const typedSubredditPreview = computed(() => normalizeSubredditKey(subredditSearch.value))
+const subredditInputHint = computed(() => {
+  if (!typedSubredditPreview.value) {
+    return 'Type any subreddit and press Enter to add it.'
+  }
+  return `Press Enter to add r/${typedSubredditPreview.value}.`
+})
 
 const filteredSubreddits = computed(() => {
   const query = normalizedSubredditSearch.value
@@ -174,9 +131,9 @@ const isSubredditListTruncated = computed(
 )
 
 const subredditButtonText = computed(() => {
-  if (subreddits.value.length === 0) return 'All Subreddits'
-  if (subreddits.value.length === 1) return `r/${subreddits.value[0]}`
-  return `${subreddits.value.length} Subreddits`
+  if (selectedSubreddits.value.length === 0) return 'All Subreddits'
+  if (selectedSubreddits.value.length === 1) return `r/${selectedSubreddits.value[0]}`
+  return `${selectedSubreddits.value.length} Subreddits`
 })
 
 const hourOptions = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'))
@@ -207,6 +164,29 @@ const buildTimeValue = (base: string, updates: Partial<{ hour24: number; minute:
 
 const dailyTimeParts = computed(() => parseTime(dailyTime.value))
 const weeklyTimeParts = computed(() => parseTime(weeklyTime.value))
+const hasRealtimeAccess = computed(() => hasProPlanAccess(authStore.appUser))
+const showBuilderRealtimeLock = computed(() => isBuilderPlanActive(authStore.appUser))
+const realtimeUpgradePath = computed(() =>
+  buildUpgradePath({
+    nextPath: route.fullPath,
+    plan: 'pro',
+    reason: 'feature_not_available',
+    intent: 'alerts',
+  }),
+)
+const requiresRealtimeUpgrade = computed(
+  () => frequency.value === 'realtime' && !hasRealtimeAccess.value,
+)
+const realtimeUpgradeCopy = computed(() => {
+  if (showBuilderRealtimeLock.value) {
+    return 'Real-time alerts are part of Pro.'
+  }
+  return 'Real-time alerts unlock on Pro.'
+})
+const realtimeSummaryLabel = computed(
+  () =>
+    realtimeIntervals.find((interval) => interval.value === realtimeInterval.value)?.shortLabel ?? '1 hour',
+)
 
 // Watch for modal open
 watch(
@@ -223,19 +203,20 @@ watch(
         alertName.value = props.alert.name
         queryValue.value = props.alert.query
         selectedSources.value = [...props.alert.sources]
-        frequency.value = props.alert.frequency as 'daily' | 'weekly'
-        emailEnabled.value = props.alert.email_enabled
-        telegramEnabled.value = props.alert.telegram_enabled
-        whatsappEnabled.value = props.alert.whatsapp_enabled
-        slackEnabled.value = props.alert.slack_enabled ?? false
-        discordEnabled.value = props.alert.discord_enabled ?? false
+        frequency.value = props.alert.frequency
+        emailEnabled.value = true
         dailyTime.value = props.alert.schedule_time || '09:00'
         weeklyTime.value = props.alert.schedule_time || '09:00'
-        if (props.alert.schedule_day) {
-          weekDay.value = props.alert.schedule_day as any
+        if (
+          props.alert.schedule_day &&
+          weekDays.some((day) => day.value === props.alert?.schedule_day)
+        ) {
+          weekDay.value = props.alert.schedule_day
         }
-        realtimeInterval.value = (props.alert.schedule_interval_minutes as any) || 15
-        subreddits.value = props.alert.filters?.subreddits
+        realtimeInterval.value = isSupportedRealtimeInterval(props.alert.schedule_interval_minutes)
+          ? props.alert.schedule_interval_minutes
+          : 60
+        selectedSubreddits.value = props.alert.filters?.subreddits
           ? [...props.alert.filters.subreddits]
           : []
         minEngagement.value = Math.max(props.alert.filters?.min_engagement ?? 1, 1)
@@ -255,16 +236,10 @@ watch(
         dailyTime.value = '09:00'
         weeklyTime.value = '09:00'
         emailEnabled.value = true
-        telegramEnabled.value = false
-        whatsappEnabled.value = false
-        slackEnabled.value = false
-        discordEnabled.value = false
-        subreddits.value = props.subreddits ? [...props.subreddits] : []
+        selectedSubreddits.value = props.subreddits ? [...props.subreddits] : []
         minEngagement.value = 1
-        realtimeInterval.value = 15
+        realtimeInterval.value = 60
       }
-
-      loadChannelStatus()
     }
   },
 )
@@ -279,14 +254,7 @@ watch(selectedSources, (sources) => {
 const canProceed = computed(() => {
   if (currentStep.value === 1)
     return alertName.value.trim() !== '' && selectedSources.value.length > 0
-  if (currentStep.value === 2)
-    return (
-      emailEnabled.value ||
-      telegramEnabled.value ||
-      whatsappEnabled.value ||
-      slackEnabled.value ||
-      discordEnabled.value
-    )
+  if (currentStep.value === 2) return emailEnabled.value
   return true
 })
 
@@ -310,20 +278,34 @@ const toggleSubredditDropdown = () => {
 
 const toggleSubreddit = (subreddit: string) => {
   if (subreddit === '') {
-    subreddits.value = []
+    selectedSubreddits.value = []
+    subredditSearch.value = ''
     return
   }
-  const index = subreddits.value.indexOf(subreddit)
+  const subredditKey = normalizeSubredditKey(subreddit)
+  const index = selectedSubreddits.value.findIndex(
+    (selected) => normalizeSubredditKey(selected) === subredditKey,
+  )
   if (index > -1) {
-    subreddits.value.splice(index, 1)
+    selectedSubreddits.value.splice(index, 1)
   } else {
-    subreddits.value.push(subreddit)
+    selectedSubreddits.value.push(subreddit.replace(/^r\//i, '').trim())
   }
 }
 
 const isSubredditSelected = (subreddit: string) => {
-  if (subreddit === '') return subreddits.value.length === 0
-  return subreddits.value.includes(subreddit)
+  if (subreddit === '') return selectedSubreddits.value.length === 0
+  const subredditKey = normalizeSubredditKey(subreddit)
+  return selectedSubreddits.value.some((selected) => normalizeSubredditKey(selected) === subredditKey)
+}
+
+const addTypedSubreddit = () => {
+  const normalized = normalizeSubredditKey(subredditSearch.value)
+  if (!normalized) return
+  if (!selectedSubreddits.value.some((selected) => normalizeSubredditKey(selected) === normalized)) {
+    selectedSubreddits.value.push(normalized)
+  }
+  subredditSearch.value = ''
 }
 
 // Day dropdown
@@ -342,8 +324,8 @@ const toggleDayDropdown = () => {
   weeklyTimePickerOpen.value = false
 }
 
-const selectDay = (day: string) => {
-  weekDay.value = day as any
+const selectDay = (day: (typeof weekDays)[number]['value']) => {
+  weekDay.value = day
   dayDropdownOpen.value = false
 }
 
@@ -455,20 +437,19 @@ function toggleSource(sourceId: string) {
   }
 }
 
-function toggleChannel(channelId: string) {
-  if (channelId === 'email') emailEnabled.value = !emailEnabled.value
-  if (channelId === 'telegram' && telegramConnected.value)
-    telegramEnabled.value = !telegramEnabled.value
-  if (channelId === 'whatsapp' && whatsappConnected.value)
-    whatsappEnabled.value = !whatsappEnabled.value
-  if (channelId === 'slack' && slackConnected.value) slackEnabled.value = !slackEnabled.value
-  if (channelId === 'discord' && discordConnected.value)
-    discordEnabled.value = !discordEnabled.value
+function selectFrequency(nextFrequency: 'daily' | 'weekly' | 'realtime') {
+  if (nextFrequency === 'realtime' && !hasRealtimeAccess.value) return
+  frequency.value = nextFrequency
+}
+
+async function handleRealtimeUpgrade() {
+  emit('close')
+  await router.push(realtimeUpgradePath.value)
 }
 
 function submitAlert() {
-  const filters: Record<string, any> = {}
-  if (subreddits.value.length > 0) filters.subreddits = subreddits.value
+  const filters: AlertFilters = {}
+  if (selectedSubreddits.value.length > 0) filters.subreddits = selectedSubreddits.value
   filters.min_engagement = Math.max(minEngagement.value, 1)
   if (frequency.value === 'daily') {
     filters.time_range = 'day'
@@ -499,11 +480,11 @@ function submitAlert() {
         frequency.value === 'realtime' ? realtimeInterval.value : undefined,
       timezone: userTimeZone,
       filters,
-      email_enabled: emailEnabled.value,
-      telegram_enabled: telegramEnabled.value,
-      whatsapp_enabled: whatsappEnabled.value,
-      slack_enabled: slackEnabled.value,
-      discord_enabled: discordEnabled.value,
+      email_enabled: true,
+      telegram_enabled: false,
+      whatsapp_enabled: false,
+      slack_enabled: false,
+      discord_enabled: false,
     })
   } else {
     emit('create', {
@@ -517,89 +498,28 @@ function submitAlert() {
       schedule_interval_minutes:
         frequency.value === 'realtime' ? realtimeInterval.value : undefined,
       filters,
-      email_enabled: emailEnabled.value,
-      telegram_enabled: telegramEnabled.value,
-      whatsapp_enabled: whatsappEnabled.value,
-      slack_enabled: slackEnabled.value,
-      discord_enabled: discordEnabled.value,
+      email_enabled: true,
+      telegram_enabled: false,
+      whatsapp_enabled: false,
+      slack_enabled: false,
+      discord_enabled: false,
       timezone: userTimeZone,
     })
   }
   emit('close')
 }
 
+async function handleFinalAction() {
+  if (requiresRealtimeUpgrade.value) {
+    await handleRealtimeUpgrade()
+    return
+  }
+  submitAlert()
+}
+
 const selectedDayLabel = computed(
   () => weekDays.find((d) => d.value === weekDay.value)?.label || 'Monday',
 )
-
-async function loadChannelStatus() {
-  channelStatusLoading.value = true
-  try {
-    const status = await getChannelStatus()
-    telegramConnected.value = status.telegram?.connected ?? false
-    whatsappConnected.value = status.whatsapp?.connected ?? false
-    telegramConnectUrl.value = status.telegram?.connect_url ?? null
-    whatsappConnectUrl.value = status.whatsapp?.connect_url ?? null
-    slackConnected.value = status.slack?.connected ?? false
-    discordConnected.value = status.discord?.connected ?? false
-    slackConnectUrl.value = status.slack?.connect_url ?? slackConnectFallback
-    discordConnectUrl.value = status.discord?.connect_url ?? discordConnectFallback
-
-    if (!telegramConnected.value) {
-      telegramEnabled.value = false
-    }
-    if (!whatsappConnected.value) {
-      whatsappEnabled.value = false
-    }
-    if (!slackConnected.value) {
-      slackEnabled.value = false
-    }
-    if (!discordConnected.value) {
-      discordEnabled.value = false
-    }
-  } catch {
-    telegramConnected.value = false
-    whatsappConnected.value = false
-    slackConnected.value = false
-    discordConnected.value = false
-    telegramConnectUrl.value = null
-    whatsappConnectUrl.value = null
-    slackConnectUrl.value = slackConnectFallback
-    discordConnectUrl.value = discordConnectFallback
-    telegramEnabled.value = false
-    whatsappEnabled.value = false
-    slackEnabled.value = false
-    discordEnabled.value = false
-  } finally {
-    channelStatusLoading.value = false
-  }
-}
-
-function _shouldAttachAccessToken(url: string) {
-  return /\/api\/(slack|discord)\/connect/.test(url)
-}
-
-function _appendAccessToken(url: string, accessToken: string) {
-  const parsed = new URL(url, window.location.origin)
-  parsed.searchParams.set('access_token', accessToken)
-  if (url.startsWith('http://') || url.startsWith('https://')) {
-    return parsed.toString()
-  }
-  return `${parsed.pathname}${parsed.search}${parsed.hash}`
-}
-
-async function openConnectLink(url: string) {
-  let targetUrl = url
-  if (_shouldAttachAccessToken(url)) {
-    const { data } = await supabase.auth.getSession()
-    const accessToken = data.session?.access_token
-    if (accessToken) {
-      targetUrl = _appendAccessToken(url, accessToken)
-    }
-  }
-
-  window.open(targetUrl, '_blank', 'noopener')
-}
 </script>
 
 <template>
@@ -627,7 +547,7 @@ async function openConnectLink(url: string) {
     >
       <div v-if="open" class="fixed inset-0 z-[80] flex items-center justify-center p-4">
         <div
-          class="bg-strata-900 rounded-2xl shadow-2xl border border-strata-700 w-full max-w-xl flex flex-col"
+          class="w-full max-w-xl flex-col rounded-2xl border border-strata-800 bg-surface shadow-2xl shadow-black/30"
           @click.stop="handleModalClick"
         >
           <!-- Header -->
@@ -651,9 +571,9 @@ async function openConnectLink(url: string) {
                   class="w-2 h-2 rounded-full transition-all"
                   :class="
                     i === currentStep
-                      ? 'bg-blue-500 w-8'
+                      ? 'bg-info w-8'
                       : i < currentStep
-                        ? 'bg-blue-500'
+                        ? 'bg-info'
                         : 'bg-strata-700'
                   "
                 />
@@ -674,7 +594,7 @@ async function openConnectLink(url: string) {
                   v-model="alertName"
                   type="text"
                   :placeholder="query"
-                  class="w-full px-3 py-2.5 bg-strata-800 border border-strata-700 rounded-lg text-sm text-primary placeholder-tertiary focus:outline-none focus:border-blue-500 transition-colors"
+                  class="input-base text-sm"
                 />
               </div>
 
@@ -690,7 +610,7 @@ async function openConnectLink(url: string) {
                   v-model="queryValue"
                   rows="2"
                   placeholder="Keywords separated by semicolons…"
-                  class="w-full px-3 py-2.5 bg-strata-800 border border-strata-700 rounded-lg text-sm text-primary placeholder-tertiary focus:outline-none focus:border-blue-500 transition-colors resize-none"
+                  class="textarea-base text-sm"
                 />
 
                 <!-- Create mode: read-only display -->
@@ -752,9 +672,9 @@ async function openConnectLink(url: string) {
                     <div class="w-5 h-5 flex-shrink-0 flex items-center justify-center">
                       <div
                         v-if="selectedSources.includes(source.id)"
-                        class="w-5 h-5 rounded-md bg-blue-500 flex items-center justify-center"
+                        class="w-5 h-5 rounded-md bg-info flex items-center justify-center"
                       >
-                        <Check :size="14" class="text-white" />
+                        <Check :size="14" class="text-primary" />
                       </div>
                       <div v-else class="w-5 h-5 rounded-md border-2 border-strata-600" />
                     </div>
@@ -797,7 +717,11 @@ async function openConnectLink(url: string) {
                           placeholder="Search subreddits..."
                           class="input-base text-sm focus-ring-brand"
                           @click.stop
+                          @keydown.enter.prevent.stop="addTypedSubreddit"
                         />
+                        <p class="px-1 pt-2 text-xs text-tertiary">
+                          {{ subredditInputHint }}
+                        </p>
                       </div>
 
                       <div class="flex-1 min-h-0 overflow-y-auto p-2 scrollbar-hide">
@@ -856,84 +780,43 @@ async function openConnectLink(url: string) {
 
             <!-- Step 2: Delivery -->
             <div v-if="currentStep === 2" class="space-y-5">
-              <div>
+              <div class="space-y-3">
                 <label class="block text-xs font-medium uppercase tracking-wide mb-2"
-                  >Channels</label
+                  >Delivery</label
                 >
-                <div class="space-y-1.5">
-                  <template v-for="channel in availableChannels" :key="channel.id">
-                    <button
-                      v-if="channel.id === 'email' || channel.connected"
-                      @click="toggleChannel(channel.id)"
-                      class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-strata-800 transition-colors group"
-                    >
-                      <div class="w-5 h-5 flex-shrink-0 flex items-center justify-center">
-                        <svg
-                          v-if="channel.icon === 'email'"
-                          viewBox="0 0 24 24"
-                          class="w-5 h-5 text-secondary"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="2"
-                        >
-                          <rect x="2" y="4" width="20" height="16" rx="2" />
-                          <path d="m2 7 10 6 10-6" />
-                        </svg>
-                        <img
-                          v-else
-                          :src="channel.icon"
-                          :alt="channel.name"
-                          class="w-5 h-5 object-contain"
-                        />
-                      </div>
-                      <span
-                        class="flex-1 text-sm font-medium text-secondary group-hover:text-primary text-left"
-                        >{{ channel.name }}</span
-                      >
-                      <div class="w-5 h-5 flex-shrink-0 flex items-center justify-center">
-                        <div
-                          v-if="channel.enabled.value"
-                          class="w-5 h-5 rounded-md bg-blue-500 flex items-center justify-center"
-                        >
-                          <Check :size="14" class="text-white" />
-                        </div>
-                        <div v-else class="w-5 h-5 rounded-md border-2 border-strata-600" />
-                      </div>
-                    </button>
-
+                <div class="rounded-xl border border-strata-800 bg-strata-850/60 p-4">
+                  <div class="flex items-start gap-3">
                     <div
-                      v-else
-                      class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg bg-strata-850/60 border border-strata-800"
+                      class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-strata-700 bg-strata-900 text-primary"
                     >
-                      <div class="w-5 h-5 flex-shrink-0 flex items-center justify-center">
-                        <img
-                          :src="channel.icon"
-                          :alt="channel.name"
-                          class="w-5 h-5 object-contain"
-                        />
-                      </div>
-                      <span class="flex-1 text-sm font-medium text-secondary text-left">
-                        {{ channel.name }}
-                        <span class="text-tertiary font-normal">· Not connected</span>
-                      </span>
-                      <button
-                        v-if="channel.connectUrl"
-                        type="button"
-                        @click="openConnectLink(channel.connectUrl)"
-                        class="px-3 py-1.5 rounded-lg border border-strata-700 bg-strata-900 text-xs font-semibold text-primary hover:bg-strata-800 transition-colors"
+                      <svg
+                        viewBox="0 0 24 24"
+                        class="h-4 w-4"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
                       >
-                        Connect
-                      </button>
-                      <button
-                        v-else
-                        disabled
-                        class="px-3 py-1.5 rounded-lg border border-strata-800 bg-strata-900 text-xs font-semibold text-tertiary cursor-not-allowed"
-                      >
-                        {{ channelStatusLoading ? 'Checking…' : 'Connect' }}
-                      </button>
+                        <rect x="2" y="4" width="20" height="16" rx="2" />
+                        <path d="m2 7 10 6 10-6" />
+                      </svg>
                     </div>
-                  </template>
+
+                    <div class="min-w-0 space-y-1">
+                      <p class="text-sm font-medium text-primary">Email</p>
+                      <p class="text-sm leading-6 text-secondary">
+                        Alert results will be sent to
+                        <span class="font-medium text-primary">{{ accountEmail }}</span>.
+                      </p>
+                    </div>
+                  </div>
                 </div>
+              </div>
+
+              <div class="rounded-xl border border-strata-800 bg-surface px-4 py-4">
+                <p class="text-sm font-medium text-primary">More connectors are coming soon</p>
+                <p class="mt-1 text-sm leading-6 text-secondary">
+                  Slack, Discord, and Telegram are not part of the launch build yet.
+                </p>
               </div>
             </div>
 
@@ -945,38 +828,62 @@ async function openConnectLink(url: string) {
                 >
                 <div class="flex gap-2">
                   <button
-                    @click="frequency = 'weekly'"
+                    @click="selectFrequency('weekly')"
                     class="flex-1 px-3 py-2.5 rounded-lg border text-sm font-medium transition-all"
                     :class="
                       frequency === 'weekly'
-                        ? 'border-blue-500 bg-blue-500/5 text-blue-400'
+                        ? 'border-info-muted bg-info-900/20 text-info-100'
                         : 'border-strata-700 bg-strata-800 hover:border-strata-600'
                     "
                   >
                     Weekly
                   </button>
                   <button
-                    @click="frequency = 'daily'"
+                    @click="selectFrequency('daily')"
                     class="flex-1 px-3 py-2.5 rounded-lg border text-sm font-medium transition-all"
                     :class="
                       frequency === 'daily'
-                        ? 'border-blue-500 bg-blue-500/5 text-blue-400'
+                        ? 'border-info-muted bg-info-900/20 text-info-100'
                         : 'border-strata-700 bg-strata-800 hover:border-strata-600'
                     "
                   >
                     Daily
                   </button>
                   <button
-                    @click="frequency = 'realtime'"
+                    @click="selectFrequency('realtime')"
+                    :disabled="!hasRealtimeAccess"
                     class="flex-1 px-3 py-2.5 rounded-lg border text-sm font-medium transition-all"
                     :class="
-                      frequency === 'realtime'
-                        ? 'border-blue-500 bg-blue-500/5 text-blue-400'
-                        : 'border-strata-700 bg-strata-800 hover:border-strata-600'
+                      !hasRealtimeAccess
+                        ? frequency === 'realtime'
+                          ? 'border-info-muted bg-info-900/20 text-info-100 opacity-80 cursor-not-allowed'
+                          : 'border-strata-700 bg-strata-850 text-muted opacity-65 cursor-not-allowed'
+                        : frequency === 'realtime'
+                          ? 'border-info-muted bg-info-900/20 text-info-100'
+                          : 'border-strata-700 bg-strata-800 hover:border-strata-600'
                     "
                   >
-                    Real-time
+                    <span>Real-time</span>
+                    <span
+                      v-if="!hasRealtimeAccess"
+                      class="ml-2 rounded-full border border-strata-600 px-1.5 py-0.5 text-[10px] uppercase tracking-[0.14em] text-tertiary"
+                    >
+                      Pro
+                    </span>
                   </button>
+                </div>
+                <div
+                  v-if="!hasRealtimeAccess"
+                  class="mt-3 rounded-xl border border-strata-800 bg-strata-850/60 px-4 py-3 text-sm text-secondary"
+                >
+                  <span>{{ realtimeUpgradeCopy }}</span>
+                  <RouterLink
+                    :to="realtimeUpgradePath"
+                    class="ml-1 font-medium text-primary underline decoration-strata-600 underline-offset-4 hover:decoration-primary"
+                  >
+                    Upgrade to Pro
+                  </RouterLink>
+                  <span class="text-tertiary"> to run alerts every hour, 3 hours, 5 hours, or 7 hours.</span>
                 </div>
               </div>
 
@@ -1014,7 +921,7 @@ async function openConnectLink(url: string) {
                             <Check
                               v-if="weekDay === day.value"
                               :size="16"
-                              class="text-blue-500 flex-shrink-0"
+                              class="text-info flex-shrink-0"
                             />
                           </button>
                         </div>
@@ -1219,18 +1126,28 @@ async function openConnectLink(url: string) {
                     v-for="interval in realtimeIntervals"
                     :key="interval.value"
                     @click="realtimeInterval = interval.value as any"
+                    :disabled="!hasRealtimeAccess"
                     class="px-3 py-2.5 rounded-lg border text-sm font-medium transition-all text-left"
                     :class="
-                      realtimeInterval === interval.value
-                        ? 'border-blue-500 bg-blue-500/5 text-blue-400'
-                        : 'border-strata-700 bg-strata-800 hover:border-strata-600'
+                      !hasRealtimeAccess
+                        ? realtimeInterval === interval.value
+                          ? 'border-info-muted bg-info-900/20 text-info-100 opacity-80 cursor-not-allowed'
+                          : 'border-strata-700 bg-strata-850 text-muted opacity-65 cursor-not-allowed'
+                        : realtimeInterval === interval.value
+                          ? 'border-info-muted bg-info-900/20 text-info-100'
+                          : 'border-strata-700 bg-strata-800 hover:border-strata-600'
                     "
                   >
                     {{ interval.label }}
                   </button>
                 </div>
                 <p class="text-xs text-tertiary mt-1">
-                  Checks every {{ realtimeInterval }} minutes until stopped.
+                  <template v-if="hasRealtimeAccess">
+                    Checks every {{ realtimeSummaryLabel }} until stopped.
+                  </template>
+                  <template v-else>
+                    Upgrade to Pro to use hourly alert monitoring.
+                  </template>
                 </p>
               </div>
             </div>
@@ -1260,7 +1177,7 @@ async function openConnectLink(url: string) {
                 v-if="currentStep < totalSteps"
                 @click="nextStep"
                 :disabled="!canProceed"
-                class="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-500 hover:bg-blue-600 disabled:bg-strata-700 disabled:cursor-not-allowed text-white rounded-lg text-sm font-medium transition-colors"
+                class="inline-flex items-center gap-1.5 rounded-lg bg-[var(--action-primary-bg)] px-4 py-2 text-sm font-medium text-[var(--action-primary-text)] transition-colors hover:bg-[var(--action-primary-bg-hover)] disabled:bg-[var(--action-primary-bg-disabled)] disabled:cursor-not-allowed disabled:text-[var(--action-primary-text)]"
               >
                 Continue
                 <ChevronRight :size="16" />
@@ -1268,11 +1185,11 @@ async function openConnectLink(url: string) {
 
               <button
                 v-else
-                @click="submitAlert"
-                class="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg text-sm font-medium transition-colors"
+                @click="handleFinalAction"
+                class="inline-flex items-center gap-1.5 rounded-lg bg-[var(--action-primary-bg)] px-4 py-2 text-sm font-medium text-[var(--action-primary-text)] transition-colors hover:bg-[var(--action-primary-bg-hover)]"
               >
                 <Check :size="16" />
-                {{ isEditing ? 'Save' : 'Create' }}
+                {{ requiresRealtimeUpgrade ? 'Upgrade to Pro' : isEditing ? 'Save' : 'Create' }}
               </button>
             </div>
           </div>
