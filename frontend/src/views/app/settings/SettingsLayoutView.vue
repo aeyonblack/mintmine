@@ -2,7 +2,6 @@
 import { computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import AppLayout from '@/layouts/AppLayout.vue'
-import ToastContainer from '@/components/ui/ToastContainer.vue'
 import { SETTINGS_NAV_ITEMS } from '@/utils/settingsNav'
 import { useSettingsStore } from '@/stores/settings'
 
@@ -10,6 +9,10 @@ const route = useRoute()
 const settingsStore = useSettingsStore()
 
 const activePath = computed(() => route.path)
+
+function isActive(path: string): boolean {
+  return activePath.value === path || activePath.value.startsWith(`${path}/`)
+}
 
 onMounted(() => {
   void settingsStore.initialize()
@@ -28,11 +31,11 @@ onMounted(() => {
 
     <template #page-header />
 
-    <div class="mx-auto w-full max-w-[1760px] py-2 lg:py-4">
+    <div class="mx-auto w-full max-w-[116rem] py-2 lg:py-4">
       <div
-        class="grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)] gap-8 lg:gap-12 xl:gap-14 lg:items-start"
+        class="grid grid-cols-1 gap-8 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-12 xl:gap-14 lg:items-start"
       >
-        <aside class="w-full lg:w-[240px] shrink-0">
+        <aside class="w-full shrink-0 lg:w-60">
           <h1 class="text-xl lg:text-2xl font-semibold tracking-tight text-primary mb-5 lg:mb-8">
             Settings
           </h1>
@@ -44,11 +47,11 @@ onMounted(() => {
               v-for="item in SETTINGS_NAV_ITEMS"
               :key="item.key"
               :to="item.to"
-              class="px-3.5 py-2 rounded-lg text-[15px] font-medium transition-colors whitespace-nowrap border border-transparent"
+              class="whitespace-nowrap rounded-lg border px-3.5 py-2 text-[15px] font-medium transition-colors"
               :class="
-                activePath === item.to
-                  ? 'bg-container border-strata-800/60'
-                  : 'hover:bg-surface-hover hover:border-strata-800/60'
+                isActive(item.to)
+                  ? 'border-secondary bg-surface-inset text-primary'
+                  : 'border-transparent text-secondary hover:border-secondary hover:bg-surface-hover hover:text-primary'
               "
             >
               {{ item.label }}
@@ -56,14 +59,12 @@ onMounted(() => {
           </nav>
         </aside>
 
-        <section class="min-w-0 lg:border-l lg:border-strata-800/60 lg:pl-10">
-          <div class="mx-auto w-full max-w-[1180px]">
+        <section class="min-w-0 lg:border-l lg:border-strata-900 lg:pl-12">
+          <div class="mx-auto w-full max-w-[82rem]">
             <RouterView />
           </div>
         </section>
       </div>
     </div>
-
-    <ToastContainer />
   </AppLayout>
 </template>

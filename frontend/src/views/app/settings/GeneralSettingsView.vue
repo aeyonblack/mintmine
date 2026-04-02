@@ -69,6 +69,16 @@ const hasUnsavedChanges = computed(() => {
   )
 })
 
+const summaryCopy = computed(() => {
+  return 'Manage your identity and how MintMine addresses you across the workspace.'
+})
+
+const detailLine = computed(() => {
+  if (hasUnsavedChanges.value) return 'You have unsaved profile changes ready to apply.'
+  if (form.workFunction) return `Current work function: ${form.workFunction}.`
+  return 'Profile details are up to date.'
+})
+
 function cycleAvatar() {
   const currentIndex = avatarList.indexOf(form.avatar)
   const nextIndex = (currentIndex + 1) % avatarList.length
@@ -151,9 +161,9 @@ async function saveProfile() {
       work_function: normalizeNullable(form.workFunction),
       avatar_id: form.avatar ?? null,
     })
-    showSuccessToast('Settings saved', 'Profile preferences updated')
+    showSuccessToast('Settings saved', 'Profile preferences updated.')
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unable to save profile right now'
+    const message = error instanceof Error ? error.message : 'Unable to save profile right now.'
     showErrorToast('Save failed', message)
   } finally {
     isSaving.value = false
@@ -162,83 +172,100 @@ async function saveProfile() {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <SettingsSectionHeader
-      title="General Profile"
-      description="Manage your identity and how MintMine addresses you."
-    />
-
-    <section class="rounded-xl border border-secondary bg-surface/50 overflow-hidden">
-      <div class="px-5 lg:px-6 py-4 border-b border-secondary flex items-center justify-between gap-4">
-        <div>
-          <h3 class="text-base font-medium text-primary">Personal information</h3>
-          <p class="text-sm text-secondary mt-0.5">
-            Visible profile fields and response context.
-          </p>
-        </div>
-        <button
-          type="button"
-          :disabled="!hasUnsavedChanges || isSaving"
-          class="shrink-0 px-4 py-2 rounded-lg bg-white text-black text-sm font-semibold transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-white"
-          @click="saveProfile"
-        >
-          {{ isSaving ? 'Saving...' : 'Save Changes' }}
-        </button>
-      </div>
-
-      <div class="p-5 lg:p-6 space-y-6">
-        <div class="flex items-center gap-4">
+  <div class="space-y-10 text-primary">
+    <section class="space-y-8 border-b border-strata-900 pb-10">
+      <div class="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
+        <div class="flex gap-5">
           <button
             type="button"
+            class="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-strata-800 bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-info/30"
+            title="Cycle avatar"
             @click="cycleAvatar"
-            class="relative flex h-14 w-14 items-center justify-center rounded-full border border-secondary bg-container overflow-hidden focus:outline-none focus:ring-2 focus:ring-info/30"
-            title="Change avatar"
           >
             <template v-if="currentAvatarUrl">
               <img :src="currentAvatarUrl" alt="Avatar" class="h-full w-full object-cover" />
             </template>
             <template v-else>
-              <span class="text-lg font-semibold text-primary">{{ initials }}</span>
+              <span class="text-xl font-semibold text-primary">{{ initials }}</span>
             </template>
             <span
-              class="absolute inset-x-0 bottom-0 bg-black/60 text-[10px] text-white leading-5 uppercase tracking-wide"
-              >Edit</span
+              class="absolute inset-x-0 bottom-0 bg-[var(--surface-overlay)] text-[10px] leading-5 uppercase tracking-wide text-primary"
             >
+              Edit
+            </span>
           </button>
 
-          <div class="flex-1 min-w-0">
-            <p class="text-sm font-medium text-primary">Profile avatar</p>
-            <p class="text-xs text-secondary">Used in your workspace and settings views.</p>
+          <div class="space-y-3">
+            <div class="space-y-1.5">
+              <h1 class="text-3xl font-semibold tracking-tight text-primary sm:text-4xl">
+                General profile
+              </h1>
+              <p class="text-lg leading-8 text-secondary">
+                {{ summaryCopy }}
+              </p>
+            </div>
+
+            <p class="text-sm leading-6 text-tertiary">
+              {{ detailLine }}
+            </p>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <label class="space-y-2 block">
+        <button
+          type="button"
+          :disabled="!hasUnsavedChanges || isSaving"
+          class="inline-flex items-center justify-center rounded-2xl bg-[var(--action-primary-bg)] px-5 py-3 text-sm font-semibold text-[var(--action-primary-text)] transition-colors hover:bg-[var(--action-primary-bg-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+          @click="saveProfile"
+        >
+          {{ isSaving ? 'Saving...' : 'Save changes' }}
+        </button>
+      </div>
+    </section>
+
+    <section class="space-y-6">
+      <SettingsSectionHeader
+        title="Profile details"
+        description="Visible identity fields and workspace response context."
+      />
+
+      <div class="space-y-6">
+        <div class="flex items-center gap-4">
+          <div class="min-w-0">
+            <p class="text-base font-medium text-primary">Profile avatar</p>
+            <p class="text-sm leading-6 text-secondary">
+              Cycle through your workspace avatar from the profile control on the left.
+            </p>
+          </div>
+        </div>
+
+        <div class="grid gap-4 lg:grid-cols-2">
+          <label class="block space-y-2">
             <span class="text-sm font-medium text-secondary">Full name</span>
             <input
               v-model="form.fullName"
               type="text"
-              class="w-full h-11 rounded-lg border border-secondary bg-container px-3.5 text-sm text-primary placeholder:text-tertiary focus:outline-none focus:border-info/40"
+              class="h-11 w-full rounded-xl border border-strata-800 bg-surface px-3.5 text-sm text-primary placeholder:text-tertiary focus:outline-none focus:border-info/40"
               placeholder="Your full name"
             />
           </label>
-          <label class="space-y-2 block">
+
+          <label class="block space-y-2">
             <span class="text-sm font-medium text-secondary">Preferred name</span>
             <input
               v-model="form.preferredName"
               type="text"
-              class="w-full h-11 rounded-lg border border-secondary bg-container px-3.5 text-sm text-primary placeholder:text-tertiary focus:outline-none focus:border-info/40"
+              class="h-11 w-full rounded-xl border border-strata-800 bg-surface px-3.5 text-sm text-primary placeholder:text-tertiary focus:outline-none focus:border-info/40"
               placeholder="What MintMine should call you"
             />
           </label>
         </div>
 
-        <div class="space-y-2 block max-w-[520px]">
+        <div class="max-w-[520px] space-y-2">
           <span class="text-sm font-medium text-secondary">Work function</span>
           <button
             ref="workFunctionButtonRef"
             type="button"
-            class="w-full h-11 rounded-lg border border-secondary bg-container px-3.5 text-sm text-left text-primary flex items-center justify-between gap-3 focus:outline-none focus:border-info/40"
+            class="flex h-11 w-full items-center justify-between gap-3 rounded-xl border border-strata-800 bg-surface px-3.5 text-left text-sm text-primary focus:outline-none focus:border-info/40"
             @click="toggleWorkFunctionDropdown"
           >
             <span :class="form.workFunction ? 'text-primary' : 'text-tertiary'">
@@ -251,7 +278,12 @@ async function saveProfile() {
               stroke="currentColor"
               viewBox="0 0 24 24"
             >
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M19 9l-7 7-7-7"
+              />
             </svg>
           </button>
         </div>
@@ -263,7 +295,7 @@ async function saveProfile() {
     <div
       v-if="workFunctionOpen"
       ref="workFunctionMenuRef"
-      class="fixed z-[90] rounded-lg border border-secondary bg-surface overflow-auto"
+      class="fixed z-[90] overflow-auto rounded-2xl border border-strata-800 bg-surface"
       :style="{
         top: `${workFunctionPopupPos.top}px`,
         left: `${workFunctionPopupPos.left}px`,
@@ -273,8 +305,8 @@ async function saveProfile() {
     >
       <button
         type="button"
-        class="w-full px-3.5 py-2.5 text-left text-sm transition-colors border-b border-secondary/70"
-        :class="!form.workFunction ? 'bg-container text-primary' : 'text-secondary hover:bg-container'"
+        class="w-full border-b border-strata-800 px-3.5 py-2.5 text-left text-sm transition-colors"
+        :class="!form.workFunction ? 'bg-surface-hover text-primary' : 'text-secondary hover:bg-surface-hover hover:text-primary'"
         @click="selectWorkFunction('')"
       >
         Not set
@@ -286,8 +318,8 @@ async function saveProfile() {
         class="w-full px-3.5 py-2.5 text-left text-sm transition-colors"
         :class="
           form.workFunction === item
-            ? 'bg-container text-primary'
-            : 'text-secondary hover:bg-container hover:text-primary'
+            ? 'bg-surface-hover text-primary'
+            : 'text-secondary hover:bg-surface-hover hover:text-primary'
         "
         @click="selectWorkFunction(item)"
       >

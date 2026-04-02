@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { LogOut, Shield, Trash2 } from 'lucide-vue-next'
 import SettingsSectionHeader from '@/components/settings/SettingsSectionHeader.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
@@ -19,6 +20,14 @@ const deleteConfirmation = ref('')
 const canDeleteAccount = computed(() => deleteConfirmation.value.trim().toUpperCase() === 'DELETE')
 const activeSessionCount = computed(() => settingsStore.accountSessions.length)
 const signedInEmail = computed(() => authStore.userEmail || 'Not available')
+
+const summaryCopy = computed(() => {
+  return 'Review active sessions, sign-out behavior, and irreversible account controls.'
+})
+
+const detailLine = computed(() => {
+  return `${signedInEmail.value} • ${activeSessionCount.value} active session${activeSessionCount.value === 1 ? '' : 's'}.`
+})
 
 onMounted(() => {
   void settingsStore.refreshAccountSessions()
@@ -42,7 +51,7 @@ async function handleLogoutAll() {
     await authStore.signOut('global')
     await router.replace('/login')
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unable to log out from all devices'
+    const message = error instanceof Error ? error.message : 'Unable to log out from all devices.'
     showErrorToast('Logout failed', message)
   } finally {
     isLoggingOutAll.value = false
@@ -70,7 +79,7 @@ async function handleDeleteAccount() {
     closeDeleteModal()
     await router.replace('/')
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unable to delete account'
+    const message = error instanceof Error ? error.message : 'Unable to delete account.'
     showErrorToast('Delete failed', message)
   } finally {
     isDeletingAccount.value = false
@@ -79,89 +88,186 @@ async function handleDeleteAccount() {
 </script>
 
 <template>
-  <div class="space-y-6">
-    <SettingsSectionHeader
-      title="Account"
-      description="Manage sessions and account lifecycle controls."
-    />
+  <div class="space-y-10 text-primary">
+    <section class="space-y-8 border-b border-strata-900 pb-10">
+      <div class="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
+        <div class="flex gap-5">
+          <div class="flex h-14 w-14 shrink-0 items-start justify-center pt-1 text-primary">
+            <Shield :size="40" :stroke-width="1.6" />
+          </div>
 
-    <section class="rounded-xl border border-secondary bg-surface/50 overflow-hidden">
-      <div class="px-5 lg:px-6 py-4 border-b border-secondary flex items-center justify-between gap-4">
-        <div>
-          <h3 class="text-base font-medium text-primary">Session access</h3>
-          <p class="text-sm text-secondary mt-0.5">Control active logins and sign-out behavior.</p>
+          <div class="space-y-3">
+            <div class="space-y-1.5">
+              <h1 class="text-3xl font-semibold tracking-tight text-primary sm:text-4xl">
+                Account
+              </h1>
+              <p class="text-lg leading-8 text-secondary">
+                {{ summaryCopy }}
+              </p>
+            </div>
+
+            <p class="text-sm leading-6 text-tertiary">
+              {{ detailLine }}
+            </p>
+          </div>
         </div>
+
         <button
-          class="shrink-0 px-4 py-2 rounded-lg bg-white text-black text-sm font-semibold transition-colors hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-white"
+          type="button"
+          class="inline-flex items-center gap-2 rounded-2xl bg-[var(--action-primary-bg)] px-5 py-3 text-sm font-semibold text-[var(--action-primary-text)] transition-colors hover:bg-[var(--action-primary-bg-hover)] disabled:cursor-not-allowed disabled:opacity-50"
           :disabled="isLoggingOutAll"
           @click="handleLogoutAll"
         >
-          {{ isLoggingOutAll ? 'Logging out...' : 'Log out all devices' }}
+          <LogOut :size="15" />
+          <span>{{ isLoggingOutAll ? 'Logging out...' : 'Log out all devices' }}</span>
         </button>
       </div>
+    </section>
 
-      <div class="p-5 lg:p-6">
-        <div class="rounded-lg border border-secondary bg-container px-3.5 py-2.5 mb-3">
-          <p class="text-[11px] uppercase tracking-wide text-tertiary">Signed-in email</p>
-          <p class="text-sm text-secondary truncate mt-1">{{ signedInEmail }}</p>
+    <section class="space-y-6">
+      <SettingsSectionHeader
+        title="Session access"
+        description="Signed-in email and currently active MintMine sessions."
+      />
+
+      <div class="space-y-4">
+        <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+          <p class="text-secondary">
+            <span class="text-tertiary">Signed in as</span>
+            <span class="ml-2 text-primary">{{ signedInEmail }}</span>
+          </p>
+          <p class="text-secondary">
+            <span class="text-tertiary">Active sessions</span>
+            <span class="ml-2 text-primary">{{ activeSessionCount }}</span>
+          </p>
         </div>
 
-        <div class="flex items-center justify-between gap-3">
-          <p class="text-sm font-medium text-primary">Active sessions</p>
-          <span class="text-xs text-secondary">{{ activeSessionCount }}</span>
-        </div>
-
-        <div class="mt-3 space-y-2">
-          <div
-            v-if="settingsStore.accountSessionsLoading"
-            class="rounded-lg border border-secondary bg-container px-3.5 py-2.5 text-sm text-secondary"
-          >
-            Loading active sessions...
-          </div>
-
-          <div
-            v-else-if="settingsStore.accountSessionsError"
-            class="rounded-lg border border-secondary bg-container px-3.5 py-2.5 text-sm text-secondary"
-          >
-            {{ settingsStore.accountSessionsError }}
-          </div>
-
-          <div
-            v-else-if="settingsStore.accountSessions.length === 0"
-            class="rounded-lg border border-secondary bg-container px-3.5 py-2.5 text-sm text-secondary"
-          >
-            No active sessions found.
-          </div>
-
-          <div
-            v-for="session in settingsStore.accountSessions"
-            :key="session.id"
-            class="rounded-lg border border-secondary bg-container px-3.5 py-2.5 flex items-center justify-between gap-3"
-          >
-            <div class="min-w-0">
-              <p class="text-sm text-primary truncate">{{ session.label }}</p>
-              <p class="text-xs text-secondary truncate">{{ session.location }} • {{ session.lastActive }}</p>
+        <div v-if="settingsStore.accountSessionsLoading" class="space-y-4">
+          <div class="hidden rounded-3xl border border-strata-800 bg-surface md:block">
+            <div class="grid grid-cols-[1.2fr_1.2fr_0.7fr] gap-4 px-6 py-4">
+              <div v-for="index in 3" :key="index" class="h-5 rounded shimmer" />
             </div>
-            <span class="text-xs text-secondary">{{ session.current ? 'Current' : 'Active' }}</span>
+            <div
+              v-for="row in 3"
+              :key="row"
+              class="grid grid-cols-[1.2fr_1.2fr_0.7fr] gap-4 border-t border-strata-800 px-6 py-5"
+            >
+              <div v-for="index in 3" :key="index" class="h-6 rounded shimmer" />
+            </div>
+          </div>
+
+          <div class="space-y-3 md:hidden">
+            <div
+              v-for="row in 3"
+              :key="row"
+              class="rounded-3xl border border-strata-800 bg-surface p-5"
+            >
+              <div class="space-y-3">
+                <div class="h-6 w-40 rounded shimmer" />
+                <div class="h-5 w-32 rounded shimmer" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div
+          v-else-if="settingsStore.accountSessionsError"
+          class="space-y-2 border-t border-strata-900 pt-6"
+        >
+          <p class="text-base font-medium text-primary">Unable to load sessions</p>
+          <p class="text-sm leading-6 text-secondary">
+            {{ settingsStore.accountSessionsError }}
+          </p>
+        </div>
+
+        <div
+          v-else-if="settingsStore.accountSessions.length === 0"
+          class="space-y-2 border-t border-strata-900 pt-6"
+        >
+          <p class="text-base font-medium text-primary">No active sessions found</p>
+          <p class="text-sm leading-6 text-secondary">
+            Session activity will appear here after the next authenticated visit.
+          </p>
+        </div>
+
+        <div v-else class="space-y-4">
+          <div class="hidden rounded-3xl border border-strata-800 bg-surface md:block">
+            <div
+              class="grid grid-cols-[1.2fr_1.2fr_0.7fr] gap-4 px-6 py-4 text-sm font-medium text-tertiary"
+            >
+              <p>Session</p>
+              <p>Location and activity</p>
+              <p>Status</p>
+            </div>
+
+            <article
+              v-for="session in settingsStore.accountSessions"
+              :key="session.id"
+              class="grid grid-cols-[1.2fr_1.2fr_0.7fr] gap-4 border-t border-strata-800 px-6 py-5"
+            >
+              <p class="text-base font-medium text-primary">{{ session.label }}</p>
+              <p class="text-base text-secondary">{{ session.location }} • {{ session.lastActive }}</p>
+              <div class="flex items-start">
+                <span
+                  class="rounded-full px-3 py-1.5 text-sm font-medium"
+                  :class="
+                    session.current
+                      ? 'border border-info-muted bg-info-900/20 text-info-100'
+                      : 'border border-strata-700 bg-surface-inset text-secondary'
+                  "
+                >
+                  {{ session.current ? 'Current' : 'Active' }}
+                </span>
+              </div>
+            </article>
+          </div>
+
+          <div class="space-y-3 md:hidden">
+            <article
+              v-for="session in settingsStore.accountSessions"
+              :key="session.id"
+              class="space-y-4 rounded-3xl border border-strata-800 bg-surface p-5"
+            >
+              <div class="flex items-start justify-between gap-4">
+                <div class="space-y-1">
+                  <p class="text-base font-medium text-primary">{{ session.label }}</p>
+                  <p class="text-sm text-secondary">{{ session.location }} • {{ session.lastActive }}</p>
+                </div>
+                <span
+                  class="rounded-full px-3 py-1.5 text-xs font-medium"
+                  :class="
+                    session.current
+                      ? 'border border-info-muted bg-info-900/20 text-info-100'
+                      : 'border border-strata-700 bg-surface-inset text-secondary'
+                  "
+                >
+                  {{ session.current ? 'Current' : 'Active' }}
+                </span>
+              </div>
+            </article>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="rounded-xl border border-secondary bg-surface/50 overflow-hidden">
-      <div class="px-5 lg:px-6 py-4 border-b border-secondary">
-        <h3 class="text-base font-medium text-primary">Delete account</h3>
-        <p class="text-sm text-secondary mt-0.5">
-          This permanently removes your MintMine account and data.
-        </p>
-      </div>
+    <section class="space-y-6 border-t border-strata-900 pt-10">
+      <SettingsSectionHeader
+        title="Delete account"
+        description="This permanently removes your MintMine account and associated data."
+      />
 
-      <div class="p-5 lg:p-6 flex items-center justify-end">
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <p class="max-w-2xl text-sm leading-6 text-secondary">
+          This action cannot be reversed. You will lose workspace access, saved profile data, and local account history.
+        </p>
+
         <button
-          class="px-4 py-2 rounded-lg bg-error text-white text-sm font-semibold transition-colors hover:bg-error/90"
+          type="button"
+          class="inline-flex items-center gap-2 rounded-2xl bg-error px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-error/90"
           @click="openDeleteModal"
         >
-          Delete account
+          <Trash2 :size="15" />
+          <span>Delete account</span>
         </button>
       </div>
     </section>
@@ -173,33 +279,35 @@ async function handleDeleteAccount() {
       >
         <div class="absolute inset-0 bg-black/60" @click="closeDeleteModal" />
 
-        <div class="relative w-full max-w-md rounded-xl border border-secondary bg-surface overflow-hidden">
-          <div class="px-5 py-4 border-b border-secondary">
+        <div class="relative w-full max-w-md overflow-hidden rounded-[28px] border border-strata-800 bg-surface">
+          <div class="border-b border-strata-800 px-5 py-4">
             <h3 class="text-base font-medium text-primary">Delete account</h3>
-            <p class="text-sm text-secondary mt-1">
+            <p class="mt-1 text-sm text-secondary">
               Type <code>DELETE</code> to confirm permanent deletion.
             </p>
           </div>
 
-          <div class="px-5 py-4 space-y-4">
+          <div class="space-y-4 px-5 py-4">
             <input
               v-model="deleteConfirmation"
               type="text"
               autocomplete="off"
-              class="w-full h-11 rounded-lg border border-secondary bg-container px-3.5 text-sm text-primary placeholder:text-tertiary focus:outline-none focus:border-info/40"
+              class="h-11 w-full rounded-xl border border-strata-800 bg-surface-inset px-3.5 text-sm text-primary placeholder:text-tertiary focus:outline-none focus:border-info/40"
               placeholder="DELETE"
             />
 
             <div class="flex justify-end gap-2">
               <button
-                class="px-4 py-2 rounded-lg border border-secondary text-sm font-medium text-primary hover:bg-surface-hover transition-colors"
+                type="button"
+                class="rounded-2xl border border-strata-700 bg-surface-inset px-4 py-2.5 text-sm font-medium text-primary transition-colors hover:border-strata-650 hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-50"
                 :disabled="isDeletingAccount"
                 @click="closeDeleteModal"
               >
                 Cancel
               </button>
               <button
-                class="px-4 py-2 rounded-lg bg-error text-white text-sm font-semibold transition-colors hover:bg-error/90 disabled:cursor-not-allowed disabled:opacity-50"
+                type="button"
+                class="rounded-2xl bg-error px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-error/90 disabled:cursor-not-allowed disabled:opacity-50"
                 :disabled="isDeletingAccount || !canDeleteAccount"
                 @click="handleDeleteAccount"
               >
