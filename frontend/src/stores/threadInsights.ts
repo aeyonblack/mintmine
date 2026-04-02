@@ -9,7 +9,9 @@
  */
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
+import type { ThreadSource } from '@/types/thread'
 import type { ThreadInsights } from '@/types/threadInsights'
+import { fetchThreadInsights, type ThreadInsightsResponse } from '@/services/threads'
 
 export const useThreadInsights = defineStore('threadInsights', () => {
   // State
@@ -44,7 +46,7 @@ export const useThreadInsights = defineStore('threadInsights', () => {
    * @param includeSummary - Whether to generate AI summary
    */
   async function fetchInsights(
-    source: string,
+    source: ThreadSource,
     itemId: string,
     maxComments: number = 100,
     includeSummary: boolean = true
@@ -66,30 +68,17 @@ export const useThreadInsights = defineStore('threadInsights', () => {
     error.value = null
 
     try {
-      const response = await fetch(
-        `/api/threads/${source}/${itemId}/insights?max_comments=${maxComments}&include_summary=${includeSummary}`,
-        {
-          method: 'GET',
-          headers: { 'Content-Type': 'application/json' },
-        }
+      const data = await fetchThreadInsights(
+        source,
+        itemId,
+        maxComments,
+        includeSummary
       )
-
-      if (!response.ok) {
-        if (response.status === 404) {
-          throw new Error('Thread not found')
-        }
-        if (response.status === 504) {
-          throw new Error('Analysis timed out. Try with fewer comments.')
-        }
-        throw new Error(`API error: ${response.status}`)
-      }
-
-      const data = await response.json()
 
       if (data.success && data.insights) {
         insights.value = {
           sentiment: data.insights.sentiment,
-          keywords: data.insights.keywords.map((kw: any) => ({
+          keywords: data.insights.keywords.map((kw: NonNullable<ThreadInsightsResponse['insights']>['keywords'][number]) => ({
             id: kw.word,
             word: kw.word,
             count: kw.count,
@@ -141,7 +130,7 @@ export const useThreadInsights = defineStore('threadInsights', () => {
   /**
    * Check if insights need to be fetched for a new thread
    */
-  function needsAnalysis(source: string, itemId: string): boolean {
+  function needsAnalysis(source: ThreadSource, itemId: string): boolean {
     const threadKey = `${source}:${itemId}`
     return threadKey !== lastAnalyzedThreadKey || insights.value === null
   }

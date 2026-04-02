@@ -9,6 +9,8 @@
 import { ref, watch, type Ref } from 'vue'
 import type { NormalizedResult } from '@/types/search'
 import type { Keyword } from '@/mocks/keywordsMocks'
+import type { KeywordStat } from '@/types/analytics'
+import { getKeywordAnalytics } from '@/services/analytics'
 
 export interface KeywordsAnalyticsOptions {
   /** Original unfiltered search results (not affected by canvas filters) */
@@ -60,27 +62,13 @@ export function useKeywordsAnalytics(options: KeywordsAnalyticsOptions) {
     error.value = null
 
     try {
-      const response = await fetch('/api/analytics/keywords', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          results: results.value,
-          query: query.value,
-          time_range: null,
-        }),
+      const data = await getKeywordAnalytics({
+        results: results.value,
+        query: query.value,
       })
 
-      if (!response.ok) {
-        if (response.status === 504) {
-          throw new Error('Analysis timed out. Try with fewer results.')
-        }
-        throw new Error(`API error: ${response.status}`)
-      }
-
-      const data = await response.json()
-
       // Transform KeywordStat[] to Keyword[]
-      keywords.value = (data.keywords || []).map((kw: any) => ({
+      keywords.value = (data.keywords || []).map((kw: KeywordStat) => ({
         id: kw.id,
         word: kw.word,
         count: kw.count,  // Document frequency (unique docs)

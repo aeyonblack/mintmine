@@ -77,7 +77,7 @@ async function handleGoogleSignIn() {
     </div>
 
     <div
-      class="relative z-10 w-full max-w-sm border p-6 rounded-3xl border-[var(--color-strata-800)] bg-[var(--color-strata-950)] shadow-2xl"
+      class="relative z-10 w-full max-w-sm rounded-3xl border border-secondary bg-surface p-6 shadow-2xl"
     >
       <!-- Branding / Header -->
       <div class="mb-12 flex flex-col items-center text-center">
@@ -104,7 +104,7 @@ async function handleGoogleSignIn() {
       <div class="flex flex-col">
         <button
           type="button"
-          class="group flex w-full items-center justify-center gap-3 rounded-lg bg-white px-4 py-3.5 text-sm font-semibold text-black transition-all hover:bg-gray-100 hover:scale-[1.02] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50"
+          class="group flex w-full items-center justify-center gap-3 rounded-lg bg-[var(--action-primary-bg)] px-4 py-3.5 text-sm font-semibold text-[var(--action-primary-text)] transition-all hover:scale-[1.02] hover:bg-[var(--action-primary-bg-hover)] active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50"
           :disabled="isSubmitting"
           @click="handleGoogleSignIn"
         >

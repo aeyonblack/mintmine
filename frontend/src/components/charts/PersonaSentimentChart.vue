@@ -9,7 +9,7 @@ import type { ECharts } from 'echarts'
 import ChartHelpPanel from './ChartHelpPanel.vue'
 import type { PersonaSentiment } from '@/mocks/audienceMocks'
 import { HelpCircle, ThumbsUp, Meh, ThumbsDown } from 'lucide-vue-next'
-import { getBaseChartOptions } from '@/composables/useChartConfig'
+import { chartColors, getBaseChartOptions } from '@/composables/useChartConfig'
 
 const props = defineProps<{
   data: PersonaSentiment[]
@@ -19,6 +19,17 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'personaToggled', personaId: string): void
 }>()
+
+interface PersonaSentimentTooltipParams {
+  data: {
+    name: string
+  }
+}
+
+interface PersonaSentimentClickParams {
+  componentType?: string
+  name?: string
+}
 
 const chartRef = ref<HTMLElement>()
 let chartInstance: ECharts | null = null
@@ -65,11 +76,11 @@ const chartOptions = computed(() => {
     ...getBaseChartOptions(),
     tooltip: {
       trigger: 'item',
-      backgroundColor: '#1E293B',
-      borderColor: '#334155',
+      backgroundColor: chartColors.surface,
+      borderColor: chartColors.border,
       borderWidth: 1,
-      textStyle: { color: '#F8FAFC', fontSize: 12 },
-      formatter: (params: any) => {
+      textStyle: { color: chartColors.textPrimary, fontSize: 12 },
+      formatter: (params: PersonaSentimentTooltipParams) => {
         const data = params.data
         const persona = props.data.find(p => p.personaName === data.name)
         if (!persona) return ''
@@ -79,17 +90,17 @@ const chartOptions = computed(() => {
             <div style="font-weight: 600; margin-bottom: 8px;">${persona.personaName}</div>
             <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
               <div style="width: 8px; height: 8px; border-radius: 2px; background: ${sentimentColors.positive};"></div>
-              <span style="color: #94A3B8;">Positive</span>
+              <span style="color: ${chartColors.textMuted};">Positive</span>
               <span style="font-weight: 600; margin-left: auto;">${persona.positive}%</span>
             </div>
             <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
               <div style="width: 8px; height: 8px; border-radius: 2px; background: ${sentimentColors.neutral};"></div>
-              <span style="color: #94A3B8;">Neutral</span>
+              <span style="color: ${chartColors.textMuted};">Neutral</span>
               <span style="font-weight: 600; margin-left: auto;">${persona.neutral}%</span>
             </div>
             <div style="display: flex; align-items: center; gap: 8px;">
               <div style="width: 8px; height: 8px; border-radius: 2px; background: ${sentimentColors.negative};"></div>
-              <span style="color: #94A3B8;">Negative</span>
+              <span style="color: ${chartColors.textMuted};">Negative</span>
               <span style="font-weight: 600; margin-left: auto;">${persona.negative}%</span>
             </div>
           </div>
@@ -105,13 +116,13 @@ const chartOptions = computed(() => {
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: {
-        color: '#94A3B8',
+        color: chartColors.textMuted,
         fontSize: 11,
         fontWeight: 500,
       },
       splitLine: {
         show: true,
-        lineStyle: { color: '#334155', opacity: 0.3 },
+        lineStyle: { color: chartColors.border, opacity: 0.3 },
       },
     },
     radiusAxis: {
@@ -120,7 +131,7 @@ const chartOptions = computed(() => {
       axisTick: { show: false },
       axisLabel: { show: false },
       splitLine: {
-        lineStyle: { color: '#334155', opacity: 0.2, type: 'dashed' },
+        lineStyle: { color: chartColors.border, opacity: 0.2, type: 'dashed' },
       },
       max: 100,
     },
@@ -195,7 +206,7 @@ onMounted(async () => {
   chartInstance.setOption(chartOptions.value)
 
   // Handle click
-  chartInstance.on('click', (params: any) => {
+  chartInstance.on('click', (params: PersonaSentimentClickParams) => {
     if (params.componentType === 'series') {
       const personaName = params.name
       const persona = props.data.find(p => p.personaName === personaName)

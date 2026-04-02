@@ -10,7 +10,7 @@
   }
 
   .text-inverse {
-    color: var(--color-strata-950);
+    color: var(--action-primary-text);
   }
 
   .text-secondary {
@@ -61,7 +61,7 @@
 
   /* Info (NEW) */
   .text-info {
-    color: var(--color-blue-400);
+    color: var(--color-info-300);
   }
 
   /* Premium (NEW) */

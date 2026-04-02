@@ -8,31 +8,31 @@
   /* Matches Maybe's semantic token pattern */
 
   .bg-base {
-    background-color: var(--color-strata-950);
+    background-color: var(--surface-app);
   }
 
   .bg-surface {
-    background-color: var(--color-strata-900);
+    background-color: var(--surface-primary);
   }
 
   .bg-container {
-    background-color: var(--color-strata-900);
+    background-color: var(--surface-primary);
   }
 
   .bg-container-hover {
-    background-color: var(--color-strata-800);
+    background-color: var(--surface-hover);
   }
 
   .bg-container-inset {
-    background-color: var(--color-strata-800);
+    background-color: var(--surface-inset);
   }
 
   .bg-surface-hover {
-    background-color: var(--color-strata-800);
+    background-color: var(--surface-hover);
   }
 
   .bg-surface-inset {
-    background-color: var(--color-strata-800);
+    background-color: var(--surface-inset);
   }
 
   .bg-surface\/90 {
@@ -56,7 +56,7 @@
   }
 
   .bg-elevated {
-    background-color: var(--color-strata-800);
+    background-color: var(--surface-raised);
   }
 
   .bg-inverse {
@@ -68,7 +68,7 @@
   }
 
   .bg-interactive {
-    background-color: var(--color-strata-600);
+    background-color: var(--surface-hover);
   }
 
   /* ===== BRAND BACKGROUNDS ===== */
@@ -148,7 +148,7 @@
 
   /* Info (NEW) */
   .bg-info {
-    background-color: var(--color-blue-500);
+    background-color: var(--color-info-500);
   }
 
   .bg-info-light {

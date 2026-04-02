@@ -23,32 +23,24 @@ const { toasts, dismiss } = useToast()
           v-for="toast in toasts"
           :key="toast.id"
           :class="[
-            'pointer-events-auto w-96 max-w-[calc(100vw-2rem)] rounded-xl shadow-2xl border backdrop-blur-sm overflow-hidden mono-font',
-            toast.type === 'success' && 'bg-sky-900/90 border-sky-500/50',
-            toast.type === 'error' && 'bg-red-900/90 border-red-500/50',
-            toast.type === 'info' && 'bg-strata-800/90 border-strata-600',
+            'pointer-events-auto w-96 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border bg-surface shadow-2xl backdrop-blur-sm mono-font',
+            toast.type === 'success' && 'border-success/35',
+            toast.type === 'error' && 'border-error/35',
+            toast.type === 'info' && 'border-secondary',
           ]"
         >
           <div class="flex items-start gap-3 p-4">
             <!-- Icon -->
             <div
               :class="[
-                'flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center',
-                toast.type === 'success' && 'bg-sky-500/20',
-                toast.type === 'error' && 'bg-red-500/20',
-                toast.type === 'info' && 'bg-strata-700',
+                'flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-lg',
+                toast.type === 'success' && 'bg-success/12',
+                toast.type === 'error' && 'bg-error/12',
+                toast.type === 'info' && 'bg-surface-inset',
               ]"
             >
-              <CheckCircle2
-                v-if="toast.type === 'success'"
-                :size="20"
-                class="text-sky-400"
-              />
-              <XCircle
-                v-else-if="toast.type === 'error'"
-                :size="20"
-                class="text-red-400"
-              />
+              <CheckCircle2 v-if="toast.type === 'success'" :size="20" class="text-success" />
+              <XCircle v-else-if="toast.type === 'error'" :size="20" class="text-error" />
               <Info v-else :size="20" class="text-secondary" />
             </div>
 
@@ -57,8 +49,8 @@ const { toasts, dismiss } = useToast()
               <h4
                 :class="[
                   'text-sm font-semibold mb-1',
-                  toast.type === 'success' && 'text-sky-300',
-                  toast.type === 'error' && 'text-red-300',
+                  toast.type === 'success' && 'text-primary',
+                  toast.type === 'error' && 'text-primary',
                   toast.type === 'info' && 'text-primary',
                 ]"
               >
@@ -72,7 +64,7 @@ const { toasts, dismiss } = useToast()
             <!-- Close button -->
             <button
               @click="dismiss(toast.id)"
-              class="flex-shrink-0 w-6 h-6 rounded-md hover:bg-white/10 flex items-center justify-center text-secondary hover:text-primary transition-colors"
+              class="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md text-secondary transition-colors hover:bg-surface-hover hover:text-primary"
             >
               <X :size="14" />
             </button>
@@ -82,9 +74,9 @@ const { toasts, dismiss } = useToast()
           <div
             :class="[
               'h-1 w-full animate-progress',
-              toast.type === 'success' && 'bg-sky-500',
-              toast.type === 'error' && 'bg-red-500',
-              toast.type === 'info' && 'bg-strata-600',
+              toast.type === 'success' && 'bg-success',
+              toast.type === 'error' && 'bg-error',
+              toast.type === 'info' && 'bg-info',
             ]"
           />
         </div>

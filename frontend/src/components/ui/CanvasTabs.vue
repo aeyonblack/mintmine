@@ -25,8 +25,8 @@ const emit = defineEmits<{
       class="relative px-3 py-2 text-[13px] font-semibold uppercase tracking-wider transition-all whitespace-nowrap rounded-lg"
       :class="
         modelValue === tab.id
-          ? 'text-white bg-strata-700/50'
-          : 'text-[#94a3b8] hover:text-white hover:bg-strata-800/30'
+          ? 'bg-surface-hover text-primary'
+          : 'text-tertiary hover:bg-surface-inset hover:text-primary'
       "
     >
       {{ tab.label }}

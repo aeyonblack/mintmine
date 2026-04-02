@@ -2,14 +2,18 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { RefreshCw } from 'lucide-vue-next'
 import AppLayout from '@/layouts/AppLayout.vue'
+import FeatureAccessNotice from '@/components/billing/FeatureAccessNotice.vue'
 import CanvasTabs from '@/components/ui/CanvasTabs.vue'
 import BaseChart from '@/components/charts/BaseChart.vue'
+import { useAuthStore } from '@/stores/auth'
 import { useEngagementStore } from '@/stores/engagement'
 import { useEngagementCharts } from '@/composables/useEngagementCharts'
 import type { EngagementRange } from '@/types/engagement'
 import { trackEngagementEvent } from '@/services/engagement'
 
+const authStore = useAuthStore()
 const engagementStore = useEngagementStore()
+const isBillingGated = computed(() => authStore.billingGateRequired)
 
 type EngagementTab = 'volume' | 'delivery' | 'channel'
 
@@ -56,6 +60,7 @@ const selectedRange = computed({
   get: () => engagementStore.selectedRange,
   set: (value: EngagementRange) => {
     if (value === engagementStore.selectedRange) return
+    if (isBillingGated.value) return
     void engagementStore.refresh(value)
   },
 })
@@ -125,8 +130,19 @@ watch(
 )
 
 onMounted(() => {
-  void engagementStore.refresh()
+  if (!isBillingGated.value) {
+    void engagementStore.refresh()
+  }
 })
+
+watch(
+  () => isBillingGated.value,
+  (billingGateRequired) => {
+    if (!billingGateRequired && !engagementStore.overview && !engagementStore.loading) {
+      void engagementStore.refresh()
+    }
+  },
+)
 </script>
 
 <template>
@@ -138,6 +154,20 @@ onMounted(() => {
     <template #page-header></template>
 
     <div class="space-y-5">
+      <FeatureAccessNotice
+        v-if="isBillingGated"
+        eyebrow="Engagement access"
+        title="See what your alert system is producing."
+        description="This page tracks run volume, delivery health, and channel performance. Activate a plan to load live engagement analytics."
+        intent="engagement"
+        :highlights="[
+          'Monitor run volume, delivery health, and channel performance in one view.',
+          'Track how many unique results people actually open after alerts fire.',
+          'Billing reactivates the full reporting period immediately.',
+        ]"
+      />
+
+      <template v-else>
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div class="inline-flex w-fit bg-strata-900/70 rounded-xl p-1 border border-strata-800">
           <button
@@ -246,6 +276,7 @@ onMounted(() => {
           </div>
         </div>
       </section>
+      </template>
     </div>
   </AppLayout>
 </template>

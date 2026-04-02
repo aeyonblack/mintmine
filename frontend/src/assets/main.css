@@ -19,10 +19,14 @@
   --color-mint-900: #365314;
 
   /* Dark Mode Base - Almost black matte gray */
-  --color-strata-950: #0a0a0a;
-  --color-strata-900: #121212;
-  --color-strata-800: #1a1a1a;
-  --color-strata-700: #2a2a2a;
+  --color-strata-950: #252422;
+  --color-strata-900: #302f2c;
+  --color-strata-850: #2d2c29;
+  --color-strata-800: #262522;
+  --color-strata-750: #22211f;
+  --color-strata-700: #413f3a;
+  --color-strata-650: #504d47;
+  --color-strata-600: #615d56;
 
   /* Semantic Colors */
   --color-pain: #f43f5e;
@@ -84,7 +88,7 @@ html {
 body {
   font-family: var(--font-sans);
   background-color: var(--color-strata-950);
-  color: #e2e8f0;
+  color: var(--text-secondary);
 }
 
 /* Remove default Vue scaffolding styles */
@@ -102,16 +106,16 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--color-strata-950);
+  background: var(--color-strata-800);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--color-strata-900);
+  background: var(--color-strata-700);
   border-radius: 0px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-strata-800);
+  background: var(--color-strata-600);
 }
 
 /* Focus styles - subtle for developer tools */
@@ -123,8 +127,8 @@ body {
 button:focus-visible,
 a:focus-visible,
 [role='button']:focus-visible {
-  outline: 1px solid var(--color-mint);
-  outline-offset: 1px;
+  outline: 1px solid color-mix(in srgb, var(--color-info-300) 85%, transparent);
+  outline-offset: 2px;
 }
 
 /* Text inputs get subtle border change instead */
@@ -135,39 +139,39 @@ textarea:focus {
 
 /* Selection colors */
 ::selection {
-  background-color: var(--color-mint);
-  color: var(--color-strata-950);
+  background-color: var(--color-info-500);
+  color: var(--text-primary);
 }
 
 /* =====================================================
    APP LAYOUT ALIASES (Maybe -> Mintmine)
    ===================================================== */
 @utility bg-surface {
-  background-color: var(--color-strata-950);
+  background-color: var(--surface-primary);
 }
 
 @utility bg-container {
-  background-color: var(--color-strata-900);
+  background-color: var(--surface-primary);
 }
 
 @utility bg-container-inset {
-  background-color: var(--color-strata-800);
+  background-color: var(--surface-inset);
 }
 
 @utility bg-surface-hover {
-  background-color: var(--color-strata-800);
+  background-color: var(--surface-hover);
 }
 
 @utility text-primary {
-  color: #ffffff;
+  color: var(--text-primary);
 }
 
 @utility text-secondary {
-  color: #94a3b8;
+  color: var(--text-secondary);
 }
 
 @utility text-subdued {
-  color: #64748b;
+  color: var(--text-muted);
 }
 
 @utility bg-nav-indicator {
@@ -179,7 +183,7 @@ textarea:focus {
 }
 
 @utility shadow-border-xs {
-  box-shadow: 0 0 0 1px var(--color-strata-700);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-strata-700) 65%, transparent);
 }
 
 @utility shadow-xs {

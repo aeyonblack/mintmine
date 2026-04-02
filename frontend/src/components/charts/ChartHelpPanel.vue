@@ -43,7 +43,7 @@ const emit = defineEmits<{
     >
       <div
         v-if="open"
-        class="fixed top-0 right-0 h-full w-full max-w-md bg-strata-900 border-l border-subtle z-[61] flex flex-col"
+        class="fixed top-0 right-0 z-[61] flex h-full w-full max-w-md flex-col border-l border-secondary bg-surface"
       >
         <!-- Header -->
         <div class="flex items-center justify-between px-6 py-5 border-b border-subtle">
@@ -60,7 +60,7 @@ const emit = defineEmits<{
         <div class="flex-1 overflow-y-auto p-6 space-y-6 mono-font">
           <!-- Description -->
           <div>
-            <h3 class="text-sm font-bold text-white uppercase tracking-wider mb-3">
+            <h3 class="mb-3 text-sm font-bold uppercase tracking-wider text-primary">
               What This Shows
             </h3>
             <p class="text-sm leading-relaxed">
@@ -70,7 +70,7 @@ const emit = defineEmits<{
 
           <!-- How to Use -->
           <div>
-            <h3 class="text-sm font-bold text-white uppercase tracking-wider mb-3">
+            <h3 class="mb-3 text-sm font-bold uppercase tracking-wider text-primary">
               How to Interact
             </h3>
             <ul class="space-y-2">
@@ -80,7 +80,7 @@ const emit = defineEmits<{
                 class="flex items-start gap-3 text-sm"
               >
                 <span
-                  class="w-5 h-5 rounded-full bg-sky-500/10 text-sky-400 text-xs font-medium flex items-center justify-center flex-shrink-0 mt-0.5"
+                  class="mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-info-900/25 text-xs font-medium text-info-200"
                 >
                   {{ index + 1 }}
                 </span>
@@ -91,7 +91,7 @@ const emit = defineEmits<{
 
           <!-- Data Source -->
           <div>
-            <h3 class="text-sm font-bold text-white uppercase tracking-wider mb-3">Data Source</h3>
+            <h3 class="mb-3 text-sm font-bold uppercase tracking-wider text-primary">Data Source</h3>
             <p class="text-sm leading-relaxed">
               {{ dataSource }}
             </p>

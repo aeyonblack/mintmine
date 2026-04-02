@@ -106,75 +106,75 @@ watchEffect(() => {
 @keyframes heartbeat-pulse {
   0% {
     transform: scale(1);
-    color: #a3e635; /* mint */
+    color: var(--text-secondary);
   }
   5% {
     transform: scale(1.25);
-    color: #bef264; /* mint-glow */
+    color: var(--surface-cta);
   }
   10% {
     transform: scale(1);
-    color: #a3e635;
+    color: var(--text-secondary);
   }
   15% {
     transform: scale(1.25);
-    color: #bef264;
+    color: var(--surface-cta);
   }
   20% {
     transform: scale(1);
-    color: #84cc16; /* mint-dim */
+    color: var(--text-tertiary);
   }
   30% {
     transform: scale(1);
-    color: #a3e635;
+    color: var(--text-secondary);
   }
   35% {
     transform: scale(1.25);
-    color: #bef264;
+    color: var(--surface-cta);
   }
   40% {
     transform: scale(1);
-    color: #a3e635;
+    color: var(--text-secondary);
   }
   45% {
     transform: scale(1.25);
-    color: #bef264;
+    color: var(--surface-cta);
   }
   50% {
     transform: scale(1);
-    color: #84cc16;
+    color: var(--text-tertiary);
   }
   60% {
     transform: scale(1);
-    color: #a3e635;
+    color: var(--text-secondary);
   }
   65% {
     transform: scale(1.25);
-    color: #bef264;
+    color: var(--surface-cta);
   }
   70% {
     transform: scale(1);
-    color: #a3e635;
+    color: var(--text-secondary);
   }
   75% {
     transform: scale(1.25);
-    color: #bef264;
+    color: var(--surface-cta);
   }
   80% {
     transform: scale(1);
-    color: #84cc16;
+    color: var(--text-tertiary);
   }
   90% {
     transform: scale(1);
-    color: #a3e635;
+    color: var(--text-secondary);
   }
   95% {
     transform: scale(1.25);
-    color: #bef264;
+    color: var(--surface-cta);
   }
   100% {
     transform: scale(1);
-    color: #a3e635;
+    color: var(--text-secondary);
   }
 }
 
@@ -191,89 +191,89 @@ watchEffect(() => {
   50% {
     opacity: 1;
     text-shadow:
-      0 0 8px rgba(163, 230, 53, 0.6),
-      0 0 16px rgba(163, 230, 53, 0.3);
+      0 0 8px color-mix(in srgb, var(--surface-cta) 35%, transparent),
+      0 0 16px color-mix(in srgb, var(--surface-cta) 16%, transparent);
   }
 }
 
 .typewriter-glow {
   animation: text-glow-dim 2s ease-in-out infinite;
-  color: #a3e635; /* mint */
+  color: var(--text-primary);
 }
 
 /* Blue variant animations */
 @keyframes heartbeat-pulse-blue {
   0% {
     transform: scale(1);
-    color: #38bdf8; /* sky-400 */
+    color: var(--color-info-500);
   }
   5% {
     transform: scale(1.25);
-    color: #7dd3fc; /* sky-300 */
+    color: var(--color-info-300);
   }
   10% {
     transform: scale(1);
-    color: #38bdf8;
+    color: var(--color-info-500);
   }
   15% {
     transform: scale(1.25);
-    color: #7dd3fc;
+    color: var(--color-info-300);
   }
   20% {
     transform: scale(1);
-    color: #0ea5e9; /* sky-500 */
+    color: var(--color-info-700);
   }
   30% {
     transform: scale(1);
-    color: #38bdf8;
+    color: var(--color-info-500);
   }
   35% {
     transform: scale(1.25);
-    color: #7dd3fc;
+    color: var(--color-info-300);
   }
   40% {
     transform: scale(1);
-    color: #38bdf8;
+    color: var(--color-info-500);
   }
   45% {
     transform: scale(1.25);
-    color: #7dd3fc;
+    color: var(--color-info-300);
   }
   50% {
     transform: scale(1);
-    color: #0ea5e9;
+    color: var(--color-info-700);
   }
   60% {
     transform: scale(1);
-    color: #38bdf8;
+    color: var(--color-info-500);
   }
   65% {
     transform: scale(1.25);
-    color: #7dd3fc;
+    color: var(--color-info-300);
   }
   70% {
     transform: scale(1);
-    color: #38bdf8;
+    color: var(--color-info-500);
   }
   75% {
     transform: scale(1.25);
-    color: #7dd3fc;
+    color: var(--color-info-300);
   }
   80% {
     transform: scale(1);
-    color: #0ea5e9;
+    color: var(--color-info-700);
   }
   90% {
     transform: scale(1);
-    color: #38bdf8;
+    color: var(--color-info-500);
   }
   95% {
     transform: scale(1.25);
-    color: #7dd3fc;
+    color: var(--color-info-300);
   }
   100% {
     transform: scale(1);
-    color: #38bdf8;
+    color: var(--color-info-500);
   }
 }
 
@@ -290,13 +290,13 @@ watchEffect(() => {
   50% {
     opacity: 1;
     text-shadow:
-      0 0 8px rgba(56, 189, 248, 0.6),
-      0 0 16px rgba(56, 189, 248, 0.3);
+      0 0 8px color-mix(in srgb, var(--color-info-500) 35%, transparent),
+      0 0 16px color-mix(in srgb, var(--color-info-500) 16%, transparent);
   }
 }
 
 .typewriter-glow-blue {
   animation: text-glow-dim-blue 2s ease-in-out infinite;
-  color: #38bdf8; /* sky-400 */
+  color: var(--color-info-300);
 }
 </style>

@@ -11,7 +11,8 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { NormalizedResult, TimeRange } from '@/types/search'
 import type { Keyword } from '@/mocks/keywordsMocks'
-import type { KeywordFilterType, KeywordTrendRange, KeywordTrends } from '@/types/analytics'
+import type { KeywordFilterType, KeywordStat, KeywordTrendRange, KeywordTrends } from '@/types/analytics'
+import { getKeywordAnalytics } from '@/services/analytics'
 
 export const useKeywordAnalytics = defineStore('keywordAnalytics', () => {
   // State
@@ -75,27 +76,22 @@ export const useKeywordAnalytics = defineStore('keywordAnalytics', () => {
     error.value = null
 
     try {
-      const response = await fetch('/api/analytics/keywords', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          results,
-          query,
-          time_range: timeRange ?? null,
-        }),
-      })
-
-      if (!response.ok) {
-        if (response.status === 504) {
-          throw new Error('Analysis timed out. Try with fewer results.')
-        }
-        throw new Error(`API error: ${response.status}`)
+      const request: {
+        results: NormalizedResult[]
+        query: string
+        time_range?: TimeRange
+      } = {
+        results,
+        query,
+      }
+      if (timeRange) {
+        request.time_range = timeRange
       }
 
-      const data = await response.json()
+      const data = await getKeywordAnalytics(request)
 
       // Transform KeywordStat[] to Keyword[]
-      keywords.value = (data.keywords || []).map((kw: any) => ({
+      keywords.value = (data.keywords || []).map((kw: KeywordStat) => ({
         id: kw.id,
         word: kw.word,
         count: kw.count, // Document frequency (unique docs)
@@ -158,27 +154,22 @@ export const useKeywordAnalytics = defineStore('keywordAnalytics', () => {
     error.value = null
 
     try {
-      const response = await fetch('/api/analytics/keywords', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          results,
-          query,
-          time_range: timeRange ?? null,
-        }),
-      })
-
-      if (!response.ok) {
-        if (response.status === 504) {
-          throw new Error('Analysis timed out. Try with fewer results.')
-        }
-        throw new Error(`API error: ${response.status}`)
+      const request: {
+        results: NormalizedResult[]
+        query: string
+        time_range?: TimeRange
+      } = {
+        results,
+        query,
+      }
+      if (timeRange) {
+        request.time_range = timeRange
       }
 
-      const data = await response.json()
+      const data = await getKeywordAnalytics(request)
 
       // Transform KeywordStat[] to Keyword[]
-      keywords.value = (data.keywords || []).map((kw: any) => ({
+      keywords.value = (data.keywords || []).map((kw: KeywordStat) => ({
         id: kw.id,
         word: kw.word,
         count: kw.count,

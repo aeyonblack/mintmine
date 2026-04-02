@@ -8,21 +8,26 @@ import {
   CheckCircle,
   XCircle,
   Clock,
-  Loader,
   Eraser,
 } from 'lucide-vue-next'
 import AppLayout from '@/layouts/AppLayout.vue'
+import FeatureAccessNotice from '@/components/billing/FeatureAccessNotice.vue'
 import SearchCanvasPanel from '@/components/search/SearchCanvasPanel.vue'
 import StackedSourceIcons from '@/components/ui/StackedSourceIcons.vue'
 import { useToast } from '@/composables/useToast'
 import { useThreadDetail } from '@/composables/useThreadDetail'
 import { useAlertsStore } from '@/stores/alerts'
+import { useAuthStore } from '@/stores/auth'
+import { isApiError } from '@/types/api'
 import type { AlertRun } from '@/types/alert'
+import { isBillingErrorCode } from '@/utils/billingAccess'
 
 const route = useRoute()
 const router = useRouter()
 const { success: showSuccessToast, error: showErrorToast } = useToast()
 const alertsStore = useAlertsStore()
+const authStore = useAuthStore()
+const isBillingGated = computed(() => authStore.billingGateRequired)
 
 // Get alert ID from route
 const alertId = computed(() => route.params.id as string)
@@ -46,9 +51,7 @@ const {
   threadDetail,
   isLoading: isThreadLoading,
   error: threadError,
-  activeResultId,
   isThreadViewActive,
-  selectResult,
   closeThreadView,
   retry: retryThreadFetch,
 } = useThreadDetail()
@@ -89,8 +92,8 @@ const breadcrumbTitle = computed(() => {
   return displayAlert.value?.name ?? 'Alert'
 })
 
-function toggleCanvas() {
-  canvasOpen.value = !canvasOpen.value
+function shouldSuppressBillingToast(error: unknown): boolean {
+  return isApiError(error) && isBillingErrorCode(error.code)
 }
 
 function handleThreadBack() {
@@ -109,6 +112,7 @@ async function handleDeleteAlert() {
       showSuccessToast('Alert Deleted', 'Successfully deleted alert')
       router.push('/app/alerts')
     } catch (e: unknown) {
+      if (shouldSuppressBillingToast(e)) return
       showErrorToast('Failed to delete alert', e instanceof Error ? e.message : 'Unknown error')
     }
   }
@@ -129,6 +133,7 @@ async function handleClearHistory(period: string) {
     await alertsStore.clearHistory(displayAlert.value.id, period)
     showSuccessToast('History Cleared', `Runs older than ${period} have been removed`)
   } catch (e: unknown) {
+    if (shouldSuppressBillingToast(e)) return
     showErrorToast('Failed to clear history', e instanceof Error ? e.message : 'Unknown error')
   }
 }
@@ -191,13 +196,29 @@ onBeforeUnmount(() => {
 watch(
   () => route.params.id,
   (newId) => {
+    if (isBillingGated.value) return
     if (newId === 'all') {
-      alertsStore.fetchAllRuns()
+      void alertsStore.fetchAllRuns()
     } else if (newId) {
-      alertsStore.fetchAlert(newId as string)
+      void alertsStore.fetchAlert(newId as string)
     }
   },
   { immediate: true },
+)
+
+watch(
+  () => isBillingGated.value,
+  (billingGateRequired) => {
+    if (billingGateRequired) return
+    const currentId = route.params.id
+    if (currentId === 'all') {
+      void alertsStore.fetchAllRuns()
+      return
+    }
+    if (currentId) {
+      void alertsStore.fetchAlert(currentId as string)
+    }
+  },
 )
 </script>
 
@@ -220,7 +241,21 @@ watch(
       </template>
 
       <!-- Main Content -->
-      <div class="space-y-6 mt-6 max-w-5xl mx-auto px-2 md:px-0">
+      <div class="mx-auto mt-6 max-w-6xl space-y-6 px-2 md:px-0">
+        <FeatureAccessNotice
+          v-if="isBillingGated"
+          eyebrow="Alert history"
+          title="Unlock alert run history."
+          description="This view shows how an alert is performing over time. Reactivate billing to load run history, delivery outcomes, and management controls."
+          intent="alerts"
+          :highlights="[
+            'Historical runs, failures, and delivery volume return immediately.',
+            'Builder and Pro control how much alert activity you can keep live.',
+            'Checkout returns you to the workspace once billing is active.',
+          ]"
+        />
+
+        <template v-else>
         <!-- Loading skeleton -->
         <div v-if="alertsStore.detailLoading" class="space-y-6">
           <!-- Header: name + action buttons -->
@@ -519,11 +554,13 @@ watch(
             This alert doesn't exist or has been deleted.
           </p>
         </div>
+        </template>
       </div>
     </AppLayout>
 
     <!-- Canvas Panel -->
     <SearchCanvasPanel
+      v-if="!isBillingGated"
       v-model:activeTab="activeTab"
       :open="canvasOpen"
       :window-width="windowWidth"

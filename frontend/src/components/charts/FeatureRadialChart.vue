@@ -9,7 +9,7 @@ import type { ECharts } from 'echarts'
 import ChartHelpPanel from './ChartHelpPanel.vue'
 import type { FeatureRequest } from '@/mocks/keywordsMocks'
 import { HelpCircle } from 'lucide-vue-next'
-import { getBaseChartOptions } from '@/composables/useChartConfig'
+import { chartColors, getBaseChartOptions } from '@/composables/useChartConfig'
 
 const props = defineProps<{
   data: FeatureRequest[]
@@ -19,6 +19,22 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'featureToggled', featureId: string): void
 }>()
+
+interface FeatureCategoryDatum {
+  name: string
+  value: number
+  growth: number
+  featureIds: string[]
+}
+
+interface FeatureRadialTooltipParams {
+  data: FeatureCategoryDatum
+}
+
+interface FeatureRadialClickParams {
+  componentType?: string
+  name?: string
+}
 
 const chartRef = ref<HTMLElement>()
 let chartInstance: ECharts | null = null
@@ -66,14 +82,14 @@ const chartOptions = computed(() => {
     ...getBaseChartOptions(),
     tooltip: {
       trigger: 'item',
-      backgroundColor: '#1E293B',
-      borderColor: '#334155',
+      backgroundColor: chartColors.surface,
+      borderColor: chartColors.border,
       borderWidth: 1,
       textStyle: {
-        color: '#F8FAFC',
+        color: chartColors.textPrimary,
         fontSize: 12,
       },
-      formatter: (params: any) => {
+      formatter: (params: FeatureRadialTooltipParams) => {
         const data = params.data
         return `
           <div style="padding: 4px;">
@@ -95,14 +111,14 @@ const chartOptions = computed(() => {
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: {
-        color: '#94A3B8',
+        color: chartColors.textMuted,
         fontSize: 10,
         fontWeight: 500,
         formatter: (value: string) => value.length > 10 ? value.slice(0, 10) + '...' : value,
       },
       splitLine: {
         show: true,
-        lineStyle: { color: '#334155', opacity: 0.3 },
+        lineStyle: { color: chartColors.border, opacity: 0.3 },
       },
     },
     radiusAxis: {
@@ -111,7 +127,7 @@ const chartOptions = computed(() => {
       axisTick: { show: false },
       axisLabel: { show: false },
       splitLine: {
-        lineStyle: { color: '#334155', opacity: 0.2, type: 'dashed' },
+        lineStyle: { color: chartColors.border, opacity: 0.2, type: 'dashed' },
       },
     },
     series: [
@@ -154,7 +170,7 @@ onMounted(async () => {
   chartInstance.setOption(chartOptions.value)
 
   // Handle click
-  chartInstance.on('click', (params: any) => {
+  chartInstance.on('click', (params: FeatureRadialClickParams) => {
     if (params.componentType === 'series') {
       const categoryName = params.name
       const category = categoryData.value.find(c => c.name === categoryName)

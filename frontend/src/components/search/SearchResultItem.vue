@@ -5,16 +5,17 @@ import RedditIcon from '@/assets/reddit-color-svgrepo-com.svg'
 import AppStoreIcon from '@/assets/apple-app-store-svgrepo-com.svg'
 import GooglePlayIcon from '@/assets/google-play-svgrepo-com.svg'
 import ProductHuntIcon from '@/assets/product-hunt-vertical-logo-red.png'
+import type { NormalizedResult } from '@/types/search'
 
 interface Props {
-  result: any
+  result: NormalizedResult
   keywords?: string[]
 }
 
 const props = defineProps<Props>()
 const emit = defineEmits<{
   save: [id: string]
-  click: [result: any]
+  click: [result: NormalizedResult]
 }>()
 
 // Source configuration
@@ -162,7 +163,7 @@ const formatNumber = (num: number | undefined | null) => {
 
 <template>
   <div
-    class="py-5 group border-b border-subtle transition-all duration-200 hover:bg-elevated/30 cursor-pointer"
+    class="group cursor-pointer border-b border-subtle py-5 transition-transform duration-200 transform-gpu motion-safe:hover:-translate-y-px motion-safe:hover:scale-[1.002]"
     @click="emit('click', result)"
   >
     <!-- Header: Source + Save -->

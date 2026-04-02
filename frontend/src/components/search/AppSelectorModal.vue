@@ -3,9 +3,11 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { X, Check, Search, Star, Loader2 } from 'lucide-vue-next'
 import { searchApps } from '@/services/apps'
 import { useToast } from '@/composables/useToast'
+import { isApiError } from '@/types/api'
 import type { AppMetadata } from '@/types/search'
 import AppStoreIcon from '@/assets/apple-app-store-svgrepo-com.svg'
 import GooglePlayIcon from '@/assets/google-play-svgrepo-com.svg'
+import { isBillingErrorCode } from '@/utils/billingAccess'
 
 interface Props {
   open: boolean
@@ -66,7 +68,9 @@ const loadCandidates = async () => {
     }
   } catch (error) {
     console.error('[AppSelectorModal] API error:', error)
-    toast.error('Failed to search app stores. Please try again.')
+    if (!(isApiError(error) && isBillingErrorCode(error.code))) {
+      toast.error('Failed to search app stores. Please try again.')
+    }
     candidates.value = []
   } finally {
     isLoading.value = false
@@ -412,7 +416,7 @@ onMounted(() => {
                     class="px-5 py-2 rounded-xl text-sm font-medium transition-all"
                     :class="
                       canConfirm
-                        ? 'bg-info hover:bg-info-light text-white shadow-lg shadow-info/20'
+                        ? 'bg-[var(--action-primary-bg)] hover:bg-[var(--action-primary-bg-hover)] text-[var(--action-primary-text)] shadow-lg shadow-black/20'
                         : 'bg-strata-700 text-subtle cursor-not-allowed'
                     "
                   >

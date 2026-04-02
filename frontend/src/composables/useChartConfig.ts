@@ -18,12 +18,12 @@ export const chartColors = {
     negative: '#ef4444', // red-500
 
     // UI colors
-    background: '#0F172A',    // strata-900
-    surface: '#1E293B',       // strata-800
-    border: '#334155',        // strata-700
-    textPrimary: '#F8FAFC',   // slate-50
-    textSecondary: '#94A3B8', // slate-400
-    textMuted: '#64748B',     // slate-500
+    background: '#252422',
+    surface: '#2d2c29',
+    border: '#413f3a',
+    textPrimary: '#f5f2eb',
+    textSecondary: '#d3cec4',
+    textMuted: '#8d877c',
 
     // Source brand colors
     reddit: '#FF4500',
@@ -33,7 +33,7 @@ export const chartColors = {
     googleplay: '#34A853',
 
     // Accents
-    blue: '#60A5FA',
+    blue: '#83A7CA',
     purple: '#C084FC',
     gold: '#FBBF24',
     pain: '#F43F5E',

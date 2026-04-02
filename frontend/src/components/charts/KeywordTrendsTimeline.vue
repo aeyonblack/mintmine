@@ -289,7 +289,9 @@ const chartOption = computed<EChartsOption>(() => {
           @click="emit('update:trendRange', option.id)"
           :class="[
             'px-3 py-0.5 text-[13px] rounded-full transition-colors',
-            trendRange === option.id ? 'text-mint bg-mint/10' : ' hover:text-white hover:scale-105',
+            trendRange === option.id
+              ? 'bg-info-900/20 text-info-100'
+              : 'text-secondary hover:text-primary hover:scale-105',
           ]"
         >
           {{ option.label }}
@@ -300,13 +302,13 @@ const chartOption = computed<EChartsOption>(() => {
     <BaseChart :option="chartOption" height="260px" />
 
     <div class="flex items-center justify-between mt-4 border-b pb-2 border-strata-700/50">
-      <div class="text-[14px] text-[#94a3b8]">
+      <div class="text-[14px] text-tertiary">
         Showing {{ activeKeywords.length }} of {{ props.series.length }} keywords
       </div>
       <button
         v-if="props.series.length > maxSelectable"
         @click="emit('update:showAllKeywords', !props.showAllKeywords)"
-        class="text-[14px] hover:text-white transition-colors"
+        class="text-[14px] text-secondary transition-colors hover:text-primary"
       >
         {{ props.showAllKeywords ? 'Collapse list' : 'Show all keywords' }}
       </button>

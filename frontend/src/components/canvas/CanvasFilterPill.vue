@@ -38,7 +38,7 @@ const buttonTextClass = computed(() => {
     case 'purple': return 'text-purple-300 hover:text-purple-200'
     case 'cyan': return 'text-cyan-300 hover:text-cyan-200'
     case 'amber': return 'text-amber-300 hover:text-amber-200'
-    default: return 'text-white hover:text-primary'
+    default: return 'text-secondary hover:text-primary'
   }
 })
 </script>

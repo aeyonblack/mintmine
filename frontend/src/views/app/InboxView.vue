@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Component } from 'vue'
 import { useRouter } from 'vue-router'
 import {
@@ -14,6 +14,8 @@ import {
   XCircle,
 } from 'lucide-vue-next'
 import AppLayout from '@/layouts/AppLayout.vue'
+import FeatureAccessNotice from '@/components/billing/FeatureAccessNotice.vue'
+import { useAuthStore } from '@/stores/auth'
 import { useInboxStore } from '@/stores/inbox'
 import type { InboxNotification } from '@/types/inbox'
 import { useToast } from '@/composables/useToast'
@@ -21,7 +23,9 @@ import { trackEngagementEvent } from '@/services/engagement'
 
 const router = useRouter()
 const inboxStore = useInboxStore()
+const authStore = useAuthStore()
 const { success: showSuccessToast, error: showErrorToast } = useToast()
+const isBillingGated = computed(() => authStore.billingGateRequired)
 
 const notifications = computed(() => inboxStore.notifications)
 const totalCount = computed(() => inboxStore.totalCount)
@@ -91,8 +95,8 @@ function getTypeVisual(type: string): TypeVisual {
       return {
         label: 'Channel unlinked',
         icon: XCircle,
-        badgeClass: 'text-slate-300 border-slate-500/35 bg-slate-500/15',
-        iconClass: 'text-slate-300 bg-slate-500/15',
+        badgeClass: 'border-strata-700/70 bg-strata-700/20 text-tertiary',
+        iconClass: 'bg-strata-700/20 text-tertiary',
         railClass: 'bg-slate-400',
       }
     default:
@@ -342,15 +346,29 @@ function handleClickOutside(event: MouseEvent) {
 
 onMounted(() => {
   inboxStore.setFilterType(null)
-  inboxStore.startPolling()
   document.addEventListener('click', handleClickOutside)
-  void refresh()
+  if (!isBillingGated.value) {
+    inboxStore.startPolling()
+    void refresh()
+  }
 })
 
 onBeforeUnmount(() => {
   inboxStore.stopPolling()
   document.removeEventListener('click', handleClickOutside)
 })
+
+watch(
+  () => isBillingGated.value,
+  (billingGateRequired) => {
+    if (billingGateRequired) {
+      inboxStore.stopPolling()
+      return
+    }
+    inboxStore.startPolling()
+    void refresh()
+  },
+)
 </script>
 
 <template>
@@ -362,6 +380,20 @@ onBeforeUnmount(() => {
     <template #page-header> </template>
 
     <div class="space-y-4">
+      <FeatureAccessNotice
+        v-if="isBillingGated"
+        eyebrow="Inbox access"
+        title="Unlock live alert notifications."
+        description="Browse the inbox layout now. Real run updates, delivery issues, and channel events appear here once your plan is active."
+        intent="inbox"
+        :highlights="[
+          'Alert runs, failures, and connector events collect in one operational feed.',
+          'Unread management stays fast once live notifications are flowing.',
+          'Reactivating a plan restores the inbox immediately.',
+        ]"
+      />
+
+      <template v-else>
       <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
         <div class="inline-flex w-fit bg-strata-900/70 rounded-xl p-1 border border-strata-800">
           <button
@@ -536,7 +568,7 @@ onBeforeUnmount(() => {
         </div>
 
         <div
-          class="mt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-sm text-[#cbd5e1]"
+          class="mt-4 flex flex-col items-start justify-between gap-3 text-sm text-secondary sm:flex-row sm:items-center"
         >
           <div>Showing {{ pageStart }}–{{ pageEnd }} of {{ totalCount }}</div>
           <div class="flex items-center gap-2 sm:gap-3">
@@ -573,6 +605,7 @@ onBeforeUnmount(() => {
             </button>
           </div>
         </div>
+      </template>
       </template>
     </div>
   </AppLayout>

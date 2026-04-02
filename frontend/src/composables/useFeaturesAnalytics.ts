@@ -7,6 +7,8 @@
 import { ref, watch, type Ref } from 'vue'
 import type { NormalizedResult } from '@/types/search'
 import type { FeatureRequest } from '@/mocks/keywordsMocks'
+import type { FeatureRequestStat } from '@/types/analytics'
+import { getFeatureAnalytics } from '@/services/analytics'
 
 export interface FeaturesAnalyticsOptions {
   results: Ref<NormalizedResult[]>
@@ -40,24 +42,13 @@ export function useFeaturesAnalytics(options: FeaturesAnalyticsOptions) {
     error.value = null
 
     try {
-      const response = await fetch('/api/analytics/features', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          results: results.value,
-          query: query.value,
-          time_range: null,
-        }),
+      const data = await getFeatureAnalytics({
+        results: results.value,
+        query: query.value,
       })
 
-      if (!response.ok) {
-        throw new Error(`API error: ${response.status}`)
-      }
-
-      const data = await response.json()
-
       // Transform FeatureRequestStat[] to FeatureRequest[]
-      features.value = (data.features || []).map((feat: any) => ({
+      features.value = (data.features || []).map((feat: FeatureRequestStat) => ({
         id: feat.id,
         title: feat.title,
         count: feat.count,

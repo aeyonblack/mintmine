@@ -25,6 +25,7 @@ import { useInboxStore } from '@/stores/inbox'
 import { useAuthStore } from '@/stores/auth'
 import { getAlertTracking } from '@/services/alerts'
 import type { AlertTrackingItem } from '@/types/alert'
+import { buildUpgradePath } from '@/utils/billingAccess'
 
 /**
  * Main Application Layout
@@ -51,9 +52,9 @@ const props = withDefaults(
 )
 
 const contentWidthClass = computed(() => {
-  if (props.contentWidth === 'wide') return 'max-w-[1400px]'
+  if (props.contentWidth === 'wide') return 'max-w-[1560px]'
   if (props.contentWidth === 'full') return 'max-w-none'
-  return 'max-w-3xl'
+  return 'max-w-[54rem]'
 })
 
 // Sidebar state - persisted in localStorage
@@ -68,7 +69,8 @@ const trackingExpanded = ref(false)
 
 const user = computed(() => {
   const profileName = authStore.displayName || 'there'
-  const avatarUrl = getAvatarUrl(authStore.appUser?.avatar_id ?? null) || authStore.appUser?.avatar_url || null
+  const avatarUrl =
+    getAvatarUrl(authStore.appUser?.avatar_id ?? null) || authStore.appUser?.avatar_url || null
   return {
     name: profileName,
     email: authStore.userEmail || '',
@@ -94,6 +96,15 @@ const trackedAlertsError = ref<string | null>(null)
 let trackingPollTimer: number | null = null
 
 const trackingEmptyText = 'Your tracked alerts show up here once your alerts start running.'
+const isBillingGated = computed(() => authStore.billingGateRequired)
+const showTrackingSection = computed(() => true)
+const trackingUpgradePath = computed(() =>
+  buildUpgradePath({
+    nextPath: route.fullPath,
+    reason: 'billing_required',
+    intent: 'alerts',
+  }),
+)
 
 const trackingPopoverVisible = ref(false)
 const trackingPopoverItem = ref<AlertTrackingItem | null>(null)
@@ -111,8 +122,8 @@ const formatTrendPercent = (value: number) => {
 }
 
 const getTrendClass = (item: AlertTrackingItem) => {
-  if (item.trend_direction === 'up') return 'text-[#22c55e]'
-  if (item.trend_direction === 'down') return 'text-[#ef4444]'
+  if (item.trend_direction === 'up') return 'text-success'
+  if (item.trend_direction === 'down') return 'text-error'
   return 'text-muted'
 }
 
@@ -124,8 +135,8 @@ const formatDateTime = (value: string | null) => {
 }
 
 const getKeywordTrendClass = (direction: AlertTrackingItem['trend_direction']) => {
-  if (direction === 'up') return 'text-[#22c55e]'
-  if (direction === 'down') return 'text-[#ef4444]'
+  if (direction === 'up') return 'text-success'
+  if (direction === 'down') return 'text-error'
   return 'text-muted'
 }
 
@@ -193,6 +204,12 @@ const keepTrackingPopoverOpen = () => {
 }
 
 const refreshTrackedAlerts = async (showLoader = true) => {
+  if (isBillingGated.value) {
+    trackedAlerts.value = []
+    trackedAlertsError.value = null
+    trackedAlertsLoading.value = false
+    return
+  }
   if (showLoader) trackedAlertsLoading.value = true
   try {
     const response = await getAlertTracking(TRACKING_WINDOW_DAYS, false, 20)
@@ -218,10 +235,7 @@ const getNavBadgeCount = (path: string) => {
 const lastAlertsRoute = ref('/app/alerts')
 
 const getNavTarget = (path: string) => {
-  if (path === '/app/alerts') {
-    return lastAlertsRoute.value || '/app/alerts'
-  }
-  return path
+  return path === '/app/alerts' ? lastAlertsRoute.value || '/app/alerts' : path
 }
 
 // Mobile nav items
@@ -238,6 +252,31 @@ const toggleLeftSidebar = () => {
   }
   // Persist state to localStorage
   localStorage.setItem(SIDEBAR_STATE_KEY, JSON.stringify(showLeftSidebar.value))
+}
+
+const startShellPolling = () => {
+  if (isBillingGated.value) return
+
+  inboxStore.startPolling()
+  void inboxStore.fetchUnreadCount()
+  void refreshTrackedAlerts(true)
+
+  if (trackingPollTimer === null) {
+    trackingPollTimer = window.setInterval(() => {
+      void refreshTrackedAlerts(false)
+    }, TRACKING_POLL_INTERVAL_MS)
+  }
+}
+
+const stopShellPolling = () => {
+  inboxStore.stopPolling()
+  if (trackingPollTimer !== null) {
+    window.clearInterval(trackingPollTimer)
+    trackingPollTimer = null
+  }
+  trackedAlerts.value = []
+  trackedAlertsError.value = null
+  trackedAlertsLoading.value = false
 }
 
 // Load persisted state on mount
@@ -261,12 +300,7 @@ onMounted(() => {
 
   // Add click outside handler for user menu
   document.addEventListener('click', handleClickOutside)
-  inboxStore.startPolling()
-  void inboxStore.fetchUnreadCount()
-  void refreshTrackedAlerts(true)
-  trackingPollTimer = window.setInterval(() => {
-    void refreshTrackedAlerts(false)
-  }, TRACKING_POLL_INTERVAL_MS)
+  startShellPolling()
 })
 
 watch(
@@ -283,11 +317,7 @@ watch(
 // Clean up event listener
 onUnmounted(() => {
   document.removeEventListener('click', handleClickOutside)
-  inboxStore.stopPolling()
-  if (trackingPollTimer !== null) {
-    window.clearInterval(trackingPollTimer)
-    trackingPollTimer = null
-  }
+  stopShellPolling()
   closeTrackingPopover()
 })
 
@@ -298,7 +328,7 @@ const toggleTracking = () => {
   if (!trackingExpanded.value) {
     closeTrackingPopover()
   }
-  if (trackingExpanded.value && trackedAlerts.value.length === 0) {
+  if (trackingExpanded.value && trackedAlerts.value.length === 0 && !isBillingGated.value) {
     void refreshTrackedAlerts(true)
   }
 }
@@ -339,6 +369,18 @@ async function handleSignOut() {
   await authStore.signOut()
   await router.push('/login')
 }
+
+watch(
+  () => isBillingGated.value,
+  (billingGateRequired) => {
+    if (billingGateRequired) {
+      stopShellPolling()
+      closeTrackingPopover()
+      return
+    }
+    startShellPolling()
+  },
+)
 </script>
 
 <template>
@@ -394,7 +436,7 @@ async function handleSignOut() {
             <span class="text-sm font-medium">{{ item.name }}</span>
             <span
               v-if="getNavBadgeCount(item.path) > 0"
-              class="ml-auto inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-white/20 px-1.5 text-[11px] font-semibold text-white"
+              class="ml-auto inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[var(--surface-cta)] px-1.5 text-[11px] font-semibold text-[var(--action-primary-text)]"
             >
               {{ getNavBadgeCount(item.path) > 99 ? '99+' : getNavBadgeCount(item.path) }}
             </span>
@@ -421,7 +463,18 @@ async function handleSignOut() {
             />
           </button>
           <div v-show="trackingExpanded" class="mt-1 space-y-1">
-            <div v-if="trackedAlertsLoading" class="px-3 py-2 text-xs text-muted">
+            <div v-if="isBillingGated" class="px-3 py-2">
+              <p class="text-xs leading-relaxed text-muted">
+                Tracking wakes up once alerts are active and billing is live.
+              </p>
+              <router-link
+                :to="trackingUpgradePath"
+                class="mt-2 inline-flex items-center rounded-full bg-[var(--action-primary-bg)] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--action-primary-text)] transition-colors hover:bg-[var(--action-primary-bg-hover)]"
+              >
+                Unlock tracking
+              </router-link>
+            </div>
+            <div v-else-if="trackedAlertsLoading" class="px-3 py-2 text-xs text-muted">
               Loading tracking data...
             </div>
             <div v-else-if="trackedAlertsError" class="px-3 py-2 text-xs text-error">
@@ -461,7 +514,7 @@ async function handleSignOut() {
       <div class="absolute bottom-0 left-0 right-0 p-4 border-t border-secondary bg-surface">
         <div class="flex items-center gap-3">
           <div
-            class="w-10 h-10 rounded-full bg-strata-700/50 border border-strata-600/50 flex items-center justify-center overflow-hidden"
+            class="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-secondary bg-surface-inset"
           >
             <img
               v-if="user.avatarUrl"
@@ -487,18 +540,18 @@ async function handleSignOut() {
       <!-- User Menu Popup - Independent of sidebar -->
       <div
         v-if="userMenuOpen"
-        class="user-menu-popup fixed bg-strata-900 border border-strata-700 rounded-xl overflow-hidden shadow-2xl"
+        class="user-menu-popup fixed overflow-hidden rounded-xl border border-secondary bg-elevated shadow-2xl"
         :style="{
           bottom: '5rem',
           left: '1.75rem',
-          width: showLeftSidebar ? '14.5rem' : '16rem',
+          width: showLeftSidebar ? '16.5rem' : '16rem',
           zIndex: 100,
         }"
       >
         <!-- User Info -->
-        <div class="px-4 py-4 border-b border-strata-700 flex items-center gap-3">
+        <div class="flex items-center gap-3 border-b border-secondary px-4 py-4">
           <div
-            class="w-12 h-12 rounded-full bg-strata-700/50 border border-strata-600/50 flex items-center justify-center overflow-hidden shrink-0"
+            class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-secondary bg-surface-inset"
           >
             <img
               v-if="user.avatarUrl"
@@ -511,8 +564,8 @@ async function handleSignOut() {
             }}</span>
           </div>
           <div class="flex-1 min-w-0">
-            <p class="text-white font-semibold text-sm truncate">{{ user.name }}</p>
-            <p class="text-slate-400 text-xs truncate">{{ user.email }}</p>
+            <p class="truncate text-sm font-semibold text-primary">{{ user.name }}</p>
+            <p class="truncate text-xs text-tertiary">{{ user.email }}</p>
           </div>
         </div>
 
@@ -520,7 +573,7 @@ async function handleSignOut() {
         <div class="py-2">
           <button
             @click="openSettings"
-            class="w-full flex items-center gap-3 px-4 py-2.5 text-slate-300 hover:bg-strata-800 hover:text-white transition-all text-left cursor-pointer"
+            class="flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left text-secondary transition-all hover:bg-surface-hover hover:text-primary"
           >
             <Settings :size="18" class="shrink-0" />
             <span class="text-sm">Settings</span>
@@ -528,7 +581,7 @@ async function handleSignOut() {
 
           <button
             @click="openBilling"
-            class="w-full flex items-center gap-3 px-4 py-2.5 text-slate-300 hover:bg-strata-800 hover:text-white transition-all text-left cursor-pointer"
+            class="flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left text-secondary transition-all hover:bg-surface-hover hover:text-primary"
           >
             <CreditCard :size="18" class="shrink-0" />
             <span class="text-sm">Upgrade plan</span>
@@ -536,7 +589,7 @@ async function handleSignOut() {
 
           <button
             @click="() => {}"
-            class="w-full flex items-center gap-3 px-4 py-2.5 text-slate-300 hover:bg-strata-800 hover:text-white transition-all text-left cursor-pointer"
+            class="flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left text-secondary transition-all hover:bg-surface-hover hover:text-primary"
           >
             <Megaphone :size="18" class="shrink-0" />
             <span class="text-sm">Feedback</span>
@@ -544,7 +597,7 @@ async function handleSignOut() {
 
           <button
             @click="() => {}"
-            class="w-full flex items-center gap-3 px-4 py-2.5 text-slate-300 hover:bg-strata-800 hover:text-white transition-all text-left cursor-pointer"
+            class="flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left text-secondary transition-all hover:bg-surface-hover hover:text-primary"
           >
             <MessageCircle :size="18" class="shrink-0" />
             <span class="text-sm">Contact</span>
@@ -552,10 +605,10 @@ async function handleSignOut() {
         </div>
 
         <!-- Log Out -->
-        <div class="border-t border-strata-700">
+        <div class="border-t border-secondary">
           <button
             @click="handleSignOut"
-            class="w-full flex items-center gap-3 px-4 py-3 text-red-400 hover:bg-strata-800 hover:text-red-300 transition-all text-left cursor-pointer"
+            class="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left text-error transition-all hover:bg-error/10 hover:text-error"
           >
             <LogOut :size="18" class="shrink-0" />
             <span class="text-sm font-medium">Log out</span>
@@ -565,12 +618,12 @@ async function handleSignOut() {
 
       <aside
         class="flex flex-col bg-surface border border-secondary rounded-2xl transition-all duration-300 overflow-hidden"
-        :class="showLeftSidebar ? 'w-64' : 'w-20'"
+        :class="showLeftSidebar ? 'w-72' : 'w-20'"
         style="
           height: calc(100vh - 1.5rem);
           box-shadow:
-            0 10px 20px -10px rgba(0, 0, 0, 0.5),
-            0 0 0 0.5px rgba(163, 230, 53, 0.05);
+            0 18px 34px -24px rgba(0, 0, 0, 0.75),
+            0 0 0 1px rgba(255, 255, 255, 0.03);
         "
       >
         <!-- Logo -->
@@ -579,7 +632,7 @@ async function handleSignOut() {
           :class="showLeftSidebar ? 'px-6' : 'px-0 flex justify-center'"
         >
           <router-link
-            to="/app/search"
+            :to="getNavTarget('/app/search')"
             class="flex items-center transition-all duration-300"
             :class="showLeftSidebar ? 'gap' : 'justify-center'"
           >
@@ -625,7 +678,7 @@ async function handleSignOut() {
               </span>
               <span
                 v-if="getNavBadgeCount(item.path) > 0"
-                class="inline-flex items-center justify-center rounded-full bg-white/20 text-[11px] font-semibold text-white"
+                class="inline-flex items-center justify-center rounded-full bg-[var(--surface-cta)] text-[11px] font-semibold text-[var(--action-primary-text)]"
                 :class="
                   showLeftSidebar
                     ? 'ml-auto h-5 min-w-[20px] px-1.5'
@@ -652,7 +705,7 @@ async function handleSignOut() {
             <div class="border-t border-secondary mb-6"></div>
 
             <!-- Tracking section -->
-            <div class="font-mono">
+            <div v-if="showTrackingSection" class="font-mono">
               <button
                 @click="toggleTracking"
                 class="w-full flex items-center justify-between px-3 py-2 text-muted hover:text-primary transition-colors"
@@ -668,7 +721,18 @@ async function handleSignOut() {
                 />
               </button>
               <div v-show="trackingExpanded" class="mt-1 space-y-1">
-                <div v-if="trackedAlertsLoading" class="px-3 py-2 text-xs text-muted">
+                <div v-if="isBillingGated" class="px-3 py-2">
+                  <p class="text-xs leading-relaxed text-muted">
+                    Tracking becomes live once alerts are active again.
+                  </p>
+                  <router-link
+                    :to="trackingUpgradePath"
+                    class="mt-2 inline-flex items-center rounded-full bg-[var(--action-primary-bg)] px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--action-primary-text)] transition-colors hover:bg-[var(--action-primary-bg-hover)]"
+                  >
+                    Unlock tracking
+                  </router-link>
+                </div>
+                <div v-else-if="trackedAlertsLoading" class="px-3 py-2 text-xs text-muted">
                   Loading tracking data...
                 </div>
                 <div v-else-if="trackedAlertsError" class="px-3 py-2 text-xs text-error">
@@ -716,7 +780,7 @@ async function handleSignOut() {
             :class="{ 'justify-center': !showLeftSidebar, 'gap-3': showLeftSidebar }"
           >
             <div
-              class="w-9 h-9 rounded-full bg-strata-700/50 border border-strata-600/50 flex items-center justify-center overflow-hidden shrink-0"
+              class="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-secondary bg-surface-inset"
             >
               <img
                 v-if="user.avatarUrl"
@@ -747,7 +811,7 @@ async function handleSignOut() {
       @mouseenter="keepTrackingPopoverOpen"
       @mouseleave="scheduleTrackingPopoverClose"
     >
-      <div class="font-mono">
+      <div v-if="showTrackingSection" class="font-mono">
         <div class="flex items-start justify-between gap-3 border-b border-secondary pb-2.5">
           <div class="min-w-0">
             <p class="text-[12px] uppercase tracking-wide text-muted">Alert Tracking</p>
@@ -889,11 +953,11 @@ async function handleSignOut() {
             <component
               :is="item.icon"
               :size="20"
-              :class="isNavActive(item.path) ? 'text-brand' : 'text-muted'"
+              :class="isNavActive(item.path) ? 'text-primary' : 'text-muted'"
             />
             <span
               v-if="getNavBadgeCount(item.path) > 0"
-              class="absolute -top-1.5 -right-2 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-white/20 px-1 text-[9px] font-semibold text-white"
+              class="absolute -top-1.5 -right-2 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--surface-cta)] px-1 text-[9px] font-semibold text-[var(--action-primary-text)]"
             >
               {{ getNavBadgeCount(item.path) > 99 ? '99+' : getNavBadgeCount(item.path) }}
             </span>

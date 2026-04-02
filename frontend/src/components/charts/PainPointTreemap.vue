@@ -9,7 +9,7 @@ import type { ECharts } from 'echarts'
 import ChartHelpPanel from './ChartHelpPanel.vue'
 import type { PainPoint } from '@/mocks/keywordsMocks'
 import { HelpCircle, AlertTriangle } from 'lucide-vue-next'
-import { getBaseChartOptions } from '@/composables/useChartConfig'
+import { chartColors, getBaseChartOptions } from '@/composables/useChartConfig'
 
 const props = defineProps<{
   data: PainPoint[]
@@ -19,6 +19,21 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'painPointToggled', painPointId: string): void
 }>()
+
+interface PainPointTreemapTooltipParams {
+  data: {
+    name: string
+    severity: 'high' | 'medium' | 'low'
+    value: number
+  }
+}
+
+interface PainPointTreemapClickParams {
+  componentType?: string
+  data?: {
+    id?: string
+  }
+}
 
 const chartRef = ref<HTMLElement>()
 let chartInstance: ECharts | null = null
@@ -55,7 +70,7 @@ const treemapData = computed(() => {
       sentiment: painPoint.sentiment,
       itemStyle: {
         color: isSelected ? baseColor : hasSelection ? `${baseColor}40` : `${baseColor}BB`,
-        borderColor: isSelected ? '#ffffff' : '#1E293B',
+        borderColor: isSelected ? chartColors.textPrimary : chartColors.surface,
         borderWidth: isSelected ? 2 : 1,
         shadowBlur: isSelected ? 12 : 0,
         shadowColor: isSelected ? `${baseColor}80` : 'transparent',
@@ -77,11 +92,11 @@ const chartOptions = computed(() => {
     ...getBaseChartOptions(),
     tooltip: {
       trigger: 'item',
-      backgroundColor: '#1E293B',
-      borderColor: '#334155',
+      backgroundColor: chartColors.surface,
+      borderColor: chartColors.border,
       borderWidth: 1,
-      textStyle: { color: '#F8FAFC', fontSize: 12 },
-      formatter: (params: any) => {
+      textStyle: { color: chartColors.textPrimary, fontSize: 12 },
+      formatter: (params: PainPointTreemapTooltipParams) => {
         const data = params.data
         const severityLabels = { high: 'Critical', medium: 'Important', low: 'Minor' }
         const severityLabel = severityLabels[data.severity as keyof typeof severityLabels]
@@ -111,7 +126,7 @@ const chartOptions = computed(() => {
           formatter: '{b}',
           fontSize: 11,
           fontWeight: 500,
-          color: '#ffffff',
+          color: chartColors.textPrimary,
           textShadowColor: 'rgba(0,0,0,0.5)',
           textShadowBlur: 4,
         },
@@ -119,7 +134,7 @@ const chartOptions = computed(() => {
         levels: [
           {
             itemStyle: {
-              borderColor: '#1E293B',
+              borderColor: chartColors.surface,
               borderWidth: 2,
               gapWidth: 3,
             },
@@ -139,7 +154,7 @@ onMounted(async () => {
   chartInstance.setOption(chartOptions.value)
 
   // Handle click
-  chartInstance.on('click', (params: any) => {
+  chartInstance.on('click', (params: PainPointTreemapClickParams) => {
     if (params.componentType === 'series' && params.data.id) {
       emit('painPointToggled', params.data.id)
     }

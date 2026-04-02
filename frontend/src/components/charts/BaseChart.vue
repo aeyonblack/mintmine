@@ -18,6 +18,7 @@ import {
 } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 import type { EChartsOption } from 'echarts'
+import { chartColors } from '@/composables/useChartConfig'
 
 // Register ECharts components
 echarts.use([
@@ -124,8 +125,8 @@ watch(
       if (loading) {
         chart.value.showLoading({
           text: '',
-          color: '#A3E635',
-          maskColor: 'rgba(15, 23, 42, 0.8)',
+          color: chartColors.textPrimary,
+          maskColor: 'rgba(37, 36, 34, 0.78)',
           spinnerRadius: 16,
           lineWidth: 2,
         })

@@ -10,7 +10,7 @@ export interface ActiveFilter {
   label: string
 }
 
-const props = defineProps<{
+defineProps<{
   activeFilters: ActiveFilter[]
   totalResults: number
   filteredResults: number
@@ -23,10 +23,6 @@ const emit = defineEmits<{
 
 function handleClearFilter(filter: ActiveFilter) {
   emit('clearFilter', filter.type, filter.label)
-}
-
-function handleClearAll() {
-  emit('clearAll')
 }
 </script>
 
@@ -59,7 +55,7 @@ function handleClearAll() {
 
       <!-- Results count and clear -->
       <div class="flex items-center gap-1 text-[10px] leading-none whitespace-nowrap flex-shrink-0">
-        <span class="text-sm text-[#94a3b8] leading-none">Showing</span>
+        <span class="text-sm text-tertiary leading-none">Showing</span>
         <span class="text-sm leading-none"> {{ filteredResults }} of {{ totalResults }} </span>
       </div>
     </div>

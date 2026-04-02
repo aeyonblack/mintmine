@@ -8,31 +8,31 @@
   /* Matches Maybe's semantic border tokens */
 
   .border-primary {
-    border-color: color-mix(in srgb, var(--color-strata-700) 50%, transparent);
+    border-color: color-mix(in srgb, var(--color-strata-700) 70%, transparent);
   }
 
   .border-secondary {
-    border-color: color-mix(in srgb, var(--color-strata-700) 30%, transparent);
+    border-color: color-mix(in srgb, var(--color-strata-700) 55%, transparent);
   }
 
   .border-tertiary {
-    border-color: color-mix(in srgb, var(--color-strata-700) 20%, transparent);
+    border-color: color-mix(in srgb, var(--color-strata-700) 38%, transparent);
   }
 
   .border-base {
-    border-color: var(--color-strata-800);
+    border-color: color-mix(in srgb, var(--color-strata-700) 60%, transparent);
   }
 
   .border-subtle {
-    border-color: color-mix(in srgb, var(--color-strata-700) 50%, transparent);
+    border-color: color-mix(in srgb, var(--color-strata-700) 45%, transparent);
   }
 
   .border-muted {
-    border-color: var(--color-strata-700);
+    border-color: color-mix(in srgb, var(--color-strata-700) 80%, transparent);
   }
 
   .border-interactive {
-    border-color: var(--color-strata-600);
+    border-color: color-mix(in srgb, var(--color-strata-600) 75%, transparent);
   }
 
   /* ===== SEMANTIC BORDERS ===== */
@@ -82,11 +82,11 @@
 
   /* Info (NEW) */
   .border-info {
-    border-color: var(--color-blue-500);
+    border-color: var(--color-info-500);
   }
 
   .border-info-muted {
-    border-color: color-mix(in srgb, var(--color-blue-500) 30%, transparent);
+    border-color: color-mix(in srgb, var(--color-info-500) 35%, transparent);
   }
 
   .border-info\/30 {
