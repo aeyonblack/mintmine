@@ -1,6 +1,6 @@
 # MintMine MVP Execution Tickets
 
-Last updated: 2026-02-14
+Last updated: 2026-03-06
 
 ## Provider recommendations
 
@@ -23,6 +23,57 @@ Alternatives (3+):
 Decision note:
 - If minimizing tax/compliance burden is priority, keep MoR path (Lemon Squeezy/Paddle).
 - If maximum custom billing flexibility is priority, Stripe Billing is strongest.
+
+### Reverse proxy / scraping egress
+
+Primary:
+- Bright Data
+  - Managed residential/datacenter proxy network with sticky sessions, browser support, and mature routing controls.
+
+Alternatives (3+):
+- Oxylabs
+  - Strong enterprise proxy network and geo routing.
+- Decodo (Smartproxy)
+  - Good operator UX and lower-friction setup for MVP teams.
+- ScrapingBee
+  - Simpler API-driven approach if the team prefers a managed scraping abstraction over raw proxy controls.
+- ZenRows
+  - Anti-bot focused option for browser-heavy or protected targets.
+
+Decision note:
+- Use a managed provider for MVP rather than operating a self-managed proxy fleet.
+- Bright Data is the recommended default because this codebase mixes `httpx`, third-party scraping libraries, and Playwright browser automation.
+
+### Load testing
+
+Primary:
+- `k6`
+  - Strong fit for HTTP API concurrency testing, CI scripting, and saved performance reports.
+
+Alternatives (3+):
+- Locust
+  - Python-native and flexible for custom user-behavior flows.
+- Artillery
+  - Good JavaScript-based load scripting.
+- Gatling
+  - Mature JVM-based option for larger perf programs.
+
+Decision note:
+- Use `k6` for MVP because the core launch questions are HTTP/API concurrency, quota behavior, and rate-limit resilience.
+
+### Feature flags / entitlement control
+
+MVP default:
+- Internal DB-backed feature flags and plan entitlements in the backend.
+
+Later alternatives:
+- PostHog
+- LaunchDarkly
+- Unleash
+- Statsig
+
+Decision note:
+- Do not add a third-party feature flag service for MVP. Keep plan enforcement and overrides authoritative in the backend data model.
 
 ### Authentication (MVP: Google OAuth only)
 
@@ -76,21 +127,31 @@ Post-MVP expansion path:
 ### Phase 2 (P0): Billing and entitlement enforcement
 1. MVP-101 -> MVP-102 -> MVP-103 -> MVP-104 -> MVP-105 -> MVP-106
 2. Exit criteria:
-   - Successful paid subscription flow.
-   - Webhook updates access state.
-   - Feature limits enforced by plan.
+   - Successful hosted checkout flow for Builder and Pro.
+   - Webhook-backed subscription state drives access control.
+   - Billing gate, entitlements, and quotas are enforced by backend policy.
+   - Billing settings page reflects live subscription, invoices, and usage data.
 
-### Phase 3 (P1): Analytics hardening
-1. MVP-201 -> MVP-202 -> MVP-203
+### Phase 3 (P0): Reverse proxy + rate-limit resilience
+1. MVP-401 -> MVP-402 -> MVP-403 -> MVP-404
 2. Exit criteria:
-   - Trusted KPI set.
-   - Event quality checks and anti-noise guards.
+   - All source traffic uses a shared outbound egress layer.
+   - Managed proxy routing is configurable per source.
+   - Source retries, fallback behavior, and observability are in place.
 
-### Phase 4 (P1): Quality, CI, and release readiness
-1. MVP-301 -> MVP-302 -> MVP-303 -> MVP-304
+### Phase 4 (P0): Load testing + launch gate
+1. MVP-501 -> MVP-502 -> MVP-503
 2. Exit criteria:
-   - Green CI gate (unit + integration + e2e).
-   - Runbooks + monitoring + rollback strategy in place.
+   - Concurrency matrix completed for 50/100/150/200 users.
+   - No user-visible backend `429` responses at the approved launch envelope.
+   - Final safe concurrency settings are documented.
+
+### Phase 5 (P0): Landing page finalization
+1. MVP-601 -> MVP-602 -> MVP-603
+2. Exit criteria:
+   - Landing screenshots come from the real product.
+   - Pricing, signup, and billing flows are consistent with the live app.
+   - Unsupported MVP claims are removed from public marketing pages.
 
 ---
 
@@ -322,272 +383,423 @@ Post-MVP expansion path:
   - Unit: encrypt/decrypt and rotation fallback.
   - Migration test: legacy row read/write compatibility.
 
+## Finalization decisions
+
+### Locked pricing, plans, and entitlements
+
+Source of truth: `/Users/tanyaradzwamasvita/source/mintmine/backend-worker/app/services/billing/catalog.py`
+
+- `builder`
+  - Price: `$39/mo`
+  - Sources: `reddit`, `hackernews`, `producthunt`
+  - Search modes: `keyword`, `conversation`
+  - Search quota: `1000` search units per billing period
+  - Alert quota: `5` active alerts
+  - Alert execution quota: `150` alert runs per billing period
+  - Search depth cap: `limit_per_source <= 100`
+  - History retention: `30 days`
+  - Delivery channels: email, Telegram, Slack, Discord
+  - Feature flags: `realtime_alerts=false`, `review_mining=false`, `deep_search=false`, `advanced_sources=false`
+- `pro`
+  - Price: `$79/mo`
+  - Sources: `reddit`, `hackernews`, `producthunt`
+  - Search modes: `keyword`, `conversation`
+  - Search quota: `10000` search units per billing period
+  - Alert quota: `50` active alerts
+  - Alert execution quota: `1500` alert runs per billing period
+  - Search depth cap: `limit_per_source <= 100`
+  - History retention: `90 days`
+  - Delivery channels: email, Telegram, Slack, Discord
+  - Feature flags: `realtime_alerts=true`, `review_mining=true`, `deep_search=true`, `advanced_sources=false`
+- Usage meter rules
+  - `POST /api/search` counts as `1` search unit
+  - `GET /api/reviews` counts as `1` search unit per page request
+  - `GET /api/apps/search` does not count toward quota
+  - Each scheduled or manual alert execution counts as `1` alert run
+- Billing gate rules
+  - After login + onboarding, users with no active subscription can access only billing/account surfaces
+  - Blocked surfaces while unsubscribed: `/app/*`, `/settings/general`, `/settings/connectors`
+  - Allowed surfaces while unsubscribed: `/settings/billing`, `/settings/account`, `/login`, `/auth/callback`, `/onboarding`
+
+### Public API, interface, and type changes
+
+- Extend `GET /api/auth/me` to include:
+  - `plan_slug`
+  - `subscription_status`
+  - `billing_gate_required`
+- Add billing endpoints:
+  - `GET /api/billing/summary`
+  - `GET /api/billing/invoices`
+  - `POST /api/billing/checkout`
+  - `POST /api/billing/portal`
+  - `POST /api/webhooks/lemonsqueezy`
+- Add usage endpoint:
+  - `GET /api/usage`
+- Add shared backend types:
+  - `PlanSlug = builder | pro`
+  - `SubscriptionStatus = none | active | past_due | cancelled | expired`
+  - `UsageMetricKey = search_requests | alert_runs | active_alerts`
+  - `RoutePolicy = direct | proxy_preferred | proxy_required`
+- Add shared frontend contract types for:
+  - billing summary
+  - invoices
+  - usage counters
+  - entitlement flags
+  - billing gate state
+
 ## EPIC B: Billing + Entitlements (Lemon Squeezy)
 
-### MVP-101 Billing domain model and plan catalog
+### MVP-101 Canonical plan catalog and billing schema
 - Priority: P0
-- Depends on: MVP-001
+- Depends on: auth foundation already in repo
 - Scope:
-  - Create internal billing model:
-    - `plans`, `subscriptions`, `entitlements`, `usage_counters`, `billing_events`.
-  - Map Lemon Squeezy product/variant IDs to plans.
+  - Add a code-first plan catalog with `builder` and `pro` as the only billable plans.
+  - Add DB tables for `billing_customers`, `subscriptions`, `billing_events`, `billing_invoices`, `usage_counters`, and `feature_overrides`.
+  - Keep the plan catalog canonical in backend code; DB stores active subscription state and overrides, not product-truth pricing definitions.
 - Implementation:
-  - Schema migrations and plan seed data.
+  - Use the existing idempotent migration pattern in `/Users/tanyaradzwamasvita/source/mintmine/backend-worker/app/database.py`.
+  - Store Lemon Squeezy product and variant IDs in env/config, mapped to plan slugs.
+  - Extend `/api/auth/me` so the frontend gets billing-gate state during auth bootstrap.
 - Acceptance criteria:
-  - Single source of truth for access checks by user.
+  - One authenticated user resolves to exactly one subscription state.
+  - Plan resolution is deterministic and does not depend on frontend logic.
+  - Billing-gate state is available at app boot with no extra route-guard guesswork.
 - Test strategy:
-  - Unit: plan resolution and entitlement merge logic.
-  - Integration: DB constraints and migration checks.
+  - Unit: plan resolution, override precedence, expired subscription state.
+  - Integration: schema creation, unique constraints, migration idempotency.
 
-### MVP-102 Checkout/session endpoint and upgrade path
+### MVP-102 Lemon Squeezy checkout and customer portal
 - Priority: P0
 - Depends on: MVP-101
 - Scope:
-  - Add API endpoint to create hosted checkout link/session for selected plan.
-  - Add upgrade/downgrade entry points.
+  - Replace mock plan upgrade actions with real hosted checkout and real customer portal links.
+  - Require authenticated user context before checkout creation.
 - Implementation:
-  - Include immutable internal user reference in checkout custom data.
-  - Return URLs and cancellation behavior.
+  - Add `POST /api/billing/checkout` accepting `plan_slug`, `success_path`, `cancel_path`.
+  - Add `POST /api/billing/portal` returning a provider portal URL.
+  - Use landing/pricing CTAs to send logged-out users through Google login, then back to billing checkout.
 - Acceptance criteria:
-  - Authenticated user can start checkout from Billing page.
+  - Logged-in user can start Builder or Pro checkout from billing UI and landing page pricing cards.
+  - Existing customer can open Lemon Squeezy portal from settings.
+  - Invalid or unavailable plan slug is rejected server-side.
 - Test strategy:
-  - Integration: checkout request validation and provider error handling.
-  - Contract: provider API response mapping.
+  - Contract tests for checkout request/response mapping.
+  - Integration tests for provider error handling and auth requirements.
 
-### MVP-103 Webhook ingestion and signature verification
+### MVP-103 Lemon Squeezy webhook ingestion and subscription sync
 - Priority: P0
-- Depends on: MVP-102
+- Depends on: MVP-101, MVP-102
 - Scope:
-  - Implement Lemon Squeezy webhook endpoint with signing secret verification.
-  - Handle subscription lifecycle events (created/updated/cancelled/expired, payment failures).
+  - Implement signed webhook processing for subscription lifecycle and invoice events.
+  - Make webhook handling idempotent and replay-safe.
 - Implementation:
-  - Idempotency table keyed by provider event id.
-  - Retry-safe processing with dead-letter handling.
-  - Update `subscriptions` and `entitlements`.
+  - Add `POST /api/webhooks/lemonsqueezy`.
+  - Verify signature, persist raw event, ignore duplicates, and update subscription/invoice state.
+  - Handle at minimum: created, updated, cancelled, expired, payment-success, payment-failed.
 - Acceptance criteria:
-  - Duplicate webhook deliveries do not double-apply state changes.
-  - Entitlements update within SLA after webhook receipt.
+  - Duplicate deliveries do not double-apply state.
+  - Subscription status transitions update user entitlements within the same processing pass.
+  - Invoices shown in UI come from webhook-backed data, not provider calls at render time.
 - Test strategy:
-  - Contract tests: signed and tampered webhook payloads.
-  - Integration: replay events, out-of-order events, duplicate events.
+  - Signed vs tampered payload tests.
+  - Duplicate and out-of-order event replay tests.
+  - End-to-end checkout -> webhook -> active subscription state.
 
-### MVP-104 Entitlement middleware on expensive endpoints
+### MVP-104 Entitlement engine, feature flags, and billing gate enforcement
 - Priority: P0
-- Depends on: MVP-103
+- Depends on: MVP-101, MVP-103
 - Scope:
-  - Enforce plan limits on:
-    - Search requests
-    - Alert creation/count
-    - Run frequency/depth/limits
-    - Connector/channel quotas
+  - Centralize entitlement checks for plan limits, feature flags, and unpaid-account gating.
+  - Remove all billing/plan decisions from frontend business logic.
 - Implementation:
-  - Central policy engine for request admission and quota checks.
-  - Clear API error codes/messages for over-limit conditions.
+  - Add a backend entitlement service used by search, alerts, reviews, and auth bootstrap.
+  - Enforce:
+    - unpaid billing gate
+    - source access by plan
+    - search mode access by plan
+    - realtime alert access by plan
+    - search depth cap by plan
+    - active alert cap
+  - Add override support for internal/test users.
 - Acceptance criteria:
-  - Free/Starter users cannot exceed configured limits.
+  - Unpaid users cannot reach search, alerts, inbox, or engagement.
+  - Builder users cannot access `review_mining` or realtime alerts.
+  - Pro users get deep search and review mining once those UIs are enabled.
 - Test strategy:
-  - Unit: limit evaluation.
-  - Integration: per-plan behavior matrix.
+  - Unit: plan matrix and override precedence.
+  - Integration: route and endpoint enforcement matrix by plan and subscription state.
+  - E2E: unpaid -> billing redirect, Builder -> blocked Pro feature, Pro -> access granted.
 
-### MVP-105 Billing UI wiring (real data)
+### MVP-105 Usage metering and billing-period reset jobs
 - Priority: P0
-- Depends on: MVP-102, MVP-103
+- Depends on: MVP-104
 - Scope:
-  - Replace mock billing plan/invoice data with backend-backed APIs.
-  - Add "Manage billing" (customer portal link).
-  - Show current plan, renewal date, invoice history, payment status.
+  - Persist usage counters and reset them on billing-period boundaries.
+  - Enforce quota exhaustion with clean API responses and upgrade guidance.
 - Implementation:
-  - Settings store -> live billing API.
+  - Increment counters on `/api/search`, `/api/reviews`, and alert execution paths.
+  - Tie counter windows to subscription current period start/end.
+  - Return machine-readable quota errors with current usage and required plan.
 - Acceptance criteria:
-  - Billing page reflects live subscription data only.
+  - Search and alert usage increments exactly once per successful metered action.
+  - Quotas reset when the billing period changes.
+  - Exhausted quotas fail deterministically and point users to upgrade.
 - Test strategy:
-  - Component tests with mocked API states.
-  - E2E checkout -> webhook -> UI reflects new plan.
+  - Unit: counter increments, period rollover, retry safety.
+  - Integration: exhausted quota for Builder, reset on next period.
+  - Regression: idempotency around retries and webhook period updates.
 
-### MVP-106 Dunning and access grace policies
+### MVP-106 Real billing and usage UI in settings
 - Priority: P0
-- Depends on: MVP-103, MVP-104
+- Depends on: MVP-102, MVP-103, MVP-105
 - Scope:
-  - Define business rules for payment failure:
-    - grace period, degraded mode, suspension.
-  - User-facing notifications (inbox + email/channel).
+  - Replace `/Users/tanyaradzwamasvita/source/mintmine/frontend/src/services/settings.ts` mock billing data with live backend data.
+  - Add usage UI showing current usage vs limits and upgrade paths.
 - Implementation:
-  - Policy config + scheduler checks.
+  - Update billing store/types and `/settings/billing`.
+  - Show current plan, subscription status, renewal date, invoices, and usage meters.
+  - Add plan comparison state for Builder vs Pro with direct checkout actions.
+  - Remove all “MVP preview data” copy.
 - Acceptance criteria:
-  - Payment failure path is deterministic and communicated.
+  - Billing settings reflect live subscription and invoice data only.
+  - Usage section shows search usage, alert runs, and active alert count against plan limits.
+  - Unsubscribed user sees billing paywall state, not mock invoices.
 - Test strategy:
-  - Integration scenarios across lifecycle states.
+  - Component tests for unpaid, active Builder, active Pro, past-due.
+  - E2E checkout success, portal open, usage limit exhausted state.
 
-## EPIC C: Analytics quality and governance
+## EPIC D: Reverse Proxy and Rate-Limit Resilience
 
-### MVP-201 Unified analytics event schema
-- Priority: P1
-- Depends on: MVP-001
-- Scope:
-  - Define event taxonomy (`ui.*`, `search.*`, `alert.*`, `billing.*`, `channel.*`).
-  - Versioned schema and required fields per event.
-- Implementation:
-  - Shared TS/Python event contracts.
-  - Validation wrappers in frontend and backend.
-- Acceptance criteria:
-  - No ad-hoc events outside schema in production path.
-- Test strategy:
-  - Unit schema validation.
-  - CI check for unknown event names.
-
-### MVP-202 Analytics sink integration (choose provider)
-- Priority: P1
-- Depends on: MVP-201
-- Scope:
-  - Implement one primary analytics sink (PostHog/Mixpanel/Amplitude).
-  - Server-side mirrored event ingestion for critical events.
-- Implementation:
-  - Client SDK + server transport with retry/backoff.
-  - PII redaction policy before send.
-- Acceptance criteria:
-  - Key product funnel visible and queryable.
-- Test strategy:
-  - Integration with staging project keys.
-  - Delivery failure resilience tests.
-
-### MVP-203 Engagement KPI dashboards and data quality checks
-- Priority: P1
-- Depends on: MVP-202
-- Scope:
-  - Define and publish MVP KPI set:
-    - activation, retention, alerts created, run success rate, paid conversion.
-  - Build scheduled data-quality checks (missing events, cardinality anomalies).
-- Implementation:
-  - Nightly audit job + alerting.
-- Acceptance criteria:
-  - KPI definitions documented and reproducible.
-- Test strategy:
-  - Data reconciliation tests against backend source-of-truth tables.
-
-## EPIC D: Reliability, CI, and release
-
-### MVP-301 Replace unsafe cursor handling in reviews pagination
+### MVP-401 Shared outbound egress layer for source traffic
 - Priority: P0
 - Depends on: none
 - Scope:
-  - Replace pickle-based cursor decode/encode with signed, typed, non-executable token format.
+  - Stop making direct source requests from scattered adapters/miners.
+  - Introduce one shared egress layer for outbound HTTP and browser-based scraping.
 - Implementation:
-  - Cursor payload as compact JSON + HMAC signature.
+  - Add a shared source client abstraction for `httpx` and Playwright.
+  - Add `RoutePolicy = direct | proxy_preferred | proxy_required`.
+  - Route all Reddit, Google SERP, Chrome Web Store, Shopify, Product Hunt, Hacker News, Google Play, and App Store traffic through this layer.
 - Acceptance criteria:
-  - No `pickle.loads` in request path.
+  - Source adapters no longer instantiate unmanaged HTTP clients for external traffic.
+  - Every source has an explicit route policy and timeout budget.
 - Test strategy:
-  - Security tests for malformed cursor/token forgery.
+  - Unit: policy selection and fallback resolution.
+  - Integration: one adapter per source uses the shared egress layer.
 
-### MVP-302 Standardized migrations and startup behavior
+### MVP-402 Managed proxy provider integration
 - Priority: P0
-- Depends on: none
+- Depends on: MVP-401
 - Scope:
-  - Move to explicit migration pipeline for backend-worker schema changes.
-  - Remove implicit schema mutation on app startup.
+  - Add Bright Data as the primary managed proxy integration.
+  - Support both HTTP requests and Playwright browser contexts.
 - Implementation:
-  - Alembic baseline + migration CI checks.
+  - Add env/config for provider host, port, username, password, zone, session strategy.
+  - Configure sticky sessions where needed for pagination-heavy flows.
+  - Add provider health checks and a kill switch to disable proxy routing globally.
 - Acceptance criteria:
-  - Production startup does not alter schema automatically.
+  - Proxy credentials are centrally configured and never embedded in adapter code.
+  - HTTP and Playwright flows can both run through the provider.
+  - Proxy can be toggled off for safe rollback.
 - Test strategy:
-  - Migration up/down tests on ephemeral DB.
+  - Dry integration test for client construction.
+  - Staging smoke test for one proxied request per proxied source.
 
-### MVP-303 CI quality gate and test matrix
+### MVP-403 Source-specific routing, retries, and miner refactors
 - Priority: P0
-- Depends on: MVP-001..MVP-009, MVP-101..MVP-106 core features
+- Depends on: MVP-402
 - Scope:
-  - Add CI pipelines for:
-    - frontend lint/typecheck/unit/e2e
-    - backend unit/integration/smoke
-    - bot integration tests
-  - Add required status checks for merge.
+  - Apply per-source routing rules and remove source-specific rate-limit fragility.
+  - Refactor Google Play and App Store miners if current libraries cannot accept proxy injection.
 - Implementation:
-  - Introduce deterministic test fixtures and seeded environments.
+  - Default policies:
+    - `google_serp`, `reddit_json`, `chrome_web_store`, `shopify_browser`: `proxy_required`
+    - `producthunt_graphql`, `hn_algolia`, `hn_firebase`: `direct` with proxy-capable abstraction available but disabled by default
+    - `googleplay`, `appstore`: move to proxy-capable wrapper or swap to a proxy-aware fetch implementation
+  - Add backoff, retry budgets, circuit breakers, and source-level failure reasons.
 - Acceptance criteria:
-  - Main branch protected by green checks.
+  - Source retries are bounded and observable.
+  - Google Play and App Store no longer depend on non-proxyable black-box library calls for critical traffic.
+  - User-facing search returns partial-source failure metadata instead of collapsing the whole request.
 - Test strategy:
-  - CI pipeline itself validated via dry-runs and flaky test quarantine policy.
+  - Unit: retry and circuit-breaker behavior.
+  - Integration: simulated 429/403 upstream responses by source.
+  - Regression: partial results still return normalized response shape.
 
-### MVP-304 Observability and incident readiness
+### MVP-404 Proxy observability, controls, and runbooks
 - Priority: P1
-- Depends on: MVP-303
+- Depends on: MVP-403
 - Scope:
-  - Structured logs with correlation IDs.
-  - Metrics and alerting for API latency, error rates, queue backlog, webhook failures.
-  - Runbooks for auth outage, billing webhook backlog, provider downtime.
+  - Make source and proxy behavior operable before launch.
 - Implementation:
-  - Health endpoints aligned to real dependencies.
+  - Add structured logs for source, route policy, retry count, proxy vs direct, status code, and latency.
+  - Add metrics for upstream 429s, proxy failures, fallback activations, and source success rates.
+  - Add per-source kill switches and documented rollback steps.
 - Acceptance criteria:
-  - On-call can detect and triage top 5 incident classes in <10 min.
+  - Team can identify whether failures come from provider, source, or application code.
+  - Per-source routing can be disabled without deploy-time code edits.
 - Test strategy:
-  - Game-day drills in staging.
+  - Smoke tests for metrics/log emission.
+  - Runbook drill for disabling proxy on one source.
+
+## EPIC E: Load Testing and Launch Gate
+
+### MVP-501 k6 performance harness and staging perf environment
+- Priority: P0
+- Depends on: MVP-104, MVP-403
+- Scope:
+  - Add a reproducible load-test harness for authenticated traffic and representative search mix.
+- Implementation:
+  - Add `k6` scripts for:
+    - auth bootstrap and session reuse
+    - dashboard read traffic
+    - search traffic by source mix
+    - alert CRUD/list flows
+  - Use a dedicated staging/perf environment with realistic seed users and seed alerts.
+- Acceptance criteria:
+  - Tests run repeatably without hand-built request collections.
+  - Auth tokens and scenario data are generated automatically in setup.
+- Test strategy:
+  - Validate script correctness at low concurrency before ramp tests.
+
+### MVP-502 Concurrency matrix and no-rate-limit launch criteria
+- Priority: P0
+- Depends on: MVP-501
+- Scope:
+  - Run staged load tests at `50`, `100`, `150`, and `200` concurrent users.
+  - Measure both platform stability and upstream rate-limit resilience.
+- Implementation:
+  - Test mix:
+    - `60%` search requests
+    - `20%` alerts list/detail
+    - `10%` inbox/engagement reads
+    - `10%` auth/billing summary reads
+  - Launch gates:
+    - no user-visible backend `429` responses
+    - `<1%` total request error rate
+    - search p95 under `10s` at `100` users and under `15s` at `200` users
+    - non-search API p95 under `750ms`
+    - upstream source failures degrade to partial results, not system-wide failures
+- Acceptance criteria:
+  - All four concurrency stages pass with recorded evidence.
+  - Rate-limit resilience is proven by logs and metrics, not assumed.
+- Test strategy:
+  - Produce saved reports per stage with source-level failure breakdowns.
+
+### MVP-503 Bottleneck remediation and launch signoff
+- Priority: P0
+- Depends on: MVP-502
+- Scope:
+  - Fix the top bottlenecks uncovered by performance testing and formalize the launch signoff.
+- Implementation:
+  - Triage bottlenecks into app, DB, queue, and source/proxy layers.
+  - Tune DB pool sizing, worker concurrency, timeouts, and retry budgets only after measured failures.
+  - Record final known-safe concurrency settings in runbooks and env defaults.
+- Acceptance criteria:
+  - Final launch report names the safe concurrency envelope and required infra settings.
+  - No unresolved `P0` perf bottlenecks remain open for launch.
+- Test strategy:
+  - Re-run the failed scenarios after every fix until the gate passes.
+
+## EPIC F: Landing Page Finalization
+
+### MVP-601 Real screenshot capture pipeline and seed states
+- Priority: P0
+- Depends on: current authenticated app surfaces
+- Scope:
+  - Replace fake dashboard/demo visuals with real product screenshots.
+- Implementation:
+  - Define canonical capture states for:
+    - Search results
+    - Alerts list/detail
+    - Inbox
+    - Engagement
+  - Seed consistent demo data in staging or local fixture mode.
+  - Capture screenshots with Playwright and export optimized assets into the frontend.
+- Acceptance criteria:
+  - Every landing-page screenshot is captured from the real app, not custom illustration markup.
+  - Screenshots are deterministic and can be regenerated.
+- Test strategy:
+  - Visual review checklist across desktop and mobile crop variants.
+
+### MVP-602 Landing page content and design audit against actual MVP
+- Priority: P0
+- Depends on: MVP-601
+- Scope:
+  - Remove inaccurate claims and align marketing copy with the real product.
+- Implementation:
+  - Replace waitlist-first hero with direct signup/login CTA.
+  - Remove unsupported or misleading claims:
+    - GitHub input/output if not live
+    - YouTube references
+    - WhatsApp integration
+    - “50K+ posts/day” style unverified metrics
+  - Update data-source, integrations, and feature sections to reflect the current app.
+- Acceptance criteria:
+  - Landing copy matches actual MVP features and enabled sources.
+  - Hero, integrations, and pricing sections no longer contain stale or inaccurate product claims.
+- Test strategy:
+  - Manual content audit against the live app and enabled feature flags.
+
+### MVP-603 Pricing, auth CTA, and billing flow alignment on landing
+- Priority: P0
+- Depends on: MVP-102, MVP-106, MVP-602
+- Scope:
+  - Align landing pricing cards, auth flow, and checkout flow into one conversion path.
+- Implementation:
+  - Replace the current three-tier pricing with Builder/Pro only.
+  - Remove annual toggle.
+  - Use direct signup CTA to `/login`.
+  - Pricing card CTA behavior:
+    - logged out -> `/login?next=/settings/billing?checkout=<plan_slug>`
+    - logged in + unsubscribed -> billing checkout state
+    - logged in + subscribed -> manage billing
+  - Add analytics events for signup CTA, pricing CTA, checkout start, and checkout success return.
+- Acceptance criteria:
+  - Landing pricing matches the backend plan catalog exactly.
+  - There is no waitlist-only dead end in the primary conversion path.
+  - Logged-in and logged-out pricing CTA paths both resolve correctly.
+- Test strategy:
+  - E2E for logged-out pricing click, login, onboarding, billing checkout.
+  - E2E for subscribed user opening portal from pricing/billing surfaces.
 
 ---
+
+## Implementation order
+
+1. MVP-101 -> MVP-102 -> MVP-103 -> MVP-104 -> MVP-105 -> MVP-106
+2. MVP-401 -> MVP-402 -> MVP-403 -> MVP-404
+3. MVP-501 -> MVP-502 -> MVP-503
+4. MVP-601 -> MVP-602 -> MVP-603
 
 ## Cross-cutting test plan
 
-### 1) Unit tests
-- Auth validators, entitlement rules, webhook signature verification, cursor codec.
-- Coverage goal: >85% for critical modules (auth, billing, entitlement, webhook processing).
+### 1) Backend tests
+- Billing schema and webhook replay tests.
+- Entitlement and quota matrix tests.
+- Search, alerts, reviews, and auth bootstrap enforcement tests by plan and subscription state.
+- Reverse-proxy and upstream failure handling tests.
 
-### 2) Integration tests
-- API + DB + queue with real Postgres/Redis test containers.
-- Webhook lifecycle tests with recorded fixture payloads.
-- Multi-user isolation tests across all user-scoped endpoints.
+### 2) Frontend tests
+- Billing gate route-guard tests.
+- Billing settings and usage UI tests.
+- Landing CTA and pricing card flow tests.
 
-### 3) Contract tests
-- Provider contracts for Lemon Squeezy webhook payload schema and retries.
-- Strict versioned payload fixtures stored in repo.
+### 3) End-to-end tests
+- Google login -> onboarding -> billing gate -> checkout -> webhook -> full app access.
+- Builder blocked from Pro-only features.
+- Pro allowed into deep search and review-mining paths.
+- Unsubscribed user redirected away from blocked app routes.
 
-### 4) E2E tests
-- Critical happy path:
-  - Google signup/login -> internal account provision -> onboarding -> create alert -> run alert -> receive notification.
-  - subscribe -> webhook -> entitlement upgrade -> higher limits unlocked.
-- Critical failure path:
-  - payment failure -> dunning -> access downgrade.
-  - unauthenticated deep-link -> login -> onboarding (if new user) -> intended destination.
+### 4) Performance tests
+- Saved reports for 50/100/150/200 concurrency stages.
+- Source-level 429/failure analysis.
+- Re-run failed scenarios after every remediation pass until launch gates pass.
 
-### 5) Security tests
-- JWT tampering/expiry checks.
-- Webhook signature tampering and replay tests.
-- Secret scanning in CI.
+## Assumptions and defaults
 
-### 6) Performance and reliability
-- Load test search endpoints and webhook ingest.
-- Queue backlog and retry exhaustion scenarios.
-
-### 7) Smoke tests (post-deploy)
-- Auth login, billing status read, one webhook simulation, one alert run.
-
----
-
-## Suggested sprint breakdown
-
-### Sprint 1 (P0 foundation)
-- MVP-001, MVP-002, MVP-009, MVP-006, MVP-301
-
-### Sprint 2 (P0 auth completion + identity hardening)
-- MVP-007, MVP-008, MVP-003, MVP-005, MVP-302
-
-### Sprint 3 (P0 billing core)
-- MVP-101, MVP-102, MVP-103
-
-### Sprint 4 (P0 entitlement + release gate)
-- MVP-104, MVP-105, MVP-106, MVP-004, MVP-303
-
-### Sprint 5 (P1 analytics + operations)
-- MVP-201, MVP-202, MVP-203, MVP-304
-
----
-
-## Release readiness checklist
-
-- [ ] All P0 tickets complete with passing tests.
-- [ ] Billing webhooks validated in staging with replay tests.
-- [ ] Google-only login path validated (no email/password exposure in MVP).
-- [ ] First-time Google auth creates exactly one internal user account.
-- [ ] `/login` public route behavior and redirect matrix validated.
-- [ ] Onboarding gate and resume behavior validated.
-- [ ] Multi-user isolation verified.
-- [ ] No plaintext provider tokens in DB.
-- [ ] CI required checks enforced.
-- [ ] Rollback and incident runbooks validated.
+- Existing unrelated working-tree changes are preserved; this document update must stay isolated.
+- The repo continues using the current idempotent SQLAlchemy startup-migration style in `/Users/tanyaradzwamasvita/source/mintmine/backend-worker/app/database.py`.
+- Billing is authoritative in the backend; the frontend only renders provider-backed state.
+- Review mining remains behind a rollout flag until the UI is intentionally exposed.
+- Landing screenshots come from the real Vue app with seeded data, not design mockups.
