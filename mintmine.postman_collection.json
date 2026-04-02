@@ -1,27 +1,158 @@
 {
   "info": {
-    "name": "Mintmine API",
-    "description": "Mintmine backend API collection.\n\n**Setup**\n1. Import this collection and the accompanying environment file (`mintmine.postman_environment.json`)\n2. Select the **Mintmine – Local** environment in the top-right dropdown\n3. Make sure the backend is running: `uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload`\n\n**Variable chaining**\n- `Create Alert` automatically writes the new alert's `id` into `{{alertId}}`\n- `Get Runs` automatically writes the first run's `id` into `{{runId}}`\n- Subsequent requests use those variables so you can run the folder top-to-bottom without copy-pasting IDs.",
+    "name": "Mintmine API - Full Backend Worker",
+    "description": "Comprehensive Postman collection for **all backend-worker endpoints**.\n\n## Quick Start\n1. Import this collection + `mintmine.postman_environment.json`.\n2. Set `active_env` to one of: `local`, `dev`, `uat`, `prod`.\n3. Run `Auth Automation / Refresh Supabase Access Token` (recommended) or set `access_token` manually.\n4. Send any authenticated API request; bearer auth uses `{{access_token}}` automatically.\n\n## Automation Included\n- Environment switching via `active_env` with derived `base_url` / Supabase variables.\n- Bearer auth applied at collection level (no repeated header editing).\n- Response chaining for `user_id`, `user_email`, `alert_id`, `run_id`, `notification_id`, and common lookup IDs.\n\n## Notes\n- Public endpoints are explicitly marked `No Auth`.\n- OAuth callback/webhook routes are included for completeness and integration testing.\n- Use local backend run command: `uvicorn app.main:app --reload --port 8000`.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const active = (pm.environment.get('active_env') || 'local').toLowerCase();",
+          "const pick = (key) => pm.environment.get(`${key}_${active}`) || pm.environment.get(key) || '';",
+          "['base_url','supabase_url','supabase_anon_key','supabase_refresh_token'].forEach((key) => {",
+          "  const value = pick(key);",
+          "  if (value) pm.environment.set(key, value);",
+          "});",
+          "if (!pm.environment.get('base_url')) {",
+          "  console.warn('base_url is empty. Set base_url_<env> or base_url.');",
+          "}",
+          "const isNoAuth = pm.request.auth && pm.request.auth.type === 'noauth';",
+          "if (!isNoAuth && !pm.environment.get('access_token')) {",
+          "  console.warn('No access_token set. Run Auth Automation > Refresh Supabase Access Token or set access_token manually.');",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const path = pm.request.url.getPath();",
+          "let data = null;",
+          "try { data = pm.response.json(); } catch (e) { data = null; }",
+          "const save = (k, v) => { if (v !== undefined && v !== null && String(v) !== '') pm.environment.set(k, String(v)); };",
+          "if (!data) return;",
+          "if (path === '/api/auth/me') { save('user_id', data.id); save('user_email', data.email); }",
+          "if (path === '/api/alerts' && pm.request.method === 'POST') save('alert_id', data.id);",
+          "if (path === '/api/alerts' && pm.request.method === 'GET' && Array.isArray(data) && data.length) save('alert_id', data[0].id);",
+          "if (/^\\/api\\/alerts\\/[^/]+\\/runs$/.test(path) && Array.isArray(data) && data.length) save('run_id', data[0].id);",
+          "if (path === '/api/alerts/runs' && Array.isArray(data) && data.length) { save('run_id', data[0].id); save('alert_id', data[0].alert_id); }",
+          "if (path === '/api/inbox' && Array.isArray(data) && data.length) save('notification_id', data[0].id);",
+          "if (path === '/api/auth/sessions' && Array.isArray(data) && data.length) save('session_id', data[0].id);",
+          "if (path === '/api/apps/search' && Array.isArray(data) && data.length) {",
+          "  save('app_id', data[0].id || data[0].app_id);",
+          "  save('slug', data[0].slug);",
+          "}",
+          "if (path === '/api/search' && data.results && Array.isArray(data.results) && data.results.length) {",
+          "  save('source', data.results[0].source);",
+          "  save('item_id', data.results[0].item_id || data.results[0].id);",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "alert_id",
+      "value": ""
+    },
+    {
+      "key": "run_id",
+      "value": ""
+    },
+    {
+      "key": "notification_id",
+      "value": ""
+    },
+    {
+      "key": "session_id",
+      "value": ""
+    },
+    {
+      "key": "slug",
+      "value": "judge-me"
+    },
+    {
+      "key": "source",
+      "value": "reddit"
+    },
+    {
+      "key": "item_id",
+      "value": ""
+    },
+    {
+      "key": "app_id",
+      "value": ""
+    }
+  ],
   "item": [
     {
-      "name": "Alerts",
-      "description": "CRUD operations for keyword / conversation / review-mining alerts, plus execution history and manual trigger.",
+      "name": "Auth Automation",
       "item": [
         {
-          "name": "Create Alert",
+          "name": "Clear Auth Tokens (helper)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.unset('access_token');",
+                  "pm.environment.unset('token_expires_at');",
+                  "pm.environment.unset('token_type');",
+                  "postman.setNextRequest(null);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Utility helper to clear auth token variables. It aborts execution before sending the request."
+          },
+          "response": []
+        },
+        {
+          "name": "Refresh Supabase Access Token",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const res = pm.response.json();",
-                  "if (res.id) {",
-                  "  pm.collectionVariables.set('alertId', res.id);",
-                  "  console.log('alertId set to ' + res.id);",
-                  "}"
+                  "let data = {};",
+                  "try { data = pm.response.json(); } catch (e) { data = {}; }",
+                  "if (data.access_token) pm.environment.set('access_token', data.access_token);",
+                  "if (data.refresh_token) pm.environment.set('supabase_refresh_token', data.refresh_token);",
+                  "if (typeof data.expires_in === 'number') {",
+                  "  pm.environment.set('token_expires_at', String(Date.now() + (data.expires_in * 1000)));",
+                  "}",
+                  "if (data.token_type) pm.environment.set('token_type', data.token_type);"
                 ]
               }
             }
@@ -30,42 +161,274 @@
             "method": "POST",
             "header": [
               {
+                "key": "apikey",
+                "value": "{{supabase_anon_key}}"
+              },
+              {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
+            "url": {
+              "raw": "{{supabase_url}}/auth/v1/token?grant_type=refresh_token",
+              "host": [
+                "{{supabase_url}}"
+              ],
+              "path": [
+                "auth",
+                "v1",
+                "token"
+              ],
+              "query": [
+                {
+                  "key": "grant_type",
+                  "value": "refresh_token"
+                }
+              ]
+            },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"AI Coding Tools\",\n  \"query\": \"vibe coding; coding agents; claude code\",\n  \"sources\": [\"reddit\", \"hackernews\"],\n  \"mode\": \"keyword\",\n  \"frequency\": \"daily\",\n  \"filters\": {\n    \"time_range\": \"week\",\n    \"min_engagement\": 5\n  },\n  \"email_enabled\": true,\n  \"telegram_enabled\": false,\n  \"whatsapp_enabled\": false,\n  \"timezone\": \"UTC\"\n}",
+              "raw": "{\n  \"refresh_token\": \"{{supabase_refresh_token}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
             },
-            "url": {
-              "raw": "{{baseUrl}}/api/alerts",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "alerts"
-              ]
+            "auth": {
+              "type": "noauth"
             },
-            "description": "Creates a new alert.\n\n**Required fields:** `name`, `query`, `sources`\n\n**`mode`** – controls which search pipeline runs:\n| mode | query format |\n|---|---|\n| `keyword` | semicolon-separated keywords e.g. `\"vibe coding; coding agents\"` |\n| `conversation` | natural-language question |\n| `review_mining` | product / topic name |\n\n**`sources`** – one or more of: `reddit`, `hackernews`, `twitter`, `producthunt`\n\n**`frequency`** – `daily`, `weekly`, or `realtime` (15-min polling)\n\nThe response `id` is automatically saved to the `{{alertId}}` variable."
+            "description": "Use this once per session (or when token expires) to populate `{{access_token}}` automatically.\n\nRequirements:\n- `{{supabase_url}}`\n- `{{supabase_anon_key}}`\n- `{{supabase_refresh_token}}` (from a prior OAuth login session)\n\nAfter success, this request writes `access_token`, `supabase_refresh_token`, and `token_expires_at` into your environment."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "System",
+      "item": [
+        {
+          "name": "Root",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": []
+            },
+            "description": "**Root**\n\nNo auth required.\n\nRoot endpoint",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "response": []
         },
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "**Health**\n\nNo auth required.\n\nHealth check",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Get Auth Me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "**Get Auth Me**\n\nRequires `Authorization: Bearer {{access_token}}`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Auth Sessions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/sessions",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "sessions"
+              ]
+            },
+            "description": "**Get Auth Sessions**\n\nRequires `Authorization: Bearer {{access_token}}`."
+          },
+          "response": []
+        },
+        {
+          "name": "Post Delete Account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/delete-account",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "delete-account"
+              ]
+            },
+            "description": "**Post Delete Account**\n\nRequires `Authorization: Bearer {{access_token}}`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"confirmation\": \"confirmation\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Post Onboarding Complete",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/onboarding/complete",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "onboarding",
+                "complete"
+              ]
+            },
+            "description": "**Post Onboarding Complete**\n\nRequires `Authorization: Bearer {{access_token}}`."
+          },
+          "response": []
+        },
+        {
+          "name": "Patch Onboarding",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/onboarding",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "onboarding"
+              ]
+            },
+            "description": "**Patch Onboarding**\n\nRequires `Authorization: Bearer {{access_token}}`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"onboarding_step\": 1,\n  \"full_name\": \"string\",\n  \"onboarding_data\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Patch Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/profile",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "profile"
+              ]
+            },
+            "description": "**Patch Profile**\n\nRequires `Authorization: Bearer {{access_token}}`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"full_name\": \"string\",\n  \"preferred_name\": \"string\",\n  \"work_function\": \"string\",\n  \"avatar_id\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Alerts",
+      "item": [
         {
           "name": "List Alerts",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/alerts?enabled_only=false&skip=0&limit=100",
+              "raw": "{{base_url}}/api/alerts",
               "host": [
-                "{{baseUrl}}"
+                "{{base_url}}"
               ],
               "path": [
                 "api",
@@ -74,22 +437,83 @@
               "query": [
                 {
                   "key": "enabled_only",
-                  "value": "false",
-                  "description": "Return only enabled alerts"
+                  "value": "False"
                 },
                 {
                   "key": "skip",
-                  "value": "0",
-                  "description": "Pagination offset"
+                  "value": "0"
                 },
                 {
                   "key": "limit",
-                  "value": "100",
-                  "description": "Max results"
+                  "value": "100"
                 }
               ]
             },
-            "description": "Returns all alerts for the current user, sorted by `created_at` descending.\n\nAll three query-params are optional."
+            "description": "**List Alerts**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nList user's alerts.\n\nQuery params:\n    - enabled_only: Only return enabled alerts\n    - skip: Pagination offset\n    - limit: Max results (default 100)\n\nReturns:\n    List of alerts sorted by created_at desc"
+          },
+          "response": []
+        },
+        {
+          "name": "Get All Runs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/alerts/runs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "runs"
+              ],
+              "query": [
+                {
+                  "key": "skip",
+                  "value": "0"
+                },
+                {
+                  "key": "limit",
+                  "value": "100"
+                }
+              ]
+            },
+            "description": "**Get All Runs**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nGet runs across every alert owned by the current user, newest first.\n\nEach item includes the parent alert's name so the frontend can label\nrows without a second request."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Alert Tracking",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/alerts/tracking",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "tracking"
+              ],
+              "query": [
+                {
+                  "key": "window_days",
+                  "value": "7"
+                },
+                {
+                  "key": "include_once_off",
+                  "value": "False"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "**Get Alert Tracking**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nGet sidebar tracking metrics for alerts.\n\nTrend compares total mentions in two equal windows:\n  - current window: now - window_days .. now\n  - previous window: now - (2 * window_days) .. now - window_days"
           },
           "response": []
         },
@@ -99,124 +523,34 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/alerts/{{alertId}}",
+              "raw": "{{base_url}}/api/alerts/{{alert_id}}",
               "host": [
-                "{{baseUrl}}"
+                "{{base_url}}"
               ],
               "path": [
                 "api",
                 "alerts",
-                "{{alertId}}"
+                "{{alert_id}}"
               ]
             },
-            "description": "Returns a single alert by ID.\n\nUses the `{{alertId}}` variable — run **Create Alert** first, or paste an ID directly."
+            "description": "**Get Alert**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nGet alert by ID.\n\nReturns:\n    Alert details including next_run_at and stats"
           },
           "response": []
         },
         {
-          "name": "Update Alert",
-          "request": {
-            "method": "PUT",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"AI Coding Tools – updated\",\n  \"frequency\": \"weekly\",\n  \"email_enabled\": true\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{baseUrl}}/api/alerts/{{alertId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "alerts",
-                "{{alertId}}"
-              ]
-            },
-            "description": "Partial update – every field in the body is optional.\n\nChanging `frequency` or `enabled` recalculates `next_run_at`.\n\nAvailable fields: `name`, `query`, `sources`, `frequency`, `filters`, `enabled`, `email_enabled`, `telegram_enabled`, `whatsapp_enabled`"
-          },
-          "response": []
-        },
-        {
-          "name": "Delete Alert",
-          "request": {
-            "method": "DELETE",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/alerts/{{alertId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "alerts",
-                "{{alertId}}"
-              ]
-            },
-            "description": "**Soft delete** – sets `enabled = false`. Historical runs and deliveries are preserved.\n\nReturns `204 No Content` on success."
-          },
-          "response": []
-        },
-        {
-          "name": "Test Alert",
-          "request": {
-            "method": "POST",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/api/alerts/{{alertId}}/test",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "alerts",
-                "{{alertId}}",
-                "test"
-              ]
-            },
-            "description": "Triggers an immediate execution of the alert — useful for debugging or previewing results without waiting for the next scheduled run.\n\nReturns `202 Accepted` and enqueues the task on Celery. Check **Get Runs** shortly after to see the result."
-          },
-          "response": []
-        },
-        {
-          "name": "Get Runs",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "const runs = pm.response.json();",
-                  "if (Array.isArray(runs) && runs.length > 0) {",
-                  "  pm.collectionVariables.set('runId', runs[0].id);",
-                  "  console.log('runId set to ' + runs[0].id);",
-                  "}"
-                ]
-              }
-            }
-          ],
+          "name": "Get Alert Runs",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/alerts/{{alertId}}/runs?skip=0&limit=50",
+              "raw": "{{base_url}}/api/alerts/{{alert_id}}/runs",
               "host": [
-                "{{baseUrl}}"
+                "{{base_url}}"
               ],
               "path": [
                 "api",
                 "alerts",
-                "{{alertId}}",
+                "{{alert_id}}",
                 "runs"
               ],
               "query": [
@@ -230,30 +564,2287 @@
                 }
               ]
             },
-            "description": "Returns the execution history for a single alert, most-recent first.\n\n`status` will be one of: `success`, `no_results`, `error`\n\nThe first run's `id` is automatically saved to `{{runId}}`."
+            "description": "**Get Alert Runs**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nGet execution history for alert.\n\nQuery params:\n    - skip: Pagination offset\n    - limit: Max results (default 50)\n\nReturns:\n    List of alert runs sorted by started_at desc"
           },
           "response": []
         },
         {
-          "name": "Get Deliveries",
+          "name": "Get Run Deliveries",
           "request": {
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/alerts/{{alertId}}/runs/{{runId}}/deliveries",
+              "raw": "{{base_url}}/api/alerts/{{alert_id}}/runs/{{run_id}}/deliveries",
               "host": [
-                "{{baseUrl}}"
+                "{{base_url}}"
               ],
               "path": [
                 "api",
                 "alerts",
-                "{{alertId}}",
+                "{{alert_id}}",
                 "runs",
-                "{{runId}}",
+                "{{run_id}}",
                 "deliveries"
               ]
             },
-            "description": "Returns notification delivery records for a specific run.\n\n`status` will be one of: `pending`, `sent`, `delivered`, `opened`, `clicked`, `failed`\n\n`provider_id` is the message ID returned by the provider (e.g. Resend) – useful for debugging delivery issues."
+            "description": "**Get Run Deliveries**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nGet notification deliveries for a specific run.\n\nReturns:\n    List of notification deliveries (email, telegram, etc.)"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Run Results",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/alerts/{{alert_id}}/runs/{{run_id}}/results",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "{{alert_id}}",
+                "runs",
+                "{{run_id}}",
+                "results"
+              ]
+            },
+            "description": "**Get Run Results**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nGet search results for a specific alert run.\n\nReturns the persisted NormalizedResult list that was produced\nwhen the run executed. Empty list if results were not persisted."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Alert",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/alerts",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "alerts"
+              ]
+            },
+            "description": "**Create Alert**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nCreate a new alert.\n\nBody:\n    {\n      \"name\": \"SaaS tool mentions\",\n      \"query\": \"best project management tools\",\n      \"sources\": [\"reddit\", \"hackernews\"],\n      \"frequency\": \"daily\",\n      \"email_enabled\": true\n    }\n\nReturns:\n    Created alert with ID and next_run_at",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"name\",\n  \"query\": \"query\",\n  \"sources\": [\n    \"string\"\n  ],\n  \"mode\": \"keyword\",\n  \"frequency\": \"daily\",\n  \"schedule_time\": \"09:00\",\n  \"schedule_day\": \"monday\",\n  \"schedule_interval_minutes\": 15\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Run Once Alert",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/alerts/run-once",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "run-once"
+              ]
+            },
+            "description": "**Run Once Alert**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nCreate and execute a once-off keyword alert immediately.\n\nUsed by chat integrations (Telegram / Slack / Discord) for on-demand runs.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"keywords\": \"keywords\",\n  \"sources\": [\n    \"string\"\n  ],\n  \"trigger_channel\": \"telegram\",\n  \"subreddits\": \"string\",\n  \"time_range\": \"week\",\n  \"limit\": 50,\n  \"timezone\": \"UTC\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Test Alert",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/alerts/{{alert_id}}/test",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "{{alert_id}}",
+                "test"
+              ]
+            },
+            "description": "**Test Alert**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nTest alert by executing it immediately (synchronous).\n\nRuns the full search \u2192 deduplicate \u2192 persist pipeline in-line so\nthe caller gets the result right away without needing a Celery worker.\n\nReturns:\n    {\"message\": \"...\", \"alert_id\": \"...\", \"run_id\": \"...\" | null}"
+          },
+          "response": []
+        },
+        {
+          "name": "Update Alert",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/alerts/{{alert_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "{{alert_id}}"
+              ]
+            },
+            "description": "**Update Alert**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nUpdate alert configuration.\n\nBody (all fields optional):\n    {\n      \"name\": \"New name\",\n      \"frequency\": \"weekly\",\n      \"enabled\": false\n    }\n\nReturns:\n    Updated alert",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"string\",\n  \"query\": \"string\",\n  \"sources\": [\n    \"string\"\n  ],\n  \"frequency\": \"daily\",\n  \"schedule_time\": \"09:00\",\n  \"schedule_day\": \"monday\",\n  \"schedule_interval_minutes\": 1,\n  \"filters\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Alert",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/alerts/{{alert_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "{{alert_id}}"
+              ]
+            },
+            "description": "**Delete Alert**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nDelete alert permanently.\n\nAssociated runs and deliveries are removed via cascade."
+          },
+          "response": []
+        },
+        {
+          "name": "Clear Run History",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/alerts/{{alert_id}}/runs",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "alerts",
+                "{{alert_id}}",
+                "runs"
+              ],
+              "query": [
+                {
+                  "key": "period",
+                  "value": "30d"
+                }
+              ]
+            },
+            "description": "**Clear Run History**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nClear run history for an alert within a time window.\n\nQuery params:\n    - period: How far back to clear.  Valid values: 7d, 30d, 90d.\n\nDeletes matching AlertRun rows; child NotificationDelivery rows\nare removed automatically via CASCADE on the foreign key."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Search",
+      "item": [
+        {
+          "name": "List Sources",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/search/sources",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "search",
+                "sources"
+              ]
+            },
+            "description": "**List Sources**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nList all available search sources."
+          },
+          "response": []
+        },
+        {
+          "name": "Unified Search",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "search"
+              ]
+            },
+            "description": "**Unified Search**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nSearch across multiple platforms in parallel.\n\n**Sources available:**\n- `reddit` - Reddit posts\n- `hackernews` - Hacker News stories\n- `googleplay` - Google Play reviews (aggregates from top matching apps)\n- `appstore` - Apple App Store reviews\n- `producthunt` - Product Hunt posts\n\n**Example:**\n```json\n{\n  \"query\": \"project management tools\",\n  \"sources\": [\"reddit\", \"hackernews\"],\n  \"filters\": {\n    \"time_range\": \"week\",\n    \"limit_per_source\": 50\n  }\n}\n```\n\nReturns normalized results with consistent format across all sources.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"query\",\n  \"sources\": [\n    \"string\"\n  ],\n  \"mode\": \"keyword\",\n  \"profile\": \"balanced\",\n  \"targets\": {},\n  \"filters\": {\n    \"subreddits\": [\n      \"string\"\n    ],\n    \"time_range\": \"week\",\n    \"sort\": \"relevance\",\n    \"limit_per_source\": 100,\n    \"num_expanded_queries\": 1\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Stream Search",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/search/stream",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "search",
+                "stream"
+              ]
+            },
+            "description": "**Stream Search**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nStream search progress in real-time.\n\nReturns Server-Sent Events (SSE) with progress updates:\n- `source_start`: A source adapter started searching\n- `source_complete`: A source adapter finished\n- `processing`: Post-fetch processing phase\n- `result`: Final search results\n\n**Usage with JavaScript:**\n```javascript\nconst response = await fetch('/api/search/stream', {\n  method: 'POST',\n  headers: { 'Content-Type': 'application/json' },\n  body: JSON.stringify({ query: '...', sources: ['reddit'] })\n});\n\nconst reader = response.body.getReader();\nconst decoder = new TextDecoder();\n\nwhile (true) {\n  const { done, value } = await reader.read();\n  if (done) break;\n  const events = decoder.decode(value).split('\\n\\n');\n  // Parse and handle each event\n}\n```",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"query\",\n  \"sources\": [\n    \"string\"\n  ],\n  \"mode\": \"keyword\",\n  \"profile\": \"balanced\",\n  \"targets\": {},\n  \"filters\": {\n    \"subreddits\": [\n      \"string\"\n    ],\n    \"time_range\": \"week\",\n    \"sort\": \"relevance\",\n    \"limit_per_source\": 100,\n    \"num_expanded_queries\": 1\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Threads",
+      "item": [
+        {
+          "name": "Get thread detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/threads/{{source}}/{{item_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "threads",
+                "{{source}}",
+                "{{item_id}}"
+              ],
+              "query": [
+                {
+                  "key": "max_comments",
+                  "value": "100",
+                  "description": "Maximum comments to fetch"
+                },
+                {
+                  "key": "max_depth",
+                  "value": "10",
+                  "description": "Maximum comment tree depth"
+                }
+              ]
+            },
+            "description": "**Get thread detail**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nFetch full post/story with nested comments from any supported source."
+          },
+          "response": []
+        },
+        {
+          "name": "Get thread insights",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/threads/{{source}}/{{item_id}}/insights",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "threads",
+                "{{source}}",
+                "{{item_id}}",
+                "insights"
+              ],
+              "query": [
+                {
+                  "key": "max_comments",
+                  "value": "100",
+                  "description": "Maximum comments to fetch"
+                },
+                {
+                  "key": "max_depth",
+                  "value": "10",
+                  "description": "Maximum comment tree depth"
+                },
+                {
+                  "key": "include_summary",
+                  "value": "True",
+                  "description": "Generate AI summary (requires >= 10 comments)"
+                }
+              ]
+            },
+            "description": "**Get thread insights**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nAnalyze thread comments for sentiment, keywords, and AI summary"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Analytics",
+      "item": [
+        {
+          "name": "Features Analytics",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/analytics/features",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "analytics",
+                "features"
+              ]
+            },
+            "description": "**Features Analytics**\n\nRequires `Authorization: Bearer {{access_token}}`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"results\": [\n    {\n      \"id\": \"id\",\n      \"source\": \"source\",\n      \"source_id\": \"source_id\",\n      \"result_type\": \"post\",\n      \"title\": \"title\",\n      \"content\": \"content\",\n      \"author\": \"author\",\n      \"date\": \"2026-01-01T00:00:00Z\",\n      \"engagement\": {\n        \"upvotes\": 0,\n        \"comments\": 0,\n        \"score\": 1.0\n      }\n    }\n  ],\n  \"query\": \"\",\n  \"time_range\": \"day\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Keywords Analytics",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/analytics/keywords",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "analytics",
+                "keywords"
+              ]
+            },
+            "description": "**Keywords Analytics**\n\nRequires `Authorization: Bearer {{access_token}}`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"results\": [\n    {\n      \"id\": \"id\",\n      \"source\": \"source\",\n      \"source_id\": \"source_id\",\n      \"result_type\": \"post\",\n      \"title\": \"title\",\n      \"content\": \"content\",\n      \"author\": \"author\",\n      \"date\": \"2026-01-01T00:00:00Z\",\n      \"engagement\": {\n        \"upvotes\": 0,\n        \"comments\": 0,\n        \"score\": 1.0\n      }\n    }\n  ],\n  \"query\": \"\",\n  \"time_range\": \"day\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Engagement",
+      "item": [
+        {
+          "name": "Get Engagement Activity",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/engagement/activity",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "engagement",
+                "activity"
+              ],
+              "query": [
+                {
+                  "key": "range",
+                  "value": "7d"
+                },
+                {
+                  "key": "limit",
+                  "value": "40"
+                }
+              ]
+            },
+            "description": "**Get Engagement Activity**\n\nRequires `Authorization: Bearer {{access_token}}`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Engagement Channels",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/engagement/channels",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "engagement",
+                "channels"
+              ],
+              "query": [
+                {
+                  "key": "range",
+                  "value": "7d"
+                }
+              ]
+            },
+            "description": "**Get Engagement Channels**\n\nRequires `Authorization: Bearer {{access_token}}`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Engagement Overview",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/engagement/overview",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "engagement",
+                "overview"
+              ],
+              "query": [
+                {
+                  "key": "range",
+                  "value": "7d"
+                }
+              ]
+            },
+            "description": "**Get Engagement Overview**\n\nRequires `Authorization: Bearer {{access_token}}`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Engagement Timeseries",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/engagement/timeseries",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "engagement",
+                "timeseries"
+              ],
+              "query": [
+                {
+                  "key": "range",
+                  "value": "7d"
+                }
+              ]
+            },
+            "description": "**Get Engagement Timeseries**\n\nRequires `Authorization: Bearer {{access_token}}`."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Engagement Event",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/engagement/events",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "engagement",
+                "events"
+              ]
+            },
+            "description": "**Create Engagement Event**\n\nRequires `Authorization: Bearer {{access_token}}`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_name\": \"event_name\",\n  \"source\": \"web\",\n  \"platform\": \"web\",\n  \"entity_type\": \"string\",\n  \"entity_id\": \"string\",\n  \"metadata\": {}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Inbox",
+      "item": [
+        {
+          "name": "Get Inbox Notifications",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/inbox",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "inbox"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "all"
+                },
+                {
+                  "key": "type",
+                  "value": "{{type}}"
+                },
+                {
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                }
+              ]
+            },
+            "description": "**Get Inbox Notifications**\n\nRequires `Authorization: Bearer {{access_token}}`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Inbox Count",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/inbox/count",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "inbox",
+                "count"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "all"
+                },
+                {
+                  "key": "type",
+                  "value": "{{type}}"
+                }
+              ]
+            },
+            "description": "**Get Inbox Count**\n\nRequires `Authorization: Bearer {{access_token}}`."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Inbox Unread Count",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/inbox/unread-count",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "inbox",
+                "unread-count"
+              ]
+            },
+            "description": "**Get Inbox Unread Count**\n\nRequires `Authorization: Bearer {{access_token}}`."
+          },
+          "response": []
+        },
+        {
+          "name": "Mark All Inbox Notifications Read",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/inbox/read-all",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "inbox",
+                "read-all"
+              ]
+            },
+            "description": "**Mark All Inbox Notifications Read**\n\nRequires `Authorization: Bearer {{access_token}}`."
+          },
+          "response": []
+        },
+        {
+          "name": "Mark Inbox Notification Read",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/inbox/{{notification_id}}/read",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "inbox",
+                "{{notification_id}}",
+                "read"
+              ]
+            },
+            "description": "**Mark Inbox Notification Read**\n\nRequires `Authorization: Bearer {{access_token}}`."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete All Inbox Notifications",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/inbox",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "inbox"
+              ]
+            },
+            "description": "**Delete All Inbox Notifications**\n\nRequires `Authorization: Bearer {{access_token}}`."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Inbox Notification",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/inbox/{{notification_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "inbox",
+                "{{notification_id}}"
+              ]
+            },
+            "description": "**Delete Inbox Notification**\n\nRequires `Authorization: Bearer {{access_token}}`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "item": [
+        {
+          "name": "Get Channel Status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/notifications/status",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "notifications",
+                "status"
+              ]
+            },
+            "description": "**Get Channel Status**\n\nRequires `Authorization: Bearer {{access_token}}`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Apps",
+      "item": [
+        {
+          "name": "Search Apps",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/apps/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "apps",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "{{query}}"
+                },
+                {
+                  "key": "sources",
+                  "value": "['googleplay', 'appstore']"
+                },
+                {
+                  "key": "limit",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": "**Search Apps**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nSearch for apps across Google Play and App Store.\n\nReturns app metadata for user selection (icons, titles, IDs).\nThis is the first step in \"Search -> Select -> Scrape\"."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Reviews",
+      "item": [
+        {
+          "name": "Get Reviews",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/reviews",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "reviews"
+              ],
+              "query": [
+                {
+                  "key": "app_id",
+                  "value": "{{app_id}}",
+                  "description": "App ID (e.g., 'com.openai.chatgpt' or '6448311069')"
+                },
+                {
+                  "key": "source",
+                  "value": "{{source}}",
+                  "description": "App store source"
+                },
+                {
+                  "key": "limit",
+                  "value": "50",
+                  "description": "Reviews per page"
+                },
+                {
+                  "key": "cursor",
+                  "value": "{{cursor}}",
+                  "description": "Pagination cursor from previous response"
+                }
+              ]
+            },
+            "description": "**Get Reviews**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nFetch paginated reviews for a specific app.\n\n**Usage:**\n1. Initial request: `GET /api/reviews?app_id=X&source=googleplay&limit=100`\n2. Next page: `GET /api/reviews?app_id=X&source=googleplay&limit=50&cursor=ABC`\n3. Continue until `has_more=false`\n\n**Cursor format:**\n- Google Play: continuation token from google-play-scraper\n- App Store: offset-based (internal tracking)"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Reddit",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/reddit/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "reddit",
+                "health"
+              ]
+            },
+            "description": "**Health Check**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nHealth check for Reddit miner"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Post Comments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/reddit/comments",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "reddit",
+                "comments"
+              ]
+            },
+            "description": "**Get Post Comments**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nGet comments from a specific Reddit post.\n\n- **post_id**: Reddit post ID\n- **limit**: Max comments (1-200)\n- **high_intent_only**: Filter for high-intent comments only\n\nReturns all comments from the post.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"post_id\": \"post_id\",\n  \"limit\": 50,\n  \"high_intent_only\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Search Reddit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/reddit/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "reddit",
+                "search"
+              ]
+            },
+            "description": "**Search Reddit**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nSearch Reddit for any topic.\n\n- **query**: What to search for (e.g., \"invoicing tool\", \"email marketing\")\n- **subreddit**: Which subreddit (default: \"all\")\n- **time_filter**: Time period (hour/day/week/month/year/all)\n- **sort**: How to sort (relevance/hot/top/new/comments)\n- **limit**: Max results (1-500)\n- **high_intent_only**: Filter for high-intent posts only\n\nReturns posts with metadata, sentiment, and high-intent detection.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"query\",\n  \"subreddit\": \"all\",\n  \"time_filter\": \"month\",\n  \"sort\": \"relevance\",\n  \"limit\": 50,\n  \"high_intent_only\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Subreddit Posts",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/reddit/subreddit",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "reddit",
+                "subreddit"
+              ]
+            },
+            "description": "**Get Subreddit Posts**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nGet recent posts from a specific subreddit (no search query).\n\n- **subreddit**: Subreddit name (e.g., \"SaaS\", \"Entrepreneur\")\n- **sort**: How to sort (hot/new/top/rising)\n- **time_filter**: Time period for \"top\" sort\n- **limit**: Max posts (1-100)\n\nUseful for monitoring specific communities.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subreddit\": \"subreddit\",\n  \"sort\": \"hot\",\n  \"time_filter\": \"week\",\n  \"limit\": 50\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Hacker News",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/hackernews/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "hackernews",
+                "health"
+              ]
+            },
+            "description": "**Health Check**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nHealth check for Hacker News miner"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Best Stories",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/hackernews/best-stories",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "hackernews",
+                "best-stories"
+              ]
+            },
+            "description": "**Get Best Stories**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nGet IDs of best stories.\n\n- **limit**: Number of story IDs to return (1-500)\n\nReturns list of best story IDs.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"limit\": 50\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Comments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/hackernews/comments",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "hackernews",
+                "comments"
+              ]
+            },
+            "description": "**Get Comments**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nGet comments for a specific story.\n\n- **story_id**: Hacker News story ID\n- **limit**: Maximum number of comments to return\n- **depth**: Comment tree depth to traverse (1 = top-level only)\n- **high_intent_only**: Only return high-intent comments\n\nReturns story comments with sentiment analysis and high-intent detection.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"story_id\": 1,\n  \"limit\": 1,\n  \"depth\": 2,\n  \"high_intent_only\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get New Stories",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/hackernews/new-stories",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "hackernews",
+                "new-stories"
+              ]
+            },
+            "description": "**Get New Stories**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nGet IDs of newest stories.\n\n- **limit**: Number of story IDs to return (1-500)\n\nReturns list of newest story IDs.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"limit\": 50\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Search Stories",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/hackernews/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "hackernews",
+                "search"
+              ]
+            },
+            "description": "**Search Stories**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nSearch for stories on Hacker News.\n\n- **query**: Search query string\n- **tags**: Filter by tags (e.g., [\"story\", \"show_hn\", \"ask_hn\"])\n- **sort_by_date**: Sort by date instead of relevance\n- **page**: Page number (0-indexed)\n- **hits_per_page**: Results per page (1-1000)\n\nReturns list of stories matching the search criteria.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"query\",\n  \"tags\": [\n    \"string\"\n  ],\n  \"sort_by_date\": false,\n  \"page\": 0,\n  \"hits_per_page\": 20\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Story",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/hackernews/story",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "hackernews",
+                "story"
+              ]
+            },
+            "description": "**Get Story**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nGet detailed information about a specific story.\n\n- **story_id**: Hacker News story ID\n\nReturns complete story details including title, URL, score, and comment count.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"story_id\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Story With Comments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/hackernews/story-with-comments",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "hackernews",
+                "story-with-comments"
+              ]
+            },
+            "description": "**Get Story With Comments**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nGet a story with its comments in one request.\n\n- **story_id**: Hacker News story ID\n- **comment_limit**: Maximum number of comments to return\n- **comment_depth**: Comment tree depth to traverse\n\nReturns complete story and comments data.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"story_id\": 1,\n  \"comment_limit\": 50,\n  \"comment_depth\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Top Stories",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/hackernews/top-stories",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "hackernews",
+                "top-stories"
+              ]
+            },
+            "description": "**Get Top Stories**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nGet IDs of current top stories.\n\n- **limit**: Number of story IDs to return (1-500)\n\nReturns list of story IDs currently on the front page.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"limit\": 50\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Product Hunt",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/producthunt/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "producthunt",
+                "health"
+              ]
+            },
+            "description": "**Health Check**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nHealth check for Product Hunt miner"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Comments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/producthunt/comments",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "producthunt",
+                "comments"
+              ]
+            },
+            "description": "**Get Comments**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nGet comments for a specific post.\n\n- **post_id**: Product Hunt post ID\n- **limit**: Max comments (API complexity limit is ~20)\n- **high_intent_only**: Only return high-intent comments\n\nReturns post comments with sentiment analysis and high-intent detection.\n\n**Note:** Due to API complexity limits, only top-level comments are fetched.\n**Note:** Requires PRODUCTHUNT_API_TOKEN environment variable.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"post_id\": \"post_id\",\n  \"limit\": 20,\n  \"high_intent_only\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Post",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/producthunt/post",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "producthunt",
+                "post"
+              ]
+            },
+            "description": "**Get Post**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nGet detailed information about a specific post.\n\n- **post_id**: Product Hunt post ID (optional)\n- **slug**: Product Hunt post slug (optional)\n\nAt least one of post_id or slug must be provided.\n\nReturns complete post details including votes, comments, makers, and topics.\n\n**Note:** Requires PRODUCTHUNT_API_TOKEN environment variable.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"post_id\": \"string\",\n  \"slug\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Post With Comments",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/producthunt/post-with-comments",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "producthunt",
+                "post-with-comments"
+              ]
+            },
+            "description": "**Get Post With Comments**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nGet a post with its comments in one request.\n\n- **post_id**: Product Hunt post ID (optional)\n- **slug**: Product Hunt post slug (optional)\n- **comment_limit**: Max comments to return\n\nAt least one of post_id or slug must be provided.\n\nReturns complete post and comments data.\n\n**Note:** Requires PRODUCTHUNT_API_TOKEN environment variable.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"post_id\": \"string\",\n  \"slug\": \"string\",\n  \"comment_limit\": 20\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Search Posts",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/producthunt/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "producthunt",
+                "search"
+              ]
+            },
+            "description": "**Search Posts**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nSearch for posts on Product Hunt.\n\n- **query**: Search query (optional, returns all if None)\n- **featured**: Only return featured posts\n- **order**: Order by VOTES, RANKING, NEWEST, or FEATURED_AT\n- **limit**: Max results (API limit is 20)\n\nReturns list of posts matching the search criteria.\n\n**Note:** Requires PRODUCTHUNT_API_TOKEN environment variable.\nGet token at: https://www.producthunt.com/v2/oauth/applications",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"string\",\n  \"featured\": false,\n  \"order\": \"VOTES\",\n  \"limit\": 20\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Google Play",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/google-play/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "google-play",
+                "health"
+              ]
+            },
+            "description": "**Health Check**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nHealth check for Google Play miner"
+          },
+          "response": []
+        },
+        {
+          "name": "Get App Details",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/google-play/app",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "google-play",
+                "app"
+              ]
+            },
+            "description": "**Get App Details**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nGet detailed information about a specific app.\n\n- **app_id**: Google Play app ID (e.g., 'com.freshbooks.andromeda')\n\nReturns complete app details including description, ratings, developer info, etc.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"app_id\": \"app_id\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get App Reviews",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/google-play/reviews",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "google-play",
+                "reviews"
+              ]
+            },
+            "description": "**Get App Reviews**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nGet reviews for a specific app.\n\n- **app_id**: Google Play app ID\n- **sort**: Sort order (newest/most_relevant/rating)\n- **count**: Number of reviews (1-3000)\n- **filter_score**: Filter by rating (1-5), None for all\n- **high_intent_only**: Only return feature requests/complaints\n\nReturns app reviews with sentiment analysis and high-intent detection.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"app_id\": \"app_id\",\n  \"sort\": \"newest\",\n  \"count\": 100,\n  \"filter_score\": 1,\n  \"high_intent_only\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Search Apps",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/google-play/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "google-play",
+                "search"
+              ]
+            },
+            "description": "**Search Apps**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nSearch for apps on Google Play Store.\n\n- **query**: What to search for (e.g., \"invoicing app\", \"email marketing\")\n- **limit**: Max results (1-250)\n\nReturns list of apps with basic info (title, rating, installs, etc.)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"query\",\n  \"limit\": 50\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Apple App Store",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/apple-app-store/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "apple-app-store",
+                "health"
+              ]
+            },
+            "description": "**Health Check**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nHealth check for Apple App Store miner"
+          },
+          "response": []
+        },
+        {
+          "name": "Get App Details",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/apple-app-store/app",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "apple-app-store",
+                "app"
+              ]
+            },
+            "description": "**Get App Details**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nGet detailed information about a specific app.\n\n- **app_id**: Apple App Store app ID (numeric, e.g., '375380948')\n\nReturns complete app details including description, ratings, developer info, etc.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"app_id\": \"app_id\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get App Reviews",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/apple-app-store/reviews",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "apple-app-store",
+                "reviews"
+              ]
+            },
+            "description": "**Get App Reviews**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nGet reviews for a specific app.\n\n- **app_id**: Apple App Store app ID\n- **count**: Number of reviews (1-500)\n- **high_intent_only**: Only return feature requests/complaints\n\nReturns app reviews with sentiment analysis and high-intent detection.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"app_id\": \"app_id\",\n  \"count\": 100,\n  \"high_intent_only\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Search Apps",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/apple-app-store/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "apple-app-store",
+                "search"
+              ]
+            },
+            "description": "**Search Apps**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nSearch for apps on Apple App Store.\n\n- **query**: What to search for (e.g., \"invoicing app\", \"email marketing\")\n- **limit**: Max results (1-100)\n\nReturns list of apps with basic info (title, rating, price, etc.)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"query\",\n  \"limit\": 50\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Chrome Web Store",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/chrome-web-store/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "chrome-web-store",
+                "health"
+              ]
+            },
+            "description": "**Health Check**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nHealth check for Chrome Web Store miner"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Extension Details",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/chrome-web-store/extension",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "chrome-web-store",
+                "extension"
+              ]
+            },
+            "description": "**Get Extension Details**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nGet detailed information about a specific extension.\n\n- **extension_id**: Chrome Web Store extension ID\n\nReturns complete extension details including description, ratings, developer info, etc.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"extension_id\": \"extension_id\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Scan Opportunities",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/chrome-web-store/opportunities",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "chrome-web-store",
+                "opportunities"
+              ]
+            },
+            "description": "**Scan Opportunities**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nScan for market opportunities in Chrome Web Store.\n\nFinds extensions with:\n- High user counts but low ratings (dissatisfied market)\n- Feature request patterns in reviews\n- Potentially abandoned extensions\n\n- **query**: Search query to scan (optional)\n- **category**: Category to scan (optional)\n- **min_users**: Minimum user count threshold\n- **max_rating**: Maximum rating to consider as opportunity\n- **limit**: Max opportunities to return\n\nReturns ranked list of market opportunities with analysis.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category\": \"string\",\n  \"query\": \"string\",\n  \"min_users\": 10000,\n  \"max_rating\": 3.5,\n  \"limit\": 20\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Extension Reviews",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/chrome-web-store/reviews",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "chrome-web-store",
+                "reviews"
+              ]
+            },
+            "description": "**Get Extension Reviews**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nGet reviews for a specific extension.\n\n- **extension_id**: Chrome Web Store extension ID\n- **count**: Number of reviews (1-500)\n- **high_intent_only**: Only return feature requests/complaints\n\nReturns extension reviews with sentiment analysis and high-intent detection.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"extension_id\": \"extension_id\",\n  \"count\": 100,\n  \"high_intent_only\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Search Extensions",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/chrome-web-store/search",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "chrome-web-store",
+                "search"
+              ]
+            },
+            "description": "**Search Extensions**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nSearch for extensions on Chrome Web Store.\n\n- **query**: What to search for (e.g., \"CRM extension\", \"productivity tool\")\n- **limit**: Max results (1-100)\n\nReturns list of extensions with basic info (title, rating, user count, etc.)",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"query\": \"query\",\n  \"limit\": 50\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Shopify",
+      "item": [
+        {
+          "name": "Get App Info",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/shopify/app/{{slug}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "shopify",
+                "app",
+                "{{slug}}"
+              ]
+            },
+            "description": "**Get App Info**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nGet info and reviews for a Shopify app by slug.\n\n- **slug**: App slug (e.g., \"judge-me\")\n\nReturns app data with reviews."
+          },
+          "response": []
+        },
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/shopify/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "shopify",
+                "health"
+              ]
+            },
+            "description": "**Health Check**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nHealth check endpoint"
+          },
+          "response": []
+        },
+        {
+          "name": "Scrape App",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/shopify/scrape",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "shopify",
+                "scrape"
+              ]
+            },
+            "description": "**Scrape App**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nScrape reviews and info for a Shopify app.\n\n- **url_or_slug**: App URL or slug (e.g., \"judge-me\" or full URL)\n- **save_to_file**: Whether to save results to JSON file\n\nReturns app data with reviews.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url_or_slug\": \"url_or_slug\",\n  \"save_to_file\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Scrape App Browser",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/shopify/scrape-browser",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "shopify",
+                "scrape-browser"
+              ]
+            },
+            "description": "**Scrape App Browser**\n\nRequires `Authorization: Bearer {{access_token}}`.\n\nScrape reviews using browser automation (Playwright).\nGets JavaScript-rendered reviews that HTML scraper can't see.\n\n- **url_or_slug**: App URL or slug (e.g., \"privy\" or full URL)\n- **save_to_file**: Whether to save results to JSON file\n\nReturns app data with full reviews from browser rendering.\nNote: Slower than HTML scraping (~3-5 seconds) but more complete.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"url_or_slug\": \"url_or_slug\",\n  \"save_to_file\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Slack",
+      "item": [
+        {
+          "name": "Slack Connect",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/slack/connect",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "slack",
+                "connect"
+              ]
+            },
+            "description": "**Slack Connect**\n\nRequires `Authorization: Bearer {{access_token}}`."
+          },
+          "response": []
+        },
+        {
+          "name": "Slack Oauth Callback",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/slack/oauth/callback",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "slack",
+                "oauth",
+                "callback"
+              ],
+              "query": [
+                {
+                  "key": "code",
+                  "value": "{{code}}"
+                },
+                {
+                  "key": "state",
+                  "value": "{{state}}"
+                },
+                {
+                  "key": "error",
+                  "value": "{{error}}"
+                }
+              ]
+            },
+            "description": "**Slack Oauth Callback**\n\nNo auth required.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Discord",
+      "item": [
+        {
+          "name": "Discord Connect",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/discord/connect",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "discord",
+                "connect"
+              ]
+            },
+            "description": "**Discord Connect**\n\nRequires `Authorization: Bearer {{access_token}}`."
+          },
+          "response": []
+        },
+        {
+          "name": "Discord Oauth Callback",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/discord/oauth/callback",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "discord",
+                "oauth",
+                "callback"
+              ],
+              "query": [
+                {
+                  "key": "code",
+                  "value": "{{code}}"
+                },
+                {
+                  "key": "error",
+                  "value": "{{error}}"
+                }
+              ]
+            },
+            "description": "**Discord Oauth Callback**\n\nNo auth required.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Link Discord Channel",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/discord/link",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "discord",
+                "link"
+              ]
+            },
+            "description": "**Link Discord Channel**\n\nRequires `Authorization: Bearer {{access_token}}`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"guild_id\": \"guild_id\",\n  \"channel_id\": \"channel_id\",\n  \"guild_name\": \"string\",\n  \"channel_name\": \"string\",\n  \"discord_user_id\": \"string\",\n  \"discord_username\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Unlink Discord Channel",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/discord/unlink",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "discord",
+                "unlink"
+              ]
+            },
+            "description": "**Unlink Discord Channel**\n\nRequires `Authorization: Bearer {{access_token}}`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Telegram",
+      "item": [
+        {
+          "name": "Telegram Webhook",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/telegram/webhook",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "telegram",
+                "webhook"
+              ]
+            },
+            "description": "**Telegram Webhook**\n\nNo auth required.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "health"
+              ]
+            },
+            "description": "**Health Check**\n\nNo auth required.\n\nOverall system health check.\n\nReturns:\n    {\n      \"status\": \"healthy\" | \"degraded\" | \"unhealthy\",\n      \"timestamp\": \"2024-01-15T10:30:00Z\",\n      \"services\": {\n        \"database\": \"healthy\",\n        \"celery\": \"healthy\",\n        \"redis\": \"healthy\"\n      }\n    }",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Alerts Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/health/alerts",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "health",
+                "alerts"
+              ]
+            },
+            "description": "**Alerts Health**\n\nNo auth required.\n\nAlert system health metrics.\n\nReturns:\n    {\n      \"status\": \"healthy\",\n      \"metrics\": {\n        \"total_alerts\": 42,\n        \"enabled_alerts\": 38,\n        \"alerts_due_now\": 3,\n        \"recent_failures\": 2,\n        \"avg_execution_time_ms\": 1250\n      }\n    }",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Celery Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/health/celery",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "health",
+                "celery"
+              ]
+            },
+            "description": "**Celery Health**\n\nNo auth required.\n\nCelery worker and queue health.\n\nReturns:\n    {\n      \"status\": \"healthy\",\n      \"workers\": {\n        \"worker1@hostname\": {\n          \"status\": \"online\",\n          \"active_tasks\": 3,\n          \"processed_tasks\": 1234\n        }\n      },\n      \"queues\": {\n        \"default\": {\n          \"pending_tasks\": 12\n        }\n      }\n    }",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Channels Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/health/channels",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "health",
+                "channels"
+              ]
+            },
+            "description": "**Channels Health**\n\nNo auth required.\n\nNotification channel health.\n\nReturns:\n    {\n      \"status\": \"healthy\",\n      \"channels\": {\n        \"email\": {\n          \"status\": \"healthy\",\n          \"provider\": \"Resend\",\n          \"initialized\": true\n        },\n        \"telegram\": {\n          \"status\": \"not_configured\",\n          \"initialized\": false\n        }\n      }\n    }",
+            "auth": {
+              "type": "noauth"
+            }
           },
           "response": []
         }
