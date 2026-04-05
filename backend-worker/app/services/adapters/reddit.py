@@ -8,9 +8,10 @@ Hybrid search approach for maximum relevance:
 
 Uses curated subreddits when none specified.
 """
+import asyncio
 import math
 from datetime import datetime, timezone, timedelta
-from typing import Dict, List, Set
+from typing import List, Set, Tuple
 from app.services.adapters.base import SourceAdapter
 from app.services.miners.reddit_scraper import RedditMiner
 from app.services.google_serp_reddit import GoogleRedditDiscovery
@@ -37,9 +38,9 @@ class RedditAdapter(SourceAdapter):
     Hybrid Reddit adapter combining Google SERP discovery with native Reddit API.
     
     Strategy:
-    1. Use Google SERP to find high-relevance Reddit threads
-    2. Fetch full post content via Reddit API for discovered threads
-    3. Supplement with additional results from Reddit native search
+    1. Use Google SERP to boost especially relevant Reddit threads
+    2. Fetch native Reddit candidates from either explicit subreddit lanes
+       or the default combined curated search
     4. Score and rank all results by engagement signals
     """
     
@@ -47,6 +48,7 @@ class RedditAdapter(SourceAdapter):
     GOOGLE_RANK_BOOST = 50  # Bonus points for Google-discovered posts
     UPVOTE_WEIGHT = 1.0
     COMMENT_WEIGHT = 2.0  # Comments indicate discussion quality
+    MAX_SUBREDDIT_LANE_CONCURRENCY = 3
     
     @property
     def source_name(self) -> str:
@@ -58,20 +60,27 @@ class RedditAdapter(SourceAdapter):
         filters: SearchFilters,
         target_id: str = None,
     ) -> List[NormalizedResult]:
-        subreddits = filters.subreddits if filters.subreddits else DEFAULT_SUBREDDITS
-        
-        # Step 1: Google SERP discovery (high relevance)
-        google_results = self._google_discovery(query, subreddits)
+        explicit_subreddits = bool(filters.subreddits)
+        subreddits = filters.subreddits if explicit_subreddits else DEFAULT_SUBREDDITS
+
+        # Step 1: Google SERP discovery (high relevance) + native retrieval
+        google_results, native_search = await asyncio.gather(
+            asyncio.to_thread(self._google_discovery, query, subreddits),
+            self._reddit_native_search(
+                query,
+                subreddits,
+                filters,
+                explicit_subreddits=explicit_subreddits,
+            ),
+        )
+        native_results, native_requested = native_search
         google_post_ids: Set[str] = {r.post_id for r in google_results}
-        
-        # Step 2: Reddit native search (comprehensive)
-        native_results = self._reddit_native_search(query, subreddits, filters)
         
         # Step 3: Post-filter native results by time (for 3months/6months)
         native_results_filtered = self._post_filter_by_time(
             native_results, 
             filters.time_range,
-            filters.limit_per_source
+            native_requested
         )
         
         # Step 4: Validate yield
@@ -79,7 +88,7 @@ class RedditAdapter(SourceAdapter):
         yield_result = yield_validator.validate_with_metrics(
             pre_filter_count=len(native_results),
             post_filter_count=len(native_results_filtered),
-            requested=filters.limit_per_source,
+            requested=native_requested,
             context=f"{filters.time_range} filter"
         )
         if yield_result.warning:
@@ -114,42 +123,164 @@ class RedditAdapter(SourceAdapter):
             print(f"[RedditAdapter] Google discovery failed: {e}")
             return []
     
-    def _reddit_native_search(
+    async def _reddit_native_search(
         self, 
         query: str, 
         subreddits: List[str], 
-        filters: SearchFilters
-    ) -> List:
+        filters: SearchFilters,
+        *,
+        explicit_subreddits: bool,
+    ) -> Tuple[List, int]:
         """Search Reddit using native API with pagination for reliable results."""
-        miner = RedditMiner()
-        
-        time_filter_map = {
-            "day": "day", "week": "week",
-            "month": "month", "3months": "year", "6months": "year",
-            "year": "year", "all": "all"
-        }
-        
-        # Calculate pagination plan using the strategy
-        pagination_plan = self._calculate_pagination_plan(filters)
-        
-        # Since pipeline distributes limit across queries, this adapter call handles exactly 1 query
-        # Use the first (and only) page count from the plan
-        pages_for_this_query = pagination_plan.pages_per_query[0] if pagination_plan.pages_per_query else 1
-        
-        print(f"[RedditAdapter] Pagination: {pages_for_this_query} pages (multiplier: {pagination_plan.overfetch_multiplier}x)")
-        
-        posts = miner.search_paginated(
-            query=query,
-            subreddit="+".join(subreddits),
-            time_filter=time_filter_map.get(filters.time_range, "month"),
-            sort="relevance",
-            pages=pages_for_this_query,
-            per_page=100
+        if not explicit_subreddits:
+            posts = await asyncio.to_thread(
+                self._search_native_combined_sync,
+                query,
+                subreddits,
+                filters.time_range,
+                filters.limit_per_source,
+            )
+            return self._dedupe_native_posts(posts), filters.limit_per_source
+
+        per_subreddit_requested = max(1, math.ceil(filters.limit_per_source / max(len(subreddits), 1)))
+        semaphore = asyncio.Semaphore(self.MAX_SUBREDDIT_LANE_CONCURRENCY)
+
+        lane_tasks = [
+            self._fetch_native_subreddit_lane(
+                query,
+                subreddit,
+                filters.time_range,
+                per_subreddit_requested,
+                semaphore,
+            )
+            for subreddit in subreddits
+        ]
+
+        lane_results = await asyncio.gather(*lane_tasks, return_exceptions=True)
+
+        native_results = []
+        successful_lane_count = 0
+        lane_failures: list[tuple[str, Exception]] = []
+
+        for subreddit, lane_result in zip(subreddits, lane_results):
+            if isinstance(lane_result, Exception):
+                lane_failures.append((subreddit, lane_result))
+                print(f"[RedditAdapter] Native lane failed for r/{subreddit}: {lane_result}")
+                continue
+
+            successful_lane_count += 1
+            native_results.extend(lane_result)
+
+        if successful_lane_count == 0:
+            first_failure = lane_failures[0][1] if lane_failures else RuntimeError("Unknown Reddit lane failure")
+            raise RuntimeError("Reddit native search failed for all selected subreddits") from first_failure
+
+        return (
+            self._dedupe_native_posts(native_results),
+            per_subreddit_requested * successful_lane_count,
         )
-        
-        return posts
-    
-    def _calculate_pagination_plan(self, filters: SearchFilters):
+
+    async def _fetch_native_subreddit_lane(
+        self,
+        query: str,
+        subreddit: str,
+        time_range: str,
+        requested_limit: int,
+        semaphore: asyncio.Semaphore,
+    ) -> List:
+        async with semaphore:
+            return await asyncio.to_thread(
+                self._search_native_subreddit_sync,
+                query,
+                subreddit,
+                time_range,
+                requested_limit,
+            )
+
+    def _search_native_combined_sync(
+        self,
+        query: str,
+        subreddits: List[str],
+        time_range: str,
+        requested_limit: int,
+    ) -> List:
+        pagination_plan = self._calculate_pagination_plan(
+            requested_limit=requested_limit,
+            time_range=time_range,
+            page_size=100,
+        )
+        pages_for_query = pagination_plan.pages_per_query[0] if pagination_plan.pages_per_query else 1
+
+        print(
+            f"[RedditAdapter] Combined pagination: {pages_for_query} pages "
+            f"(multiplier: {pagination_plan.overfetch_multiplier}x)"
+        )
+
+        miner = RedditMiner()
+        try:
+            return miner.search_paginated(
+                query=query,
+                subreddit="+".join(subreddits),
+                time_filter=self._get_native_time_filter(time_range),
+                sort="relevance",
+                pages=pages_for_query,
+                per_page=100,
+            )
+        finally:
+            miner.client.close()
+
+    def _search_native_subreddit_sync(
+        self,
+        query: str,
+        subreddit: str,
+        time_range: str,
+        requested_limit: int,
+    ) -> List:
+        page_size = min(max(requested_limit, 1), 100)
+        pagination_plan = self._calculate_pagination_plan(
+            requested_limit=requested_limit,
+            time_range=time_range,
+            page_size=page_size,
+        )
+        pages_for_query = pagination_plan.pages_per_query[0] if pagination_plan.pages_per_query else 1
+
+        print(
+            f"[RedditAdapter] Lane r/{subreddit}: {pages_for_query} pages × {page_size} "
+            f"(requested={requested_limit}, multiplier={pagination_plan.overfetch_multiplier}x)"
+        )
+
+        miner = RedditMiner()
+        try:
+            return miner.search_paginated(
+                query=query,
+                subreddit=subreddit,
+                time_filter=self._get_native_time_filter(time_range),
+                sort="relevance",
+                pages=pages_for_query,
+                per_page=page_size,
+            )
+        finally:
+            miner.client.close()
+
+    def _get_native_time_filter(self, time_range: str) -> str:
+        time_filter_map = {
+            "day": "day",
+            "week": "week",
+            "month": "month",
+            "3months": "year",
+            "6months": "year",
+            "year": "year",
+            "all": "all",
+        }
+        return time_filter_map.get(time_range, "month")
+
+    def _calculate_pagination_plan(
+        self,
+        *,
+        requested_limit: int,
+        time_range: str,
+        page_size: int,
+    ):
         """
         Calculate pagination plan using TimeRangePaginationStrategy.
         
@@ -159,14 +290,33 @@ class RedditAdapter(SourceAdapter):
         """
         strategy = TimeRangePaginationStrategy()
         config = PaginationConfig(
-            requested_limit=filters.limit_per_source,  # Already distributed by pipeline
-            page_size=100,
-            time_range=filters.time_range,
+            requested_limit=requested_limit,
+            page_size=page_size,
+            time_range=time_range,
             num_parallel_queries=1,  # This adapter call = 1 query (not filters.num_expanded_queries!)
             max_pages=5
         )
         plan = strategy.calculate(config)
         return plan
+
+    def _dedupe_native_posts(self, posts: List) -> List:
+        unique_posts = []
+        seen_ids = set()
+        seen_permalinks = set()
+
+        for post in posts:
+            post_dict = post.to_dict()
+            post_id = post_dict["id"]
+            permalink = post_dict["permalink"].lower().rstrip("/")
+
+            if post_id in seen_ids or permalink in seen_permalinks:
+                continue
+
+            seen_ids.add(post_id)
+            seen_permalinks.add(permalink)
+            unique_posts.append(post)
+
+        return unique_posts
     
     def _calculate_overfetch_limit(
         self, 
@@ -288,8 +438,11 @@ class RedditAdapter(SourceAdapter):
             normalized = self._to_normalized(post, google_discovered=(post_id in google_post_ids))
             scored_results.append((score, normalized))
         
-        # Sort by score descending
-        scored_results.sort(key=lambda x: x[0], reverse=True)
+        # Sort by relevance score first, then let fresher posts win ties.
+        scored_results.sort(
+            key=lambda item: (item[0], item[1].date.timestamp()),
+            reverse=True,
+        )
         
         # Return top results
         return [result for _, result in scored_results[:limit]]
