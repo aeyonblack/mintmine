@@ -222,7 +222,7 @@ async def create_and_execute_once_off(
             else "Once-off run completed with no new results.",
             "alert_id": str(alert.id),
             "run_id": str(run.id) if run else None,
-            "alert_url": f"{app_url.rstrip('/')}/app/alerts/{alert.id}",
+            "alert_url": f"{app_url.rstrip('/')}/home/alerts/{alert.id}",
             "keywords": keywords,
             "sources": sources,
             "subreddits": subreddits,

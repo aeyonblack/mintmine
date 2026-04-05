@@ -294,7 +294,7 @@ function handleAlertClick(alertId: string) {
     entity_type: 'alert',
     entity_id: alertId,
   })
-  router.push(`/app/alerts/${alertId}`)
+  router.push(`/home/alerts/${alertId}`)
 }
 
 function nextRunLabel(alert: Alert): string {
@@ -429,7 +429,7 @@ function nextRunLabel(alert: Alert): string {
             <span>{{ totalMentions }} total mentions</span>
           </div>
           <button
-            @click="router.push('/app/alerts/all')"
+            @click="router.push('/home/alerts/all')"
             class="flex items-center gap-1 text-xs text-secondary hover:text-primary transition-colors"
           >
             <span>View all</span>
@@ -641,7 +641,7 @@ function nextRunLabel(alert: Alert): string {
         </p>
         <button
           v-if="!searchQuery"
-          @click="router.push('/app/search')"
+          @click="router.push('/home/search')"
           class="inline-flex items-center gap-2 rounded-2xl bg-[var(--action-primary-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--action-primary-text)] transition-colors hover:bg-[var(--action-primary-bg-hover)]"
         >
           <Search :size="16" />

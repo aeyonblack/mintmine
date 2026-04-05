@@ -13,11 +13,11 @@ interface OnboardingDraft {
 const TOTAL_STEPS = 3
 
 function sanitizeNextPath(value: unknown): string {
-  if (typeof value !== 'string') return '/app/search'
+  if (typeof value !== 'string') return '/home/search'
   const trimmed = value.trim()
-  if (!trimmed.startsWith('/')) return '/app/search'
-  if (trimmed.startsWith('//')) return '/app/search'
-  if (trimmed.includes('://')) return '/app/search'
+  if (!trimmed.startsWith('/')) return '/home/search'
+  if (trimmed.startsWith('//')) return '/home/search'
+  if (trimmed.includes('://')) return '/home/search'
   return trimmed
 }
 

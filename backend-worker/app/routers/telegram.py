@@ -600,7 +600,7 @@ async def telegram_webhook(
                     "chat_type": link.chat_type,
                     "username": link.username,
                 },
-                action_url="/app/alerts",
+                action_url="/home/alerts",
                 action_label="View alerts",
                 dedupe_key=f"channel_linked:telegram:{link.chat_id}",
                 dedupe_window_seconds=300,

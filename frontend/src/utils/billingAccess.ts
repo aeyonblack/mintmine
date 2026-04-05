@@ -29,7 +29,7 @@ export function isBillingErrorCode(code: unknown): boolean {
 
 export function shouldTrackPageViewForRoute(path: string, billingGateRequired: boolean): boolean {
   if (billingGateRequired) return false
-  return path.startsWith('/app') || path.startsWith('/settings')
+  return path.startsWith('/home') || path.startsWith('/settings')
 }
 
 export function buildLoginWithNext(nextPath: string): string {

@@ -81,10 +81,10 @@ const user = computed(() => {
 
 // Main navigation items (with routes)
 const mainNavItems = [
-  { name: 'Search Box', path: '/app/search', icon: Search },
-  { name: 'Smart Alerts', path: '/app/alerts', icon: Bell },
-  { name: 'Inbox', path: '/app/inbox', icon: InboxIcon },
-  { name: 'Engagement', path: '/app/engagement', icon: BarChart3 },
+  { name: 'Search Box', path: '/home/search', icon: Search },
+  { name: 'Smart Alerts', path: '/home/alerts', icon: Bell },
+  { name: 'Inbox', path: '/home/inbox', icon: InboxIcon },
+  { name: 'Engagement', path: '/home/engagement', icon: BarChart3 },
 ]
 
 const TRACKING_WINDOW_DAYS = 7
@@ -228,14 +228,14 @@ const isNavActive = (path: string) => {
 }
 
 const getNavBadgeCount = (path: string) => {
-  if (path === '/app/inbox') return inboxStore.unreadCount
+  if (path === '/home/inbox') return inboxStore.unreadCount
   return 0
 }
 
-const lastAlertsRoute = ref('/app/alerts')
+const lastAlertsRoute = ref('/home/alerts')
 
 const getNavTarget = (path: string) => {
-  return path === '/app/alerts' ? lastAlertsRoute.value || '/app/alerts' : path
+  return path === '/home/alerts' ? lastAlertsRoute.value || '/home/alerts' : path
 }
 
 // Mobile nav items
@@ -306,7 +306,7 @@ onMounted(() => {
 watch(
   () => route.fullPath,
   (fullPath) => {
-    if (route.path.startsWith('/app/alerts')) {
+    if (route.path.startsWith('/home/alerts')) {
       lastAlertsRoute.value = fullPath
       localStorage.setItem(LAST_ALERTS_ROUTE_KEY, fullPath)
     }
@@ -487,7 +487,7 @@ watch(
               <router-link
                 v-for="item in trackedAlerts"
                 :key="item.alert_id"
-                :to="`/app/alerts/${item.alert_id}`"
+                :to="`/home/alerts/${item.alert_id}`"
                 class="flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-secondary hover:bg-surface-hover hover:text-primary transition-all"
               >
                 <div class="min-w-0 flex-1">
@@ -632,7 +632,7 @@ watch(
           :class="showLeftSidebar ? 'px-6' : 'px-0 flex justify-center'"
         >
           <router-link
-            :to="getNavTarget('/app/search')"
+            :to="getNavTarget('/home/search')"
             class="flex items-center transition-all duration-300"
             :class="showLeftSidebar ? 'gap' : 'justify-center'"
           >
@@ -745,7 +745,7 @@ watch(
                   <router-link
                     v-for="item in trackedAlerts"
                     :key="item.alert_id"
-                    :to="`/app/alerts/${item.alert_id}`"
+                    :to="`/home/alerts/${item.alert_id}`"
                     class="flex items-center justify-between gap-3 px-3 py-2 text-secondary hover:bg-surface-hover hover:text-primary rounded-lg transition-all"
                     @mouseenter="openTrackingPopover($event, item)"
                     @mouseleave="scheduleTrackingPopoverClose"

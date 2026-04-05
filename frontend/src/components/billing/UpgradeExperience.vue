@@ -222,7 +222,7 @@ async function handleReturn() {
     await router.push(nextPath.value)
     return
   }
-  await router.push('/app/search')
+  await router.push('/home/search')
 }
 
 async function handleCheckoutReturnFlow() {

@@ -293,14 +293,14 @@ watch(canvasOpen, (isOpen) => {
         <div class="flex items-center justify-between gap-3 flex-1">
           <div class="flex items-center gap-2 text-sm">
             <router-link
-              to="/app/alerts"
+              to="/home/alerts"
               class="text-secondary hover:text-primary transition-colors"
             >
               Smart Alerts
             </router-link>
             <ChevronRight :size="14" class="text-tertiary" />
             <router-link
-              :to="`/app/alerts/${alertId}`"
+              :to="`/home/alerts/${alertId}`"
               class="text-secondary hover:text-primary transition-colors truncate max-w-[150px]"
             >
               {{ displayAlert?.name ?? 'Alert' }}

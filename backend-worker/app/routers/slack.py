@@ -185,7 +185,7 @@ async def slack_oauth_callback(
                 "webhook_channel": link.webhook_channel,
                 "webhook_channel_id": link.webhook_channel_id,
             },
-            action_url="/app/alerts",
+            action_url="/home/alerts",
             action_label="View alerts",
             dedupe_key=(
                 f"channel_linked:slack:{link.team_id or 'none'}:"

@@ -173,7 +173,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function signInWithGoogle(nextPath: string): Promise<void> {
-    const safeNext = nextPath.startsWith('/') ? nextPath : '/app/search'
+    const safeNext = nextPath.startsWith('/') ? nextPath : '/home/search'
     const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`
 
     const { error } = await supabase.auth.signInWithOAuth({

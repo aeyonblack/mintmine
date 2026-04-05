@@ -75,7 +75,7 @@ class TelegramNotifier(BaseNotifier):
                     [
                         {
                             "text": "View all mentions",
-                            "url": f"{self.app_url}/app/alerts/{alert.id}",
+                            "url": f"{self.app_url}/home/alerts/{alert.id}",
                         }
                     ]
                 ]

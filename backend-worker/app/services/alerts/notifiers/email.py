@@ -93,7 +93,7 @@ class EmailNotifier(BaseNotifier):
             results=top_mentions,
             total_new=len(results),
             sentiment=sentiment_summary,
-            view_all_url=f"{self.app_url}/app/alerts/{alert.id}",
+            view_all_url=f"{self.app_url}/home/alerts/{alert.id}",
             unsubscribe_url=f"{self.app_url}/api/alerts/{alert.id}/unsubscribe",
         )
 
@@ -102,7 +102,7 @@ class EmailNotifier(BaseNotifier):
             alert_name=alert.name,
             results=top_mentions,
             total_new=len(results),
-            view_all_url=f"{self.app_url}/app/alerts/{alert.id}",
+            view_all_url=f"{self.app_url}/home/alerts/{alert.id}",
         )
 
         return {

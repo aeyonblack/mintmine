@@ -374,7 +374,7 @@ def _record_delivery_failure(
                         "channel": channel,
                         "error_message": error_message[:1000],
                     },
-                    action_url=f"/app/alerts/{alert_id}/runs/{run_id}",
+                    action_url=f"/home/alerts/{alert_id}/runs/{run_id}",
                     action_label="View run",
                     dedupe_key=f"delivery_failed:{run_id}:{channel}",
                     dedupe_window_seconds=3600,

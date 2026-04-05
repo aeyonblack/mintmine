@@ -60,7 +60,7 @@ class DiscordNotifier(BaseNotifier):
                 lines.append(f"{idx}) {title}")
 
         lines.append("")
-        lines.append(f"{self.app_url}/app/alerts/{alert.id}")
+        lines.append(f"{self.app_url}/home/alerts/{alert.id}")
 
         content = "\n".join(lines)
         # Discord hard limit for message content

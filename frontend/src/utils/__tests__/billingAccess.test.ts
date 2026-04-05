@@ -12,7 +12,7 @@ import {
 
 describe('billingAccess', () => {
   it('sanitizes internal paths and rejects external targets', () => {
-    expect(sanitizeInternalPath('/app/search')).toBe('/app/search')
+    expect(sanitizeInternalPath('/home/search')).toBe('/home/search')
     expect(sanitizeInternalPath('/upgrade?plan=pro')).toBe('/upgrade?plan=pro')
     expect(sanitizeInternalPath('https://example.com')).toBeNull()
     expect(sanitizeInternalPath('//example.com')).toBeNull()
@@ -22,7 +22,7 @@ describe('billingAccess', () => {
     expect(
       buildUpgradePath({
         plan: 'pro',
-        nextPath: '/app/engagement',
+        nextPath: '/home/engagement',
         checkout: 'start',
       }),
     ).toBe('/upgrade?next=%2Fapp%2Fengagement&plan=pro&checkout=start')
@@ -54,7 +54,7 @@ describe('billingAccess', () => {
           requestPath: '/api/alerts',
           details: { required_plan: 'pro' },
         },
-        '/app/alerts',
+        '/home/alerts',
       ),
     ).toBe('/upgrade?next=%2Fapp%2Falerts&plan=pro&reason=feature_not_available&intent=alerts')
 
@@ -71,7 +71,7 @@ describe('billingAccess', () => {
             limit: 100,
           },
         },
-        '/app/search',
+        '/home/search',
       ),
     ).toBe(
       '/upgrade?next=%2Fapp%2Fsearch&plan=pro&reason=quota_exceeded&intent=search&metric_key=search_requests&used=100&limit=100',
@@ -82,11 +82,11 @@ describe('billingAccess', () => {
     expect(isBillingErrorCode('BILLING_REQUIRED')).toBe(true)
     expect(isBillingErrorCode('HTTP_500')).toBe(false)
 
-    expect(shouldTrackPageViewForRoute('/app/search', false)).toBe(true)
+    expect(shouldTrackPageViewForRoute('/home/search', false)).toBe(true)
     expect(shouldTrackPageViewForRoute('/settings/billing', false)).toBe(true)
     expect(shouldTrackPageViewForRoute('/settings/billing', true)).toBe(false)
 
-    expect(shouldHandleBillingInterrupt('/app/search')).toBe(true)
+    expect(shouldHandleBillingInterrupt('/home/search')).toBe(true)
     expect(shouldHandleBillingInterrupt('/upgrade')).toBe(false)
     expect(shouldHandleBillingInterrupt('/settings/billing')).toBe(false)
   })

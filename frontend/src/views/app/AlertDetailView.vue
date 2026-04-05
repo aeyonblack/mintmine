@@ -110,7 +110,7 @@ async function handleDeleteAlert() {
     try {
       await alertsStore.remove(displayAlert.value.id)
       showSuccessToast('Alert Deleted', 'Successfully deleted alert')
-      router.push('/app/alerts')
+      router.push('/home/alerts')
     } catch (e: unknown) {
       if (shouldSuppressBillingToast(e)) return
       showErrorToast('Failed to delete alert', e instanceof Error ? e.message : 'Unknown error')
@@ -171,7 +171,7 @@ function formatDuration(ms: number | null): string {
 }
 
 function handleRunClick(run: AlertRun) {
-  router.push(`/app/alerts/${run.alert_id}/runs/${run.id}`)
+  router.push(`/home/alerts/${run.alert_id}/runs/${run.id}`)
 }
 
 function alertFrequencyLabel(): string {
@@ -232,7 +232,7 @@ watch(
       <!-- Breadcrumbs -->
       <template #breadcrumbs>
         <div class="flex items-center gap-2 text-sm">
-          <router-link to="/app/alerts" class="text-secondary hover:text-primary transition-colors">
+          <router-link to="/home/alerts" class="text-secondary hover:text-primary transition-colors">
             Smart Alerts
           </router-link>
           <ChevronRight :size="14" class="text-tertiary" />

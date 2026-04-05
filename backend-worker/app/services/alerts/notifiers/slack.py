@@ -104,7 +104,7 @@ class SlackNotifier(BaseNotifier):
                 {
                     "type": "button",
                     "text": {"type": "plain_text", "text": "View alert"},
-                    "url": f"{self.app_url}/app/alerts/{alert_id}",
+                    "url": f"{self.app_url}/home/alerts/{alert_id}",
                 },
                 {
                     "type": "button",
@@ -148,7 +148,7 @@ class SlackNotifier(BaseNotifier):
                 lines.append(f"{idx}) {title}")
 
         lines.append("")
-        lines.append(f"{self.app_url}/app/alerts/{alert.id}")
+        lines.append(f"{self.app_url}/home/alerts/{alert.id}")
 
         return {
             "text": "\n".join(lines),

@@ -48,49 +48,89 @@ const router = createRouter({
     },
     {
       path: '/app',
-      redirect: '/app/search',
+      redirect: '/home/search',
       meta: { auth: 'auth-required' },
     },
     {
       path: '/app/search',
+      redirect: '/home/search',
+      meta: { auth: 'auth-required' },
+    },
+    {
+      path: '/app/alerts',
+      redirect: '/home/alerts',
+      meta: { auth: 'auth-required' },
+    },
+    {
+      path: '/app/alerts/:id',
+      redirect: (to) => `/home/alerts/${to.params.id}`,
+      meta: { auth: 'auth-required' },
+    },
+    {
+      path: '/app/alerts/:alertId/runs/:runId',
+      redirect: (to) => `/home/alerts/${to.params.alertId}/runs/${to.params.runId}`,
+      meta: { auth: 'auth-required' },
+    },
+    {
+      path: '/app/inbox',
+      redirect: '/home/inbox',
+      meta: { auth: 'auth-required' },
+    },
+    {
+      path: '/app/library',
+      redirect: '/home/library',
+      meta: { auth: 'auth-required' },
+    },
+    {
+      path: '/app/engagement',
+      redirect: '/home/engagement',
+      meta: { auth: 'auth-required' },
+    },
+    {
+      path: '/home',
+      redirect: '/home/search',
+      meta: { auth: 'auth-required' },
+    },
+    {
+      path: '/home/search',
       name: 'app-search',
       component: () => import('../views/app/SearchView.vue'),
       meta: { auth: 'auth-required' },
     },
     {
-      path: '/app/alerts',
+      path: '/home/alerts',
       name: 'app-alerts',
       component: () => import('../views/app/AlertsView.vue'),
       meta: { auth: 'auth-required' },
     },
     {
-      path: '/app/alerts/:id',
+      path: '/home/alerts/:id',
       name: 'app-alert-detail',
       component: () => import('../views/app/AlertDetailView.vue'),
       props: true,
       meta: { auth: 'auth-required' },
     },
     {
-      path: '/app/alerts/:alertId/runs/:runId',
+      path: '/home/alerts/:alertId/runs/:runId',
       name: 'app-run-detail',
       component: () => import('../views/app/RunDetailView.vue'),
       props: true,
       meta: { auth: 'auth-required' },
     },
     {
-      path: '/app/inbox',
+      path: '/home/inbox',
       name: 'app-inbox',
       component: () => import('../views/app/InboxView.vue'),
       meta: { auth: 'auth-required' },
     },
     {
-      path: '/app/library',
+      path: '/home/library',
       name: 'app-library',
       component: () => import('../views/app/LibraryView.vue'),
       meta: { auth: 'auth-required' },
     },
     {
-      path: '/app/engagement',
+      path: '/home/engagement',
       name: 'app-engagement',
       component: () => import('../views/app/EngagementView.vue'),
       meta: { auth: 'auth-required' },
@@ -244,7 +284,7 @@ router.beforeEach(async (to) => {
     }
 
     const nextPath = sanitizeInternalPath(to.query.next)
-    return nextPath || '/app/search'
+    return nextPath || '/home/search'
   }
 
   if (authMode === 'auth-required' || authMode === 'onboarding-only') {
@@ -272,7 +312,7 @@ router.beforeEach(async (to) => {
 
     if (authMode === 'onboarding-only') {
       if (!authStore.needsOnboarding) {
-        return '/app/search'
+        return '/home/search'
       }
       return true
     }
