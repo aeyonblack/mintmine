@@ -13,10 +13,7 @@ import SourcesTab from '@/components/canvas/SourcesTab.vue'
 import KeywordsTab from '@/components/canvas/KeywordsTab.vue'
 import ThreadDetailView from '@/components/thread/ThreadDetailView.vue'
 import type { ThreadDetail } from '@/types/thread'
-import {
-  DEFAULT_CANVAS_SPLIT_VW,
-  DESKTOP_CANVAS_SPLIT_BREAKPOINT,
-} from '@/utils/canvasLayout'
+import { DEFAULT_CANVAS_SPLIT_VW, DESKTOP_CANVAS_SPLIT_BREAKPOINT } from '@/utils/canvasLayout'
 
 const props = withDefaults(
   defineProps<{
@@ -69,7 +66,7 @@ provide(
         :style="{ left: `${props.splitStartVw}vw`, width: `${props.canvasWidth}vw` }"
       >
         <div
-          class="bg-strata-900 rounded-3xl shadow-2xl shadow-black/20 h-full flex flex-col border border-strata-800 overflow-hidden"
+          class="bg-strata-900 rounded-3xl shadow-[0_24px_52px_-38px_rgba(0,0,0,0.52)] h-full flex flex-col border border-strata-800 overflow-hidden"
         >
           <!-- Thread Detail View (when active) -->
           <ThreadDetailView
@@ -99,7 +96,7 @@ provide(
             </header>
 
             <!-- Tabs -->
-            <div class="border-b border-strata-800 px-5 py-3 flex-shrink-0">
+            <div class="border-b border-strata-800 px-5 py-3 shrink-0">
               <CanvasTabs v-model="activeTab" :tabs="props.tabs" />
             </div>
 
@@ -184,7 +181,7 @@ provide(
 <style scoped>
 .canvas-font {
   font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
-  font-size: 0.9em;
+  /* font-size: 0.9em; */
   letter-spacing: -0.01em;
 }
 </style>

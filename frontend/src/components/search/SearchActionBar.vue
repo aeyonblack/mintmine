@@ -112,7 +112,7 @@ onBeforeUnmount(() => {
           <Teleport to="body">
             <div
               v-if="sortDropdownOpen"
-              class="dropdown-sort fixed w-56 bg-elevated rounded-2xl shadow-2xl overflow-hidden z-100"
+              class="dropdown-sort fixed w-56 bg-elevated rounded-2xl shadow-[0_22px_48px_-36px_rgba(0,0,0,0.62)] overflow-hidden z-100"
               :style="{
                 top: `${sortPopupPos.top}px`,
                 left: `${sortPopupPos.left}px`,
@@ -123,7 +123,7 @@ onBeforeUnmount(() => {
                   v-for="option in props.sortOptions"
                   :key="option"
                   @click.stop="selectSortOption(option)"
-                  class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary text-secondary"
+                  class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all hover:bg-strata-750 hover:text-primary text-secondary"
                 >
                   <span class="text-sm flex-1 font-medium">{{ option }}</span>
                   <Check v-if="currentSort === option" :size="16" class="text-info shrink-0" />
