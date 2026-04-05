@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from datetime import datetime
+
+from app.models.billing import BillingSubscription
 from app.routers.billing import _sanitize_internal_path
 from app.services.billing.catalog import (
     BillingPeriod,
@@ -7,6 +10,7 @@ from app.services.billing.catalog import (
     billing_period_for_variant_id,
     coerce_provider_status,
     coerce_subscription_status,
+    get_plan_definition,
     get_plan_definition_for_variant_id,
     get_upgrade_plan_slug,
     plan_slug_for_variant_id,
@@ -14,7 +18,13 @@ from app.services.billing.catalog import (
 from app.services.billing.config import get_lemonsqueezy_config
 from app.services.billing.entitlements import should_enforce_billing_gate
 from app.services.billing.errors import BillingError
-from app.services.billing.sync import build_webhook_event_id, extract_store_id, verify_store_id
+from app.services.billing.sync import (
+    _resolve_next_period_end,
+    build_webhook_event_id,
+    extract_store_id,
+    verify_store_id,
+)
+from app.services.billing.usage import resolve_period_bounds
 
 
 def test_sanitize_internal_path_rejects_external_targets():
@@ -108,3 +118,41 @@ def test_variant_resolution_supports_monthly_and_yearly_ids(monkeypatch):
     yearly_plan = get_plan_definition_for_variant_id("builder-yearly")
     assert yearly_plan is not None
     assert yearly_plan.billing_interval == "year"
+
+
+def test_resolve_period_bounds_uses_trial_end_when_period_end_missing():
+    plan = get_plan_definition("builder")
+    assert plan is not None
+
+    subscription = BillingSubscription(
+        plan_slug="builder",
+        status="on_trial",
+        current_period_start=datetime(2026, 4, 1, 12, 0, 0),
+        current_period_end=None,
+        trial_ends_at=datetime(2026, 4, 4, 12, 0, 0),
+    )
+
+    period_start, period_end = resolve_period_bounds(subscription, plan)
+
+    assert period_start == datetime(2026, 4, 1, 12, 0, 0)
+    assert period_end == datetime(2026, 4, 4, 12, 0, 0)
+
+
+def test_successful_payment_rolls_period_end_forward_when_provider_payload_is_stale():
+    plan = get_plan_definition("builder")
+    assert plan is not None
+
+    existing = BillingSubscription(
+        plan_slug="builder",
+        status="active",
+        current_period_end=datetime(2026, 4, 3, 12, 0, 0),
+    )
+
+    next_period_end = _resolve_next_period_end(
+        existing_subscription=existing,
+        parsed_period_end=datetime(2026, 4, 3, 12, 0, 0),
+        plan=plan,
+        event_name="subscription_payment_success",
+    )
+
+    assert next_period_end == datetime(2026, 5, 3, 12, 0, 0)

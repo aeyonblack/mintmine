@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
@@ -27,7 +27,15 @@ class UsageSnapshot:
     metrics: dict[UsageMetricKey, UsageMetricSnapshot]
 
 
-def _period_delta_for_plan(plan: PlanDefinition | None) -> timedelta:
+def _utc_naive(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    if value.tzinfo is not None:
+        return value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value
+
+
+def period_delta_for_plan(plan: PlanDefinition | None) -> timedelta:
     if plan is None:
         return timedelta(days=30)
     if plan.billing_interval == "year":
@@ -39,6 +47,27 @@ def _period_delta_for_plan(plan: PlanDefinition | None) -> timedelta:
     return timedelta(days=30)
 
 
+def advance_period_window(
+    period_start: datetime | None,
+    period_end: datetime | None,
+    plan: PlanDefinition | None,
+    *,
+    as_of: datetime | None = None,
+) -> tuple[datetime | None, datetime | None]:
+    start = _utc_naive(period_start)
+    end = _utc_naive(period_end)
+    if start is None or end is None:
+        return start, end
+
+    delta = period_delta_for_plan(plan)
+    target = _utc_naive(as_of) or datetime.utcnow()
+    while end <= target:
+        start = end
+        end = end + delta
+
+    return start, end
+
+
 def resolve_period_bounds(
     subscription: BillingSubscription | None,
     plan: PlanDefinition | None,
@@ -46,9 +75,12 @@ def resolve_period_bounds(
     if subscription is None:
         return None, None
 
-    delta = _period_delta_for_plan(plan)
-    period_end = subscription.current_period_end
-    period_start = subscription.current_period_start
+    delta = period_delta_for_plan(plan)
+    period_end = _utc_naive(subscription.current_period_end)
+    period_start = _utc_naive(subscription.current_period_start)
+
+    if period_end is None:
+        period_end = _utc_naive(subscription.trial_ends_at)
 
     if period_end is None and period_start is None:
         return None, None
@@ -215,4 +247,3 @@ def build_usage_snapshot(
         )
 
     return UsageSnapshot(period_start=period_start, period_end=period_end, metrics=metrics)
-

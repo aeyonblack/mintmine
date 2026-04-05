@@ -13,6 +13,8 @@ from app.models.billing import BillingCustomer, BillingEvent, BillingInvoice, Bi
 from app.services.billing.catalog import (
     BillingPeriod,
     PlanDefinition,
+    SubscriptionStatus,
+    coerce_subscription_status,
     coerce_billing_period,
     coerce_plan_slug,
     get_plan_definition,
@@ -20,11 +22,24 @@ from app.services.billing.catalog import (
 )
 from app.services.billing.config import get_lemonsqueezy_config
 from app.services.billing.errors import BillingError
-from app.services.billing.usage import ensure_usage_counters_for_subscription, resolve_period_bounds
+from app.services.billing.usage import (
+    advance_period_window,
+    ensure_usage_counters_for_subscription,
+    period_delta_for_plan,
+    resolve_period_bounds,
+)
 
 
 def _utcnow() -> datetime:
     return datetime.utcnow()
+
+
+def _utc_naive(value: datetime | None) -> datetime | None:
+    if value is None:
+        return None
+    if value.tzinfo is not None:
+        return value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value
 
 
 def _parse_iso_datetime(value) -> datetime | None:
@@ -224,17 +239,43 @@ def _resolve_period_start(
     next_period_end: datetime | None,
     plan: PlanDefinition | None,
 ) -> datetime | None:
+    next_period_end = _utc_naive(next_period_end)
     if next_period_end is None:
-        return existing_subscription.current_period_start if existing_subscription is not None else None
+        return _utc_naive(existing_subscription.current_period_start) if existing_subscription is not None else None
     if existing_subscription is not None and existing_subscription.current_period_end is not None:
-        if existing_subscription.current_period_end < next_period_end:
-            return existing_subscription.current_period_end
-        if existing_subscription.current_period_start is not None:
-            return existing_subscription.current_period_start
+        existing_period_end = _utc_naive(existing_subscription.current_period_end)
+        existing_period_start = _utc_naive(existing_subscription.current_period_start)
+        if existing_period_end is not None and existing_period_end < next_period_end:
+            return existing_period_end
+        if existing_period_start is not None:
+            return existing_period_start
     if plan is None:
         return None
     candidate = BillingSubscription(current_period_end=next_period_end, current_period_start=None)
     return resolve_period_bounds(candidate, plan)[0]
+
+
+def _resolve_next_period_end(
+    *,
+    existing_subscription: BillingSubscription | None,
+    parsed_period_end: datetime | None,
+    plan: PlanDefinition | None,
+    event_name: str,
+) -> datetime | None:
+    next_period_end = _utc_naive(parsed_period_end)
+    if event_name not in {"subscription_payment_success", "subscription_payment_recovered", "order_created"}:
+        return next_period_end
+
+    if existing_subscription is None or existing_subscription.current_period_end is None or plan is None:
+        return next_period_end
+
+    existing_period_end = _utc_naive(existing_subscription.current_period_end)
+    if existing_period_end is None:
+        return next_period_end
+    if next_period_end is not None and next_period_end > existing_period_end:
+        return next_period_end
+
+    return existing_period_end + period_delta_for_plan(plan)
 
 
 def _upsert_customer(
@@ -280,6 +321,7 @@ def _upsert_subscription(
     payload: dict,
     *,
     custom_data: dict,
+    event_name: str,
 ) -> BillingSubscription | None:
     attributes = _payload_attributes(payload)
     provider_customer_id = _extract_customer_id(payload)
@@ -318,7 +360,15 @@ def _upsert_subscription(
         )
         db.add(subscription)
 
-    next_period_end = _parse_iso_datetime(attributes.get("renews_at")) or _parse_iso_datetime(attributes.get("ends_at"))
+    parsed_period_end = _parse_iso_datetime(attributes.get("renews_at")) or _parse_iso_datetime(
+        attributes.get("ends_at")
+    )
+    next_period_end = _resolve_next_period_end(
+        existing_subscription=existing_subscription,
+        parsed_period_end=parsed_period_end,
+        plan=plan,
+        event_name=event_name,
+    )
     subscription.user_id = user_id
     subscription.billing_customer_id = customer.id if customer is not None else subscription.billing_customer_id
     subscription.provider_subscription_id = provider_subscription_id
@@ -340,6 +390,67 @@ def _upsert_subscription(
     db.flush()
     ensure_usage_counters_for_subscription(db, subscription, plan)
     return subscription
+
+
+def reconcile_stale_subscription_periods(db: Session) -> int:
+    subscriptions = (
+        db.query(BillingSubscription)
+        .filter(BillingSubscription.provider == "lemonsqueezy")
+        .all()
+    )
+
+    updated = 0
+    for subscription in subscriptions:
+        plan = _resolve_plan_definition(
+            provider_variant_id=subscription.provider_variant_id,
+            custom_data={},
+            existing_subscription=subscription,
+        )
+        if plan is None:
+            continue
+
+        status = coerce_subscription_status(subscription.status)
+        if status is not SubscriptionStatus.ACTIVE:
+            continue
+
+        period_start, period_end = resolve_period_bounds(subscription, plan)
+        if period_start is None or period_end is None:
+            continue
+
+        latest_paid_invoice = (
+            db.query(BillingInvoice)
+            .filter(
+                BillingInvoice.subscription_id == subscription.id,
+                BillingInvoice.status == "paid",
+                BillingInvoice.paid_at.isnot(None),
+            )
+            .order_by(BillingInvoice.paid_at.desc())
+            .first()
+        )
+        paid_at = _utc_naive(latest_paid_invoice.paid_at) if latest_paid_invoice is not None else None
+        if paid_at is None:
+            continue
+        if paid_at <= period_end:
+            continue
+
+        next_period_start, next_period_end = advance_period_window(
+            period_start,
+            period_end,
+            plan,
+            as_of=paid_at,
+        )
+        if next_period_start is None or next_period_end is None:
+            continue
+
+        subscription.current_period_start = next_period_start
+        subscription.current_period_end = next_period_end
+        ended_at = _utc_naive(subscription.ended_at)
+        if ended_at is not None and ended_at <= next_period_end:
+            subscription.ended_at = None
+        ensure_usage_counters_for_subscription(db, subscription, plan)
+        updated += 1
+
+    return updated
 
 
 def _resolve_invoice_status(event_name: str, raw_status) -> str:
@@ -476,7 +587,7 @@ def process_lemonsqueezy_webhook(
     try:
         verify_store_id(payload)
         custom_data = _extract_custom_data(payload)
-        subscription = _upsert_subscription(db, payload, custom_data=custom_data)
+        subscription = _upsert_subscription(db, payload, custom_data=custom_data, event_name=event_name)
         if subscription is None and event_name.startswith("subscription_"):
             subscription = _lookup_subscription(db, provider_subscription_id=_extract_subscription_id(payload))
         _apply_event_status_to_subscription(subscription, event_name=event_name)

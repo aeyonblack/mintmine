@@ -30,6 +30,7 @@ from app.services.billing.entitlements import resolve_entitlements_for_user
 from app.services.billing.errors import BillingError
 from app.services.billing.provider import LemonSqueezyClient
 from app.services.billing.sync import process_lemonsqueezy_webhook
+from app.services.billing.usage import resolve_period_bounds
 
 
 router = APIRouter(prefix="/api", tags=["billing"])
@@ -217,6 +218,7 @@ async def get_billing_summary(request: Request, db: Session = Depends(get_db)):
         is not None
     )
     subscription = entitlements.subscription
+    period_start, period_end = resolve_period_bounds(subscription, entitlements.plan)
     return BillingSummaryResponse(
         plan_slug=entitlements.billing_state.plan_slug.value if entitlements.billing_state.plan_slug else None,
         subscription_status=entitlements.billing_state.subscription_status.value,
@@ -224,8 +226,8 @@ async def get_billing_summary(request: Request, db: Session = Depends(get_db)):
         billing_gate_required=entitlements.billing_state.billing_gate_required,
         trial_eligible=not has_subscription_history and not has_invoice_history,
         cancel_at_period_end=bool(subscription.cancel_at_period_end) if subscription is not None else False,
-        current_period_start=subscription.current_period_start if subscription is not None else None,
-        current_period_end=subscription.current_period_end if subscription is not None else None,
+        current_period_start=period_start,
+        current_period_end=period_end,
         trial_ends_at=subscription.trial_ends_at if subscription is not None else None,
         ended_at=subscription.ended_at if subscription is not None else None,
         customer_portal_available=bool(customer and customer.provider_customer_id),

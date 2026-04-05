@@ -113,6 +113,22 @@ def test_active_subscription_unlocks_access():
     assert state.billing_gate_required is False
 
 
+def test_elapsed_active_subscription_is_treated_as_expired():
+    user = _make_user()
+    now = datetime.utcnow()
+    subscription = _make_subscription(
+        plan_slug="builder",
+        status="active",
+        current_period_end=now - timedelta(days=1),
+    )
+
+    state = resolve_billing_state(user, subscription)
+
+    assert state.plan_slug is PlanSlug.BUILDER
+    assert state.subscription_status is SubscriptionStatus.EXPIRED
+    assert state.billing_gate_required is True
+
+
 def test_primary_subscription_prefers_active_over_expired_history():
     now = datetime.utcnow()
     expired = _make_subscription(
@@ -131,3 +147,23 @@ def test_primary_subscription_prefers_active_over_expired_history():
     primary = select_primary_subscription([expired, active])
 
     assert primary is active
+
+
+def test_primary_subscription_prefers_current_active_over_lapsed_active_record():
+    now = datetime.utcnow()
+    lapsed_active = _make_subscription(
+        plan_slug="builder",
+        status="active",
+        current_period_end=now - timedelta(days=1),
+        updated_at=now,
+    )
+    current_active = _make_subscription(
+        plan_slug="pro",
+        status="active",
+        current_period_end=now + timedelta(days=28),
+        updated_at=now - timedelta(hours=1),
+    )
+
+    primary = select_primary_subscription([lapsed_active, current_active])
+
+    assert primary is current_active

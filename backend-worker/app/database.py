@@ -84,6 +84,7 @@ def init_db():
     _migrate_alerts_once_off_fields()
     _migrate_users_onboarding_fields()
     _migrate_users_profile_fields()
+    _reconcile_billing_subscription_periods()
     print("✅ Database tables created successfully!")
 
 
@@ -253,6 +254,25 @@ def _migrate_users_onboarding_fields():
             )
             conn.commit()
             print("✅ Migrated: added users.account_status column")
+
+
+def _reconcile_billing_subscription_periods():
+    """Advance stale active subscription periods from paid invoices once on startup."""
+    from app.services.billing.sync import reconcile_stale_subscription_periods
+
+    db = SessionLocal()
+    try:
+        updated = reconcile_stale_subscription_periods(db)
+        if updated:
+            db.commit()
+            print(f"✅ Reconciled: advanced {updated} stale billing period(s)")
+        else:
+            db.rollback()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
 
 
 def _migrate_users_profile_fields():
