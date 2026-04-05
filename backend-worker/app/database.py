@@ -316,3 +316,19 @@ def _migrate_users_profile_fields():
             )
             conn.commit()
             print("✅ Migrated: added users.avatar_id column")
+
+        favorite_subreddits_row = conn.execute(
+            text(
+                "SELECT 1 FROM information_schema.columns "
+                "WHERE table_name = 'users' AND column_name = 'favorite_subreddits'"
+            )
+        ).first()
+        if favorite_subreddits_row is None:
+            conn.execute(
+                text(
+                    "ALTER TABLE users "
+                    "ADD COLUMN favorite_subreddits JSONB NOT NULL DEFAULT '[]'::jsonb"
+                )
+            )
+            conn.commit()
+            print("✅ Migrated: added users.favorite_subreddits column")

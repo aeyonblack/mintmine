@@ -22,6 +22,7 @@ class User(Base):
     work_function = Column(String(120), nullable=True)
     avatar_id = Column(String(64), nullable=True)
     avatar_url = Column(String(1024), nullable=True)
+    favorite_subreddits = Column(JSONB, nullable=False, default=list)
 
     # active | disabled
     account_status = Column(String(20), nullable=False, default="active", index=True)

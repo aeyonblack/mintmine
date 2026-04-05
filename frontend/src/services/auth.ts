@@ -8,6 +8,7 @@ export interface AppAuthUser {
   work_function: string | null
   avatar_id: string | null
   avatar_url: string | null
+  favorite_subreddits: string[]
   account_status: 'active' | 'disabled' | string
   onboarding_status: 'pending' | 'completed' | string
   onboarding_step: number
@@ -63,6 +64,7 @@ export async function updateProfile(payload: {
   preferred_name?: string | null
   work_function?: string | null
   avatar_id?: string | null
+  favorite_subreddits?: string[]
 }): Promise<AppAuthUser> {
   const response = await patch<UserWrapper>('/api/auth/profile', payload)
   return response.user

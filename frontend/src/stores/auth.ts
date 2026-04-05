@@ -229,8 +229,15 @@ export const useAuthStore = defineStore('auth', () => {
     preferred_name?: string | null
     work_function?: string | null
     avatar_id?: string | null
+    favorite_subreddits?: string[]
   }) {
     const user = await updateProfileRequest(payload)
+    appUser.value = user
+    return user
+  }
+
+  async function updateFavoriteSubreddits(favorite_subreddits: string[]) {
+    const user = await updateProfileRequest({ favorite_subreddits })
     appUser.value = user
     return user
   }
@@ -275,6 +282,7 @@ export const useAuthStore = defineStore('auth', () => {
     saveOnboardingProgress,
     finishOnboarding,
     updateProfile,
+    updateFavoriteSubreddits,
     signOut,
     deleteAccount,
   }

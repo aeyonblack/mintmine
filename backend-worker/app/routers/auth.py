@@ -26,6 +26,7 @@ from app.services.auth.sessions import list_active_user_sessions, touch_user_ses
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 DELETE_ACCOUNT_CONFIRMATION_TEXT = "DELETE"
+MAX_FAVORITE_SUBREDDITS = 10
 ALLOWED_AVATAR_IDS = {
     "aiden.svg",
     "alex.svg",
@@ -47,6 +48,7 @@ class AuthMeResponse(BaseModel):
     work_function: str | None = None
     avatar_id: str | None = None
     avatar_url: str | None = None
+    favorite_subreddits: list[str] = Field(default_factory=list)
     account_status: str
     onboarding_status: str
     onboarding_step: int
@@ -94,6 +96,7 @@ class ProfileUpdateRequest(BaseModel):
     preferred_name: str | None = Field(default=None, max_length=120)
     work_function: str | None = Field(default=None, max_length=120)
     avatar_id: str | None = Field(default=None, max_length=64)
+    favorite_subreddits: list[str] | None = None
 
 
 class ProfileUpdateResponse(BaseModel):
@@ -131,6 +134,7 @@ def _user_to_response(db: Session, user: User) -> AuthMeResponse:
         work_function=user.work_function,
         avatar_id=user.avatar_id,
         avatar_url=user.avatar_url,
+        favorite_subreddits=_normalize_favorite_subreddits(user.favorite_subreddits),
         account_status=user.account_status,
         onboarding_status=user.onboarding_status,
         onboarding_step=user.onboarding_step or 1,
@@ -165,6 +169,31 @@ def _clean_profile_value(value: str | None) -> str | None:
         return None
     trimmed = value.strip()
     return trimmed if trimmed else None
+
+
+def _normalize_subreddit_key(value: str) -> str:
+    return value.strip().lower().removeprefix("r/").strip()
+
+
+def _normalize_favorite_subreddits(values: list[str] | None) -> list[str]:
+    if not isinstance(values, list) or not values:
+        return []
+
+    normalized: list[str] = []
+    seen: set[str] = set()
+
+    for value in values:
+        key = _normalize_subreddit_key(value)
+        if not key or key in seen:
+            continue
+
+        normalized.append(key)
+        seen.add(key)
+
+        if len(normalized) >= MAX_FAVORITE_SUBREDDITS:
+            break
+
+    return normalized
 
 
 def _build_session_label(user_agent: str | None) -> str:
@@ -243,6 +272,13 @@ async def patch_profile(
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid avatar selection")
         if user.avatar_id != next_avatar_id:
             user.avatar_id = next_avatar_id
+            updated = True
+
+    if payload.favorite_subreddits is not None:
+        next_favorites = _normalize_favorite_subreddits(payload.favorite_subreddits)
+        current_favorites = _normalize_favorite_subreddits(user.favorite_subreddits)
+        if current_favorites != next_favorites:
+            user.favorite_subreddits = next_favorites
             updated = True
 
     if updated:
