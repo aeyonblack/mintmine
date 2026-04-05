@@ -344,7 +344,7 @@ const showSummary = computed(() => props.commentCount >= 10 && props.aiSummary)
             <HelpCircle :size="14" />
           </button>
         </div>
-        <p class="text-xs text-tertiary mt-1">Emotional tone of comments in this thread</p>
+        <p class="text-[13px] text-tertiary mt-1">Emotional tone of comments in this thread</p>
       </div>
 
       <!-- Large Centered Chart -->
@@ -439,7 +439,7 @@ const showSummary = computed(() => props.commentCount >= 10 && props.aiSummary)
             <HelpCircle :size="14" />
           </button>
         </div>
-        <p class="text-xs text-tertiary mt-1">Most mentioned terms in thread comments</p>
+        <p class="text-[13px] text-tertiary mt-1">Most mentioned terms in thread comments</p>
       </div>
 
       <!-- Bar Chart -->
@@ -470,16 +470,16 @@ const showSummary = computed(() => props.commentCount >= 10 && props.aiSummary)
       <!-- Header -->
       <div class="mb-4">
         <h3 class="text-sm font-semibold text-primary uppercase tracking-wide">Thread Summary</h3>
-        <p class="text-xs text-tertiary mt-1">Key takeaways from the discussion</p>
+        <p class="text-[13px] text-tertiary mt-1">Key takeaways from the discussion</p>
       </div>
 
       <!-- Summary Content -->
       <div v-if="showSummary" class="pl-4 border-l-2 border-strata-700">
-        <blockquote class="text-sm text-secondary leading-relaxed italic">
+        <blockquote class="text-[15px] text-secondary leading-[1.72] italic">
           {{ aiSummary }}
         </blockquote>
       </div>
-      <p v-else class="text-xs text-tertiary italic">
+      <p v-else class="text-[13px] text-tertiary italic">
         <span v-if="commentCount < 10">
           Summary requires at least 10 comments ({{ commentCount }} available)
         </span>
@@ -492,7 +492,7 @@ const showSummary = computed(() => props.commentCount >= 10 && props.aiSummary)
 <style scoped>
 .forum-font {
   font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
-  font-size: 0.9em;
+  font-size: 0.96em;
   letter-spacing: -0.01em;
 }
 </style>

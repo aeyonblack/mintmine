@@ -65,7 +65,7 @@ function formatDate(dateStr: string): string {
       <p
         ref="contentRef"
         :class="[
-          'text-xs text-secondary leading-relaxed transition-all duration-300 ease-in-out',
+          'text-[13px] text-secondary leading-[1.65] transition-all duration-300 ease-in-out',
           { 'line-clamp-3': !isExpanded }
         ]"
         v-html="highlightedContent"

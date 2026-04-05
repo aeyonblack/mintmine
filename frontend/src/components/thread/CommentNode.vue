@@ -113,7 +113,7 @@ const scoreDisplay = computed(() => {
 
       <!-- Comment Body -->
       <div
-        class="text-[13px] text-secondary/90 leading-[1.65] comment-content"
+        class="text-[14px] text-secondary/90 leading-[1.68] comment-content"
         :class="{ 'opacity-40 italic': comment.is_deleted }"
         v-html="highlightedContent"
       />

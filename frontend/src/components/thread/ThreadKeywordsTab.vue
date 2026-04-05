@@ -117,7 +117,7 @@ function resetFilter() {
 
       <!-- Empty State -->
       <div v-else class="text-center py-8">
-        <p class="text-xs text-tertiary">
+        <p class="text-[13px] text-tertiary">
           No comments
           <span v-if="selectedKeywordWord">containing "{{ selectedKeywordWord }}"</span>
         </p>
@@ -129,7 +129,7 @@ function resetFilter() {
 <style scoped>
 .forum-font {
   font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
-  font-size: 0.9em;
+  font-size: 0.96em;
   letter-spacing: -0.01em;
 }
 </style>

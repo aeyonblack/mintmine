@@ -143,7 +143,7 @@ const formattedScore = computed(() => {
     <!-- Content (if any) -->
     <div
       v-if="post.content"
-      class="text-[14px] text-secondary/90 leading-[1.7] post-content"
+      class="text-[15px] text-secondary/90 leading-[1.72] post-content"
       v-html="highlightedContent"
     />
   </article>

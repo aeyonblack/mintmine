@@ -93,7 +93,7 @@ const commentCount = computed(() => props.thread?.total_comments_loaded || 0)
     </header>
 
     <!-- Tabs -->
-    <div class="border-b border-strata-800 px-4 py-3 flex-shrink-0">
+    <div class="border-b border-strata-800 px-5 py-3 shrink-0">
       <CanvasTabs v-model="activeTab" :tabs="tabs" />
     </div>
 
@@ -137,7 +137,10 @@ const commentCount = computed(() => props.thread?.total_comments_loaded || 0)
           </div>
 
           <!-- Empty State -->
-          <div v-if="thread.comments.length === 0" class="text-sm text-tertiary py-12 text-center">
+          <div
+            v-if="thread.comments.length === 0"
+            class="text-[15px] text-tertiary py-12 text-center"
+          >
             No comments yet
           </div>
 
@@ -171,8 +174,8 @@ const commentCount = computed(() => props.thread?.total_comments_loaded || 0)
           <div class="w-12 h-12 rounded-full bg-red-500/10 flex items-center justify-center mb-4">
             <X :size="20" class="text-red-400" />
           </div>
-          <p class="text-sm text-secondary mb-2">Failed to load insights</p>
-          <p class="text-xs text-tertiary">{{ insightsError }}</p>
+          <p class="text-[15px] text-secondary mb-2">Failed to load insights</p>
+          <p class="text-[13px] text-tertiary">{{ insightsError }}</p>
         </div>
 
         <!-- Insights Content -->
@@ -186,7 +189,7 @@ const commentCount = computed(() => props.thread?.total_comments_loaded || 0)
 
         <!-- No Data State -->
         <div v-else class="text-center py-12">
-          <p class="text-sm text-tertiary">No insights available</p>
+          <p class="text-[15px] text-tertiary">No insights available</p>
         </div>
       </div>
 
@@ -206,8 +209,8 @@ const commentCount = computed(() => props.thread?.total_comments_loaded || 0)
           <div class="w-12 h-12 rounded-full bg-red-500/10 flex items-center justify-center mb-4">
             <X :size="20" class="text-red-400" />
           </div>
-          <p class="text-sm text-secondary mb-2">Failed to load keywords</p>
-          <p class="text-xs text-tertiary">{{ insightsError }}</p>
+          <p class="text-[15px] text-secondary mb-2">Failed to load keywords</p>
+          <p class="text-[13px] text-tertiary">{{ insightsError }}</p>
         </div>
 
         <!-- Keywords Content -->
@@ -220,7 +223,7 @@ const commentCount = computed(() => props.thread?.total_comments_loaded || 0)
 
         <!-- No Data State -->
         <div v-else class="text-center py-12">
-          <p class="text-sm text-tertiary">No keywords found</p>
+          <p class="text-[15px] text-tertiary">No keywords found</p>
         </div>
       </div>
     </div>
@@ -246,7 +249,7 @@ const commentCount = computed(() => props.thread?.total_comments_loaded || 0)
 /* Forum-style monospace font for thread content */
 .forum-font {
   font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
-  font-size: 0.9em;
+  font-size: 0.96em;
   letter-spacing: -0.01em;
 }
 
