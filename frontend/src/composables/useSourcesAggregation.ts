@@ -9,12 +9,15 @@ import { computed, type Ref } from 'vue'
 import type { NormalizedResult } from '@/types/search'
 import type {
   SourceDistribution,
+  CommunityDistribution,
   EngagementBucket,
   RatingDistribution,
 } from '@/mocks/sourcesMocks'
+import { normalizeSubredditKey } from '@/services/subreddits'
 
 export interface SourcesAggregationOptions {
   results: Ref<NormalizedResult[]>
+  selectedSubreddits?: Ref<string[]>
 }
 
 /**
@@ -42,13 +45,13 @@ function aggregateSourceDistribution(
     data.engagement += engagement
   }
 
-const sourceColors: Record<string, string> = {
-  reddit: '#FF4500',
-  hackernews: '#FF6600',
-  producthunt: '#DA552F',
-  appstore: '#0D96F6',
-  googleplay: '#34A853',
-}
+  const sourceColors: Record<string, string> = {
+    reddit: '#FF4500',
+    hackernews: '#FF6600',
+    producthunt: '#DA552F',
+    appstore: '#0D96F6',
+    googleplay: '#34A853',
+  }
 
   // Convert to SourceDistribution format
   const total = results.length
@@ -67,6 +70,66 @@ const sourceColors: Record<string, string> = {
 
   // Sort by count descending
   return distributions.sort((a, b) => b.count - a.count)
+}
+
+/**
+ * Aggregate filtered Reddit results into selected-community distribution data.
+ * Includes every search-selected subreddit so empty communities stay visible.
+ */
+function aggregateCommunityDistribution(
+  results: NormalizedResult[],
+  selectedSubreddits: string[]
+): CommunityDistribution[] {
+  const order = new Map<string, number>()
+  const communities = selectedSubreddits
+    .map((value) => normalizeSubredditKey(value))
+    .filter((value, index, array) => {
+      if (!value) return false
+      if (array.indexOf(value) !== index) return false
+      order.set(value, index)
+      return true
+    })
+
+  if (communities.length === 0) return []
+
+  const communityMap = new Map<string, { count: number; engagement: number }>()
+
+  for (const community of communities) {
+    communityMap.set(community, { count: 0, engagement: 0 })
+  }
+
+  for (const result of results) {
+    if (result.source !== 'reddit') continue
+
+    const rawSubreddit = result.metadata.subreddit
+    if (typeof rawSubreddit !== 'string') continue
+
+    const key = normalizeSubredditKey(rawSubreddit)
+    const existing = communityMap.get(key)
+    if (!existing) continue
+
+    const upvotes = typeof result.engagement.upvotes === 'number' ? result.engagement.upvotes : 0
+    const comments = typeof result.engagement.comments === 'number' ? result.engagement.comments : 0
+
+    existing.count += 1
+    existing.engagement += upvotes + comments
+  }
+
+  const total = Array.from(communityMap.values()).reduce((sum, item) => sum + item.count, 0)
+
+  return Array.from(communityMap.entries())
+    .map(([community, data]) => ({
+      id: community,
+      name: community,
+      count: data.count,
+      percentage: total > 0 ? Math.round((data.count / total) * 100) : 0,
+      avgEngagement: data.count > 0 ? Math.round(data.engagement / data.count) : 0,
+      color: '#C084FC',
+    }))
+    .sort((a, b) => {
+      if (b.count !== a.count) return b.count - a.count
+      return (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0)
+    })
 }
 
 /**
@@ -192,10 +255,17 @@ function aggregateGooglePlayRatings(
  *   })
  */
 export function useSourcesAggregation(options: SourcesAggregationOptions) {
-  const { results } = options
+  const {
+    results,
+    selectedSubreddits = computed(() => []),
+  } = options
 
   const sourceDistribution = computed(() =>
     aggregateSourceDistribution(results.value)
+  )
+
+  const communityDistribution = computed(() =>
+    aggregateCommunityDistribution(results.value, selectedSubreddits.value)
   )
 
   const engagementHistogram = computed(() =>
@@ -212,6 +282,7 @@ export function useSourcesAggregation(options: SourcesAggregationOptions) {
 
   return {
     sourceDistribution,
+    communityDistribution,
     engagementHistogram,
     appStoreRatings,
     googlePlayRatings,

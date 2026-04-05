@@ -13,6 +13,7 @@
 import { computed, type Ref } from 'vue'
 import type { NormalizedResult, Sentiment } from '@/types/search'
 import type { DateRange } from '@/stores/canvasFilters'
+import { normalizeSubredditKey } from '@/services/subreddits'
 
 // ============================================================================
 // Pure Filter Functions
@@ -60,6 +61,34 @@ export function filterBySources(
   if (sources.length === 0) return results
 
   return results.filter((result) => sources.includes(result.source))
+}
+
+/**
+ * Filter Reddit results by subreddit while leaving other sources intact.
+ * If no subreddit filters are selected, return all results (no filter).
+ */
+export function filterBySubreddits(
+  results: NormalizedResult[],
+  subreddits: string[]
+): NormalizedResult[] {
+  if (subreddits.length === 0) return results
+
+  const selected = new Set(
+    subreddits
+      .map((value) => normalizeSubredditKey(value))
+      .filter(Boolean)
+  )
+
+  if (selected.size === 0) return results
+
+  return results.filter((result) => {
+    if (result.source !== 'reddit') return true
+
+    const rawSubreddit = result.metadata.subreddit
+    if (typeof rawSubreddit !== 'string') return false
+
+    return selected.has(normalizeSubredditKey(rawSubreddit))
+  })
 }
 
 /**
@@ -145,6 +174,7 @@ export function applyFilters(
     dateRange: DateRange | null
     sentiments: Sentiment[]
     sources: string[]
+    subreddits: string[]
     appStoreRatings: number[]
     googlePlayRatings: number[]
     engagementRange: { min: number; max: number } | null
@@ -161,6 +191,9 @@ export function applyFilters(
 
   // Apply source filter
   filtered = filterBySources(filtered, filters.sources)
+
+  // Apply subreddit filter (Reddit-only)
+  filtered = filterBySubreddits(filtered, filters.subreddits)
 
   // Apply store rating filters
   filtered = filterByAppStoreRatings(filtered, filters.appStoreRatings)
@@ -186,6 +219,7 @@ export interface ResultsFilterOptions {
   dateRange: Ref<DateRange | null>
   sentiments: Ref<Sentiment[]>
   sources?: Ref<string[]>
+  subreddits?: Ref<string[]>
   appStoreRatings?: Ref<number[]>
   googlePlayRatings?: Ref<number[]>
   engagementRange?: Ref<{ min: number; max: number } | null>
@@ -211,6 +245,7 @@ export function useResultsFilter(options: ResultsFilterOptions) {
     dateRange,
     sentiments,
     sources = computed(() => []),
+    subreddits = computed(() => []),
     appStoreRatings = computed(() => []),
     googlePlayRatings = computed(() => []),
     engagementRange = computed(() => null),
@@ -223,6 +258,7 @@ export function useResultsFilter(options: ResultsFilterOptions) {
       dateRange: dateRange.value,
       sentiments: sentiments.value,
       sources: sources.value,
+      subreddits: subreddits.value,
       appStoreRatings: appStoreRatings.value,
       googlePlayRatings: googlePlayRatings.value,
       engagementRange: engagementRange.value,
@@ -264,6 +300,17 @@ export function useResultsFilter(options: ResultsFilterOptions) {
         active.push({
           type: 'source',
           label: sourceLabel,
+        })
+      })
+    }
+
+    if (subreddits.value.length > 0) {
+      subreddits.value.forEach((subreddit) => {
+        const normalized = normalizeSubredditKey(subreddit)
+        if (!normalized) return
+        active.push({
+          type: 'subreddit',
+          label: `r/${normalized}`,
         })
       })
     }
@@ -317,6 +364,7 @@ export function useResultsFilter(options: ResultsFilterOptions) {
     if (dateRange.value) count++
     count += sentiments.value.length
     count += sources.value.length
+    count += subreddits.value.length
     count += appStoreRatings.value.length
     count += googlePlayRatings.value.length
     if (engagementRange.value) count++

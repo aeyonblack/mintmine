@@ -33,6 +33,7 @@ export function useRunDetail() {
     dateRange: computed(() => canvasFilterStore.dateRange),
     sentiments: computed(() => canvasFilterStore.sentiments),
     sources: computed(() => canvasFilterStore.sources),
+    subreddits: computed(() => canvasFilterStore.subreddits),
     appStoreRatings: computed(() => canvasFilterStore.appStoreRatings),
     googlePlayRatings: computed(() => canvasFilterStore.googlePlayRatings),
     engagementRange: computed(() => {

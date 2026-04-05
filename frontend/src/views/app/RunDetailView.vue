@@ -30,6 +30,7 @@ import {
 import type { NormalizedResult } from '@/types/search'
 import type { ThreadSource } from '@/types/thread'
 import { trackResultOpen } from '@/services/engagement'
+import { normalizeSubredditKey } from '@/services/subreddits'
 
 /**
  * Run Detail View
@@ -174,6 +175,8 @@ function handleClearFilter(type: string, label: string) {
     canvasFilterStore.toggleSentiment(label.toLowerCase() as 'positive' | 'neutral' | 'negative')
   } else if (type === 'source') {
     canvasFilterStore.toggleSource(label.toLowerCase().replace(' ', ''))
+  } else if (type === 'subreddit') {
+    canvasFilterStore.toggleSubreddit(normalizeSubredditKey(label))
   } else if (type === 'appstoreRating') {
     canvasFilterStore.toggleAppStoreRating(parseInt(label.match(/(\d+)/)?.[1] || '0'))
   } else if (type === 'googleplayRating') {
@@ -189,7 +192,7 @@ function handleClearFilter(type: string, label: string) {
 }
 
 function handleClearAllFilters() {
-  canvasFilterStore.resetTrends()
+  canvasFilterStore.resetAll()
 }
 
 async function handleResultClick(result: NormalizedResult) {
@@ -626,6 +629,7 @@ watch(canvasOpen, (isOpen) => {
       :split-start-vw="canvasSplitWidth"
       :tabs="canvasTabs"
       :search-sources="displayAlert?.sources ?? []"
+      :search-subreddits="displayAlert?.filters?.subreddits ?? []"
       :search-keywords="keywords"
       :thread-detail="threadDetail"
       :is-thread-view-active="isThreadViewActive"

@@ -4,10 +4,13 @@
  */
 
 import { describe, it, expect } from 'vitest'
+import { ref } from 'vue'
 import {
   filterByDateRange,
   filterBySentiments,
+  filterBySubreddits,
   applyFilters,
+  useResultsFilter,
 } from '../useResultsFilter'
 import type { NormalizedResult, Sentiment } from '@/types/search'
 import type { DateRange } from '@/stores/canvasFilters'
@@ -201,6 +204,46 @@ describe('filterBySentiments', () => {
 })
 
 // ============================================================================
+// Subreddit Filter Tests
+// ============================================================================
+
+describe('filterBySubreddits', () => {
+  it('returns all results when subreddit filters are empty', () => {
+    const results = [
+      createMockResult({ id: '1', source: 'reddit', metadata: { subreddit: 'saas' } }),
+      createMockResult({ id: '2', source: 'hackernews', metadata: {} }),
+    ]
+
+    const filtered = filterBySubreddits(results, [])
+
+    expect(filtered).toEqual(results)
+  })
+
+  it('filters only reddit results and preserves other sources', () => {
+    const results = [
+      createMockResult({ id: '1', source: 'reddit', metadata: { subreddit: 'saas' } }),
+      createMockResult({ id: '2', source: 'reddit', metadata: { subreddit: 'startups' } }),
+      createMockResult({ id: '3', source: 'producthunt', metadata: {} }),
+    ]
+
+    const filtered = filterBySubreddits(results, ['r/saas'])
+
+    expect(filtered.map((result) => result.id)).toEqual(['1', '3'])
+  })
+
+  it('normalizes subreddit keys before matching', () => {
+    const results = [
+      createMockResult({ id: '1', source: 'reddit', metadata: { subreddit: 'SaaS' } }),
+      createMockResult({ id: '2', source: 'reddit', metadata: { subreddit: 'startups' } }),
+    ]
+
+    const filtered = filterBySubreddits(results, ['saas'])
+
+    expect(filtered.map((result) => result.id)).toEqual(['1'])
+  })
+})
+
+// ============================================================================
 // Composite Filter Tests (applyFilters)
 // ============================================================================
 
@@ -215,6 +258,11 @@ describe('applyFilters', () => {
     const filtered = applyFilters(results, {
       dateRange: null,
       sentiments: [],
+      sources: [],
+      subreddits: [],
+      appStoreRatings: [],
+      googlePlayRatings: [],
+      engagementRange: null,
     })
 
     expect(filtered).toEqual(results)
@@ -234,6 +282,11 @@ describe('applyFilters', () => {
         end: new Date('2024-01-20T23:59:59Z'),
       },
       sentiments: [],
+      sources: [],
+      subreddits: [],
+      appStoreRatings: [],
+      googlePlayRatings: [],
+      engagementRange: null,
     })
 
     expect(filtered.length).toBe(2)
@@ -251,6 +304,11 @@ describe('applyFilters', () => {
     const filtered = applyFilters(results, {
       dateRange: null,
       sentiments: ['positive', 'negative'],
+      sources: [],
+      subreddits: [],
+      appStoreRatings: [],
+      googlePlayRatings: [],
+      engagementRange: null,
     })
 
     expect(filtered.length).toBe(2)
@@ -288,6 +346,11 @@ describe('applyFilters', () => {
         end: new Date('2024-01-20T23:59:59Z'),
       },
       sentiments: ['positive', 'negative'],
+      sources: [],
+      subreddits: [],
+      appStoreRatings: [],
+      googlePlayRatings: [],
+      engagementRange: null,
     })
 
     // Should only include results that match BOTH filters
@@ -316,6 +379,11 @@ describe('applyFilters', () => {
         end: new Date('2024-01-20T23:59:59Z'),
       },
       sentiments: ['positive'], // None of the results in range are positive
+      sources: [],
+      subreddits: [],
+      appStoreRatings: [],
+      googlePlayRatings: [],
+      engagementRange: null,
     })
 
     expect(filtered.length).toBe(0)
@@ -328,6 +396,11 @@ describe('applyFilters', () => {
         end: new Date('2024-01-20T23:59:59Z'),
       },
       sentiments: ['positive'],
+      sources: [],
+      subreddits: [],
+      appStoreRatings: [],
+      googlePlayRatings: [],
+      engagementRange: null,
     })
 
     expect(filtered).toEqual([])
@@ -349,9 +422,58 @@ describe('applyFilters', () => {
         end: new Date('2024-01-20T23:59:59Z'),
       },
       sentiments: ['positive'],
+      sources: [],
+      subreddits: [],
+      appStoreRatings: [],
+      googlePlayRatings: [],
+      engagementRange: null,
     })
 
     expect(filtered.length).toBe(1)
     expect(filtered[0]?.id).toBe('1')
+  })
+
+  it('applies subreddit filtering inside the composed pipeline', () => {
+    const results = [
+      createMockResult({ id: '1', source: 'reddit', metadata: { subreddit: 'saas' } }),
+      createMockResult({ id: '2', source: 'reddit', metadata: { subreddit: 'startups' } }),
+      createMockResult({ id: '3', source: 'hackernews', metadata: {} }),
+    ]
+
+    const filtered = applyFilters(results, {
+      dateRange: null,
+      sentiments: [],
+      sources: [],
+      subreddits: ['r/saas'],
+      appStoreRatings: [],
+      googlePlayRatings: [],
+      engagementRange: null,
+    })
+
+    expect(filtered.map((result) => result.id)).toEqual(['1', '3'])
+  })
+})
+
+describe('useResultsFilter active metadata', () => {
+  it('exposes normalized subreddit pills and counts', () => {
+    const { activeFilters, filterCount } = useResultsFilter({
+      results: ref([
+        createMockResult({ id: '1', source: 'reddit', metadata: { subreddit: 'saas' } }),
+      ]),
+      dateRange: ref(null),
+      sentiments: ref([]),
+      sources: ref([]),
+      subreddits: ref(['r/SaaS']),
+      appStoreRatings: ref([]),
+      googlePlayRatings: ref([]),
+      engagementRange: ref(null),
+      keywordWords: ref([]),
+    })
+
+    expect(activeFilters.value).toContainEqual({
+      type: 'subreddit',
+      label: 'r/saas',
+    })
+    expect(filterCount.value).toBe(1)
   })
 })

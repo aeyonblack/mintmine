@@ -36,6 +36,7 @@ import RedditIcon from '@/assets/reddit-color-svgrepo-com.svg'
 import ProductHuntIcon from '@/assets/product-hunt-vertical-logo-red.png'
 import { buildUpgradePath, isBillingErrorCode } from '@/utils/billingAccess'
 import { SUBREDDIT_OPTIONS } from '@/data/subreddits'
+import { normalizeSubredditKey } from '@/services/subreddits'
 import {
   getAllowedSearchReaches,
   getAllowedSearchTimeRanges,
@@ -282,6 +283,7 @@ const { filteredResults, activeFilters } = useResultsFilter({
   dateRange: computed(() => canvasFilterStore.dateRange),
   sentiments: computed(() => canvasFilterStore.sentiments),
   sources: computed(() => canvasFilterStore.sources),
+  subreddits: computed(() => canvasFilterStore.subreddits),
   appStoreRatings: computed(() => canvasFilterStore.appStoreRatings),
   googlePlayRatings: computed(() => canvasFilterStore.googlePlayRatings),
   engagementRange: computed(() => {
@@ -624,6 +626,8 @@ const handleClearFilter = (type: string, label: string) => {
     // Extract source ID from label (e.g., "Reddit" -> "reddit")
     const sourceId = label.toLowerCase().replace(' ', '')
     canvasFilterStore.toggleSource(sourceId)
+  } else if (type === 'subreddit') {
+    canvasFilterStore.toggleSubreddit(normalizeSubredditKey(label))
   } else if (type === 'appstoreRating') {
     // Extract rating number from label (e.g., "4+ stars (App Store)" -> 4)
     const rating = parseInt(label.match(/(\d+)/)?.[1] || '0')
@@ -644,7 +648,7 @@ const handleClearFilter = (type: string, label: string) => {
 }
 
 const handleClearAllFilters = () => {
-  canvasFilterStore.resetTrends()
+  canvasFilterStore.resetAll()
 }
 
 // Scroll-to-top functionality
@@ -905,6 +909,7 @@ watch(() => searchStore.selectedMode, (newMode) => {
         :split-start-vw="canvasSplitWidth"
         :tabs="canvasTabs"
         :search-sources="searchStore.selectedSources"
+        :search-subreddits="searchStore.selectedSubreddits"
         :search-keywords="searchKeywords"
         :thread-detail="threadDetail"
         :is-thread-view-active="isThreadViewActive"

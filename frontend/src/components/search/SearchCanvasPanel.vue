@@ -26,6 +26,7 @@ const props = withDefaults(
     splitStartVw?: number
     tabs: Array<{ id: string; label: string }>
     searchSources?: string[]
+    searchSubreddits?: string[]
     searchKeywords?: string[]
     // Thread detail props
     threadDetail?: ThreadDetail | null
@@ -106,7 +107,11 @@ provide(
             <div class="overflow-y-auto flex-1 scrollbar-thin">
               <div class="px-5 py-5 canvas-font">
                 <TrendsTab v-if="activeTab === 'trends'" />
-                <SourcesTab v-else-if="activeTab === 'sources'" :search-sources="searchSources" />
+                <SourcesTab
+                  v-else-if="activeTab === 'sources'"
+                  :search-sources="searchSources"
+                  :search-subreddits="searchSubreddits"
+                />
                 <KeywordsTab v-else-if="activeTab === 'keywords'" />
               </div>
             </div>
@@ -162,7 +167,11 @@ provide(
           <div class="overflow-y-auto flex-1 safe-bottom scrollbar-thin">
             <div class="px-4 py-5 canvas-font">
               <TrendsTab v-if="activeTab === 'trends'" />
-              <SourcesTab v-else-if="activeTab === 'sources'" />
+              <SourcesTab
+                v-else-if="activeTab === 'sources'"
+                :search-sources="searchSources"
+                :search-subreddits="searchSubreddits"
+              />
               <KeywordsTab v-else-if="activeTab === 'keywords'" />
             </div>
           </div>

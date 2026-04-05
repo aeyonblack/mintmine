@@ -10,6 +10,7 @@
  */
 import { ref, computed, inject, type Ref } from 'vue'
 import SourceDistributionChart from '@/components/charts/SourceDistributionChart.vue'
+import CommunityDistributionChart from '@/components/charts/CommunityDistributionChart.vue'
 import EngagementHistogram from '@/components/charts/EngagementHistogram.vue'
 import StoreRatingChart from '@/components/charts/StoreRatingChart.vue'
 import RatingTrendChart from '@/components/charts/RatingTrendChart.vue'
@@ -19,9 +20,11 @@ import { useSourcesAggregation } from '@/composables/useSourcesAggregation'
 import { useReviewAggregation } from '@/composables/useReviewAggregation'
 import type { NormalizedResult } from '@/types/search'
 import { calculateSourceTotals } from '@/mocks/sourcesMocks'
+import { normalizeSubredditKey } from '@/services/subreddits'
 
 const props = defineProps<{
   searchSources?: string[] // Sources enabled in the search dropdown
+  searchSubreddits?: string[] // Subreddits selected in the search dropdown
 }>()
 
 const filterStore = useCanvasFilters()
@@ -35,11 +38,13 @@ const totalResults = inject<Ref<number>>('totalResults', ref(0))
 // When user sets date/sentiment in Trends tab, Sources tab automatically updates
 const {
   sourceDistribution: rawSourceDistribution,
+  communityDistribution,
   engagementHistogram,
   appStoreRatings,
   googlePlayRatings,
 } = useSourcesAggregation({
   results: filteredResults,
+  selectedSubreddits: computed(() => props.searchSubreddits ?? []),
 })
 
 // Review aggregation for rating trends
@@ -121,6 +126,7 @@ const totals = computed(() =>
 // Check if App Store or Google Play is in search sources
 const isAppStoreInSearch = computed(() => isSourceInSearch('appstore'))
 const isGooglePlayInSearch = computed(() => isSourceInSearch('googleplay'))
+const isRedditInSearch = computed(() => isSourceInSearch('reddit'))
 
 // Check if App Store or Google Play is selected in canvas filter (interactive filter)
 const isAppStoreSourceFiltered = computed(() => {
@@ -131,11 +137,23 @@ const isGooglePlaySourceFiltered = computed(() => {
   return filterStore.sources.length === 0 || filterStore.sources.includes('googleplay')
 })
 
+const isRedditSourceFiltered = computed(() => {
+  return filterStore.sources.length === 0 || filterStore.sources.includes('reddit')
+})
+
 // Combined: is source fully active (in search AND not filtered out)
 const isAppStoreActive = computed(() => isAppStoreInSearch.value && isAppStoreSourceFiltered.value)
 const isGooglePlayActive = computed(
   () => isGooglePlayInSearch.value && isGooglePlaySourceFiltered.value,
 )
+const isCommunityChartActive = computed(
+  () => isRedditInSearch.value && isRedditSourceFiltered.value,
+)
+const hasCommunityScope = computed(() => {
+  return (props.searchSubreddits ?? [])
+    .map((value) => normalizeSubredditKey(value))
+    .filter(Boolean).length > 0
+})
 
 // Disable reason for rating charts
 const appStoreDisableReason = computed(() => {
@@ -150,6 +168,12 @@ const googlePlayDisableReason = computed(() => {
   return null
 })
 
+const redditDisableReason = computed(() => {
+  if (!isRedditInSearch.value) return 'not-in-search'
+  if (!isRedditSourceFiltered.value) return 'filtered-out'
+  return null
+})
+
 // Handle source toggle - only allow if source is in search
 function handleSourceToggled(sourceId: string) {
   if (!isSourceInSearch(sourceId)) return
@@ -158,12 +182,20 @@ function handleSourceToggled(sourceId: string) {
 
   // Clear rating filters if source is deselected
   if (!filterStore.sources.includes(sourceId)) {
-    if (sourceId === 'appstore') {
+    if (sourceId === 'reddit') {
+      filterStore.subreddits = []
+    } else if (sourceId === 'appstore') {
       filterStore.appStoreRatings = []
     } else if (sourceId === 'googleplay') {
       filterStore.googlePlayRatings = []
     }
   }
+}
+
+function handleSubredditToggled(subreddit: string) {
+  if (!isCommunityChartActive.value) return
+
+  filterStore.toggleSubreddit(subreddit)
 }
 
 // Handle engagement range selection
@@ -192,6 +224,7 @@ function handleGooglePlayRatingToggled(rating: number) {
 // Reset sources filters
 function resetSourcesFilters() {
   filterStore.sources = []
+  filterStore.subreddits = []
   filterStore.appStoreRatings = []
   filterStore.googlePlayRatings = []
   filterStore.setCommentRange(null)
@@ -206,6 +239,7 @@ const selectedEngagementRange = computed(() => {
 // Filter count
 const filterCount = computed(() => {
   let count = filterStore.sources.length
+  count += filterStore.subreddits.length
   count += filterStore.appStoreRatings.length
   count += filterStore.googlePlayRatings.length
   if (filterStore.commentRange) count++
@@ -235,6 +269,16 @@ const resultsSummary = computed(() => {
         :selected-sources="filterStore.sources"
         :disabled-sources="disabledSources"
         @source-toggled="handleSourceToggled"
+      />
+    </section>
+
+    <section v-if="hasCommunityScope">
+      <CommunityDistributionChart
+        :data="communityDistribution"
+        :active-subreddits="filterStore.subreddits"
+        :disabled="!isCommunityChartActive"
+        :disable-reason="redditDisableReason"
+        @subreddit-toggled="handleSubredditToggled"
       />
     </section>
 

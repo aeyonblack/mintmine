@@ -567,6 +567,7 @@ watch(
       :canvas-width="canvasWidth"
       :tabs="canvasTabs"
       :search-sources="displayAlert?.sources ?? []"
+      :search-subreddits="displayAlert?.filters?.subreddits ?? []"
       :search-keywords="keywords"
       :thread-detail="threadDetail"
       :is-thread-view-active="isThreadViewActive"

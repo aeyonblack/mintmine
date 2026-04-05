@@ -12,6 +12,15 @@ export interface SourceDistribution {
     color: string
 }
 
+export interface CommunityDistribution {
+    id: string
+    name: string
+    count: number
+    percentage: number
+    avgEngagement: number
+    color: string
+}
+
 export interface SubredditData {
     name: string
     count: number
