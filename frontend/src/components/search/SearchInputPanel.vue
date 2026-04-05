@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import {
   Check,
   ArrowUp,
   Feather,
   Hash,
+  Network,
   Plus,
+  Star,
   ChevronRight as ChevronRightIcon,
   ChevronDown,
   SlidersHorizontal,
@@ -14,7 +16,14 @@ import {
   Search,
 } from 'lucide-vue-next'
 import type { TimeRange, SearchReach } from '@/types/search'
-import { mergeSubredditOptions, normalizeSubredditKey } from '@/services/subreddits'
+import { normalizeSubredditKey } from '@/services/subreddits'
+import { MAX_FAVORITE_SUBREDDITS, useSubredditFavoritesStore } from '@/stores/subredditFavorites'
+import {
+  canSelectSubreddit,
+  MAX_SELECTED_SUBREDDITS,
+  normalizeSelectedSubreddits,
+  toggleSubredditSelection,
+} from '@/features/reddit-map/selection'
 
 interface SearchMode {
   id: string
@@ -47,6 +56,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'search'): void
+  (e: 'openSubredditMap'): void
 }>()
 
 const searchQuery = defineModel<string>('searchQuery', { required: true })
@@ -73,6 +83,12 @@ const sourcesButtonRef = ref<HTMLElement | null>(null)
 const subredditButtonRef = ref<HTMLElement | null>(null)
 const modeButtonRef = ref<HTMLElement | null>(null)
 const filtersButtonRef = ref<HTMLElement | null>(null)
+const favoritesMenuItemRef = ref<HTMLElement | null>(null)
+const subredditFavoritesStore = useSubredditFavoritesStore()
+
+const favoritesSubmenuOpen = ref(false)
+const favoritesSubmenuPos = ref({ top: 0, left: 0, maxHeight: 320 })
+let favoritesSubmenuCloseTimer: number | null = null
 
 // Time range options
 const timeRangeOptions: { id: TimeRange; label: string; short: string }[] = [
@@ -146,7 +162,9 @@ const hasLockedTimeRanges = computed(() =>
   timeRangeOptions.some((option) => !isTimeRangeAvailable(option.id)),
 )
 
-const hasLockedReaches = computed(() => reachOptions.value.some((option) => !isReachAvailable(option.id)))
+const hasLockedReaches = computed(() =>
+  reachOptions.value.some((option) => !isReachAvailable(option.id)),
+)
 
 const isRedditSelected = computed(() => selectedSources.value.includes('reddit'))
 
@@ -171,31 +189,20 @@ const isSourceAllowed = (sourceId: string) => {
   return props.allowedSources.includes(sourceId)
 }
 
-const MAX_VISIBLE_DEFAULT = 120
-const MAX_VISIBLE_SEARCH = 300
-
-const allSubredditOptions = computed(() =>
-  mergeSubredditOptions(selectedSubreddits.value, props.subredditOptions),
+const favoriteSubreddits = computed(() => subredditFavoritesStore.favorites)
+const selectedSubredditRows = computed(() => normalizeSelectedSubreddits(selectedSubreddits.value))
+const hasRequiredSubredditScope = computed(
+  () => !isRedditSelected.value || selectedSubreddits.value.length > 0,
 )
-
-const normalizedSubredditSearch = computed(() => subredditSearch.value.trim().toLowerCase())
-const typedSubredditPreview = computed(() => normalizeSubredditKey(subredditSearch.value))
-const subredditInputHint = computed(() => {
-  if (!typedSubredditPreview.value) {
-    return 'Type any subreddit and press Enter to add it.'
-  }
-  return `Press Enter to add r/${typedSubredditPreview.value}.`
+const subredditPopupTargetHeight = computed(() => {
+  const baseHeight = 142
+  const selectedSectionHeight = 40 + Math.max(selectedSubredditRows.value.length, 1) * 42
+  const total = baseHeight + selectedSectionHeight
+  return Math.min(Math.max(total, 280), 520)
 })
-
-const filteredSubreddits = computed(() => {
-  const query = normalizedSubredditSearch.value
-  if (!query) return allSubredditOptions.value
-  return allSubredditOptions.value.filter((sub) => sub.toLowerCase().includes(query))
-})
-
-const visibleSubreddits = computed(() => {
-  const limit = normalizedSubredditSearch.value ? MAX_VISIBLE_SEARCH : MAX_VISIBLE_DEFAULT
-  return filteredSubreddits.value.slice(0, limit)
+const favoritesSubmenuTargetHeight = computed(() => {
+  const total = 72 + Math.max(favoriteSubreddits.value.length, 2) * 44
+  return Math.min(Math.max(total, 180), 560)
 })
 
 const selectedSourcesData = computed(() => {
@@ -206,7 +213,7 @@ const selectedSourcesData = computed(() => {
 
 const subredditButtonText = computed(() => {
   if (selectedSubreddits.value.length === 0) {
-    return 'All Subreddits'
+    return 'Pick Subreddits'
   }
   if (selectedSubreddits.value.length === 1) {
     return `r/${selectedSubreddits.value[0]}`
@@ -216,12 +223,15 @@ const subredditButtonText = computed(() => {
 
 const subredditButtonTextCompact = computed(() => {
   if (selectedSubreddits.value.length === 0) {
-    return 'All'
+    return 'Pick'
   }
   return `${selectedSubreddits.value.length}`
 })
 
 const canSearch = computed(() => {
+  if (!hasRequiredSubredditScope.value) {
+    return false
+  }
   if (selectedMode.value === 'keyword') {
     return keywords.value.length > 0 || currentKeyword.value.trim().length > 0
   }
@@ -264,15 +274,11 @@ const toggleSubreddit = (subreddit: string) => {
     return
   }
 
-  const subredditKey = normalizeSubredditKey(subreddit)
-  const index = selectedSubreddits.value.findIndex(
-    (selected) => normalizeSubredditKey(selected) === subredditKey,
-  )
-  if (index > -1) {
-    selectedSubreddits.value.splice(index, 1)
-  } else {
-    selectedSubreddits.value.push(subreddit.replace(/^r\//i, '').trim())
+  if (!canToggleSubredditSelection(subreddit)) {
+    return
   }
+
+  selectedSubreddits.value = toggleSubredditSelection(selectedSubreddits.value, subreddit)
 }
 
 const isSubredditSelected = (subreddit: string) => {
@@ -280,17 +286,27 @@ const isSubredditSelected = (subreddit: string) => {
     return selectedSubreddits.value.length === 0
   }
   const subredditKey = normalizeSubredditKey(subreddit)
-  return selectedSubreddits.value.some((selected) => normalizeSubredditKey(selected) === subredditKey)
+  return selectedSubreddits.value.some(
+    (selected) => normalizeSubredditKey(selected) === subredditKey,
+  )
 }
 
-const addTypedSubreddit = () => {
-  const normalized = normalizeSubredditKey(subredditSearch.value)
-  if (!normalized) return
-  if (!selectedSubreddits.value.some((selected) => normalizeSubredditKey(selected) === normalized)) {
-    selectedSubreddits.value.push(normalized)
-  }
-  subredditSearch.value = ''
+const handleOpenSubredditMap = () => {
+  closeFavoritesSubmenu()
+  subredditOpen.value = false
+  emit('openSubredditMap')
 }
+
+const toggleFavoriteSubreddit = (subreddit: string) => {
+  if (!canToggleFavoriteSubreddit(subreddit)) return
+  subredditFavoritesStore.toggleFavorite(subreddit)
+}
+
+const canToggleSubredditSelection = (subreddit: string) =>
+  canSelectSubreddit(selectedSubreddits.value, subreddit)
+
+const canToggleFavoriteSubreddit = (subreddit: string) =>
+  subredditFavoritesStore.canAddFavorite(subreddit)
 
 const addKeyword = () => {
   const keyword = currentKeyword.value.trim()
@@ -373,14 +389,64 @@ const toggleSubredditPopup = () => {
     const rect = subredditButtonRef.value.getBoundingClientRect()
     const top = rect.bottom + 10
     const availableHeight = window.innerHeight - top - 20 // 20px safety margin
+    const popupWidth = Math.min(304, window.innerWidth - 32)
+    const maxLeft = Math.max(16, window.innerWidth - popupWidth - 16)
     subredditPopupPos.value = {
       top,
-      left: rect.left,
-      maxHeight: Math.min(availableHeight, 400), // cap at 400px max
+      left: Math.min(Math.max(16, rect.left), maxLeft),
+      maxHeight: availableHeight,
     }
   }
 
+  if (subredditOpen.value) {
+    closeFavoritesSubmenu()
+  }
   subredditOpen.value = !subredditOpen.value
+}
+
+const updateFavoritesSubmenuPosition = () => {
+  if (!favoritesMenuItemRef.value) return
+
+  const rect = favoritesMenuItemRef.value.getBoundingClientRect()
+  const popupWidth = Math.min(272, window.innerWidth - 32)
+  const availableHeight = window.innerHeight - rect.top - 20
+
+  let left = rect.right + 8
+  if (left + popupWidth > window.innerWidth - 16) {
+    left = rect.left - popupWidth - 8
+  }
+
+  favoritesSubmenuPos.value = {
+    top: rect.top,
+    left: Math.max(16, left),
+    maxHeight: availableHeight,
+  }
+}
+
+const clearFavoritesSubmenuCloseTimer = () => {
+  if (favoritesSubmenuCloseTimer !== null) {
+    window.clearTimeout(favoritesSubmenuCloseTimer)
+    favoritesSubmenuCloseTimer = null
+  }
+}
+
+const openFavoritesSubmenu = () => {
+  if (!subredditOpen.value) return
+  clearFavoritesSubmenuCloseTimer()
+  updateFavoritesSubmenuPosition()
+  favoritesSubmenuOpen.value = true
+}
+
+const scheduleFavoritesSubmenuClose = () => {
+  clearFavoritesSubmenuCloseTimer()
+  favoritesSubmenuCloseTimer = window.setTimeout(() => {
+    favoritesSubmenuOpen.value = false
+  }, 120)
+}
+
+const closeFavoritesSubmenu = () => {
+  clearFavoritesSubmenuCloseTimer()
+  favoritesSubmenuOpen.value = false
 }
 
 const toggleFiltersPopup = () => {
@@ -429,9 +495,23 @@ const handleClickOutside = (event: MouseEvent) => {
   }
   if (!target.closest('.dropdown-subreddit')) {
     subredditOpen.value = false
+    closeFavoritesSubmenu()
   }
   if (!target.closest('.dropdown-filters')) {
     filtersOpen.value = false
+  }
+}
+
+const syncSelectedSubreddits = () => {
+  const normalized = normalizeSelectedSubreddits(selectedSubreddits.value)
+  const hasSameValues =
+    normalized.length === selectedSubreddits.value.length &&
+    normalized.every(
+      (value, index) => value === normalizeSubredditKey(selectedSubreddits.value[index]),
+    )
+
+  if (!hasSameValues) {
+    selectedSubreddits.value = normalized
   }
 }
 
@@ -441,14 +521,17 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   document.removeEventListener('click', handleClickOutside)
+  clearFavoritesSubmenuCloseTimer()
 })
+
+watch(selectedSubreddits, syncSelectedSubreddits, { deep: true, immediate: true })
 </script>
 
 <template>
   <div class="shrink-0 bg-base pt-2 md:pt-4">
     <!-- Main Input Card -->
     <div
-      class="bg-strata-800 rounded-2xl md:rounded-3xl border border-base shadow-2xl shadow-black/20 overflow-visible relative"
+      class="bg-strata-900 rounded-2xl md:rounded-3xl border border-base shadow-[0_22px_44px_-34px_rgba(0,0,0,0.5)] overflow-visible relative"
     >
       <!-- Input Area -->
       <div class="relative">
@@ -530,7 +613,7 @@ onBeforeUnmount(() => {
               <Teleport to="body">
                 <div
                   v-if="sourcesOpen"
-                  class="dropdown-sources fixed bg-elevated border border-strata-700 rounded-2xl shadow-2xl overflow-hidden z-100 w-[260px] flex flex-col"
+                  class="dropdown-sources fixed bg-elevated border border-strata-700 rounded-2xl shadow-[0_24px_52px_-36px_rgba(0,0,0,0.62)] overflow-hidden z-100 w-[260px] flex flex-col"
                   :style="{
                     top: `${sourcesPopupPos.top}px`,
                     left: `${sourcesPopupPos.left}px`,
@@ -543,7 +626,7 @@ onBeforeUnmount(() => {
                       <button
                         ref="modeButtonRef"
                         @click.stop="toggleModePopup"
-                        class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary text-secondary"
+                        class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-strata-750 hover:text-primary text-secondary"
                       >
                         <div class="flex-1 min-w-0">
                           <div class="text-sm font-medium">Mode</div>
@@ -564,7 +647,7 @@ onBeforeUnmount(() => {
                       class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all"
                       :class="[
                         isSourceAllowed(source.id)
-                          ? 'hover:bg-strata-700 hover:text-primary text-secondary cursor-pointer'
+                          ? 'hover:bg-strata-750 hover:text-primary text-secondary cursor-pointer'
                           : 'opacity-40 cursor-not-allowed text-muted',
                       ]"
                     >
@@ -619,7 +702,7 @@ onBeforeUnmount(() => {
               <Teleport to="body">
                 <div
                   v-if="modePopupOpen"
-                  class="dropdown-mode fixed w-[260px] bg-elevated border border-strata-700 rounded-2xl shadow-2xl overflow-hidden z-[110]"
+                  class="dropdown-mode fixed w-[260px] bg-elevated border border-strata-700 rounded-2xl shadow-[0_24px_52px_-36px_rgba(0,0,0,0.62)] overflow-hidden z-[110]"
                   :style="{
                     top: `${modePopupPos.top}px`,
                     left: `${modePopupPos.left}px`,
@@ -633,7 +716,7 @@ onBeforeUnmount(() => {
                         v-for="mode in searchModes"
                         :key="mode.id"
                         @click.stop="selectMode(mode.id)"
-                        class="w-full flex items-start gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary"
+                        class="w-full flex items-start gap-3 px-4 py-3 rounded-xl text-left transition-all hover:bg-strata-750 hover:text-primary"
                         :class="
                           selectedMode === mode.id
                             ? 'bg-strata-700/80 text-primary'
@@ -665,7 +748,7 @@ onBeforeUnmount(() => {
               <div
                 v-for="(source, index) in selectedSourcesData"
                 :key="source?.id"
-                class="w-8 h-8 rounded-full bg-elevated border-2 border-surface flex items-center justify-center shadow-lg hover:z-10 transition-all hover:scale-110"
+                class="w-8 h-8 rounded-full bg-elevated border-2 border-surface flex items-center justify-center shadow-[0_12px_22px_-18px_rgba(0,0,0,0.48)] hover:z-10 transition-all hover:scale-110"
                 :style="{ zIndex: selectedSourcesData.length - index }"
                 :title="source?.name"
               >
@@ -717,64 +800,181 @@ onBeforeUnmount(() => {
               <Teleport to="body">
                 <div
                   v-if="subredditOpen"
-                  class="dropdown-subreddit fixed w-80 bg-elevated border border-strata-700 rounded-2xl shadow-2xl overflow-hidden z-100 flex flex-col"
+                  class="dropdown-subreddit fixed w-[304px] max-w-[calc(100vw-2rem)] bg-elevated border border-strata-700 rounded-[24px] shadow-[0_24px_52px_-36px_rgba(0,0,0,0.62)] overflow-hidden z-100 flex flex-col"
                   :style="{
                     top: `${subredditPopupPos.top}px`,
                     left: `${subredditPopupPos.left}px`,
-                    maxHeight: `${subredditPopupPos.maxHeight}px`,
+                    minHeight: `${Math.min(subredditPopupPos.maxHeight, 360)}px`,
+                    maxHeight: `${Math.min(subredditPopupPos.maxHeight, subredditPopupTargetHeight)}px`,
                   }"
                 >
-                  <!-- Search Input -->
-                  <div class="p-3">
-                    <input
-                      v-model="subredditSearch"
-                      type="text"
-                      placeholder="Search subreddits..."
-                      class="input-base text-sm focus-ring-brand"
-                      @click.stop
-                      @keydown.enter.prevent.stop="addTypedSubreddit"
-                    />
-                    <p class="px-1 pt-2 text-xs text-tertiary">
-                      {{ subredditInputHint }}
-                    </p>
+                  <div class="px-2 pt-2 pb">
+                    <button
+                      type="button"
+                      @click.stop="handleOpenSubredditMap"
+                      class="group flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-secondary transition-all hover:bg-strata-750 hover:text-primary"
+                    >
+                      <div
+                        class="flex h-5 w-5 shrink-0 items-center justify-center transition-colors"
+                      >
+                        <Network :size="16" />
+                      </div>
+                      <span class="min-w-0 flex-1 text-md font-medium leading-none">Open Map</span>
+                      <ChevronRightIcon
+                        :size="15"
+                        class="shrink-0 text-muted transition-all group-hover:translate-x-0.5"
+                      />
+                    </button>
                   </div>
 
-                  <!-- Subreddit List -->
-                  <div class="flex-1 min-h-0 overflow-y-auto p-2 scrollbar-hide">
+                  <div class="px-2 pb-2">
                     <button
-                      @click.stop="toggleSubreddit('')"
-                      class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary text-secondary"
+                      ref="favoritesMenuItemRef"
+                      type="button"
+                      class="group flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-secondary transition-all hover:bg-strata-750 hover:text-primary"
+                      @mouseenter="openFavoritesSubmenu"
+                      @mouseleave="scheduleFavoritesSubmenuClose"
+                      @focusin="openFavoritesSubmenu"
+                      @focusout="scheduleFavoritesSubmenuClose"
+                      @click.stop="openFavoritesSubmenu"
                     >
-                      <Hash :size="16" class="shrink-0 text-tertiary" />
-                      <span class="text-sm flex-1 font-medium">All Subreddits</span>
-                      <div class="w-5 h-5 shrink-0 flex items-center justify-center">
-                        <div
-                          v-if="isSubredditSelected('')"
-                          class="w-5 h-5 rounded-md bg-info flex items-center justify-center"
-                        >
-                          <Check :size="14" class="text-primary" />
-                        </div>
-                        <div v-else class="w-5 h-5 rounded-md border-2 border-strata-600" />
+                      <div class="flex h-5 w-5 shrink-0 items-center justify-center">
+                        <Star :size="15" class="fill-current" />
                       </div>
+                      <span class="min-w-0 flex-1 text-md font-medium leading-none">Favorites</span>
+                      <span class="text-[11px] text-muted">
+                        {{ favoriteSubreddits.length }}/{{ MAX_FAVORITE_SUBREDDITS }}
+                      </span>
+                      <ChevronRightIcon
+                        :size="15"
+                        class="shrink-0 text-muted transition-all group-hover:translate-x-0.5"
+                      />
                     </button>
-                    <button
-                      v-for="subreddit in visibleSubreddits"
-                      :key="subreddit"
-                      @click.stop="toggleSubreddit(subreddit)"
-                      class="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-left transition-all hover:bg-strata-700 hover:text-primary text-secondary"
-                    >
-                      <Hash :size="16" class="shrink-0 text-tertiary" />
-                      <span class="text-sm flex-1 font-medium">r/{{ subreddit }}</span>
-                      <div class="w-5 h-5 shrink-0 flex items-center justify-center">
-                        <div
-                          v-if="isSubredditSelected(subreddit)"
-                          class="w-5 h-5 rounded-md bg-info flex items-center justify-center"
-                        >
-                          <Check :size="14" class="text-primary" />
-                        </div>
-                        <div v-else class="w-5 h-5 rounded-md border-2 border-strata-600" />
+                  </div>
+
+                  <!-- Subreddit Lists -->
+                  <div class="flex-1 min-h-0 overflow-y-auto px-3 pb-4 scrollbar-hide">
+                    <div class="border-t border-strata-700/70 pt-3">
+                      <div class="flex items-center justify-between px-3 pb-2">
+                        <span class="text-[12px] uppercase tracking-[0.16em]"> Selected </span>
+                        <span class="text-[12px]">
+                          {{ selectedSubredditRows.length }}/{{ MAX_SELECTED_SUBREDDITS }}
+                        </span>
                       </div>
-                    </button>
+
+                      <div v-if="selectedSubredditRows.length > 0" class="space-y-0.5">
+                        <div
+                          v-for="subreddit in selectedSubredditRows"
+                          :key="subreddit"
+                          class="flex items-center gap-2 rounded-xl px-3 py-2 text-secondary transition-all hover:bg-strata-750 hover:text-primary"
+                        >
+                          <button
+                            type="button"
+                            class="flex min-w-0 flex-1 items-center gap-3 text-left"
+                            @click.stop="toggleSubreddit(subreddit)"
+                          >
+                            <div
+                              class="flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-[5px] bg-info text-primary"
+                            >
+                              <Check :size="12" />
+                            </div>
+                            <span class="min-w-0 flex-1 truncate text-[16px] leading-5">
+                              r/{{ subreddit }}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted transition-all hover:bg-strata-800 hover:text-primary"
+                            :aria-label="`Toggle favorite for r/${subreddit}`"
+                            :disabled="!canToggleFavoriteSubreddit(subreddit)"
+                            @click.stop="toggleFavoriteSubreddit(subreddit)"
+                          >
+                            <Star
+                              :size="14"
+                              :class="[
+                                'transition-all',
+                                subredditFavoritesStore.isFavorite(subreddit)
+                                  ? 'fill-current text-primary'
+                                  : canToggleFavoriteSubreddit(subreddit)
+                                    ? 'text-subtle'
+                                    : 'text-subtle opacity-40',
+                              ]"
+                            />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div v-else class="px-3 py-2 text-muted">No subreddits selected</div>
+                    </div>
+                  </div>
+                </div>
+              </Teleport>
+
+              <Teleport to="body">
+                <div
+                  v-if="subredditOpen && favoritesSubmenuOpen"
+                  class="dropdown-subreddit fixed w-[272px] max-w-[calc(100vw-2rem)] bg-elevated border border-strata-700 rounded-[22px] shadow-[0_24px_52px_-36px_rgba(0,0,0,0.62)] overflow-hidden z-[105] flex flex-col"
+                  :style="{
+                    top: `${favoritesSubmenuPos.top}px`,
+                    left: `${favoritesSubmenuPos.left}px`,
+                    maxHeight: `${Math.min(favoritesSubmenuPos.maxHeight, favoritesSubmenuTargetHeight)}px`,
+                  }"
+                  @mouseenter="openFavoritesSubmenu"
+                  @mouseleave="scheduleFavoritesSubmenuClose"
+                >
+                  <div
+                    class="flex items-center justify-between border-b border-strata-700/70 px-4 py-3"
+                  >
+                    <span class="text-[12px] uppercase tracking-[0.16em]">Favorites</span>
+                    <!-- <span class="text-[12px]">
+                      {{ favoriteSubreddits.length }}/{{ MAX_FAVORITE_SUBREDDITS }}
+                    </span> -->
+                  </div>
+
+                  <div class="flex-1 overflow-y-auto px-2 py-2 scrollbar-hide">
+                    <div v-if="favoriteSubreddits.length > 0" class="space-y-0.5">
+                      <div
+                        v-for="subreddit in favoriteSubreddits"
+                        :key="subreddit"
+                        class="flex items-center gap-2 rounded-xl px-3 py-2 text-secondary transition-all"
+                        :class="
+                          canToggleSubredditSelection(subreddit)
+                            ? 'hover:bg-strata-750 hover:text-primary'
+                            : 'opacity-70'
+                        "
+                      >
+                        <button
+                          type="button"
+                          class="flex min-w-0 flex-1 items-center gap-3 text-left disabled:cursor-not-allowed"
+                          :disabled="!canToggleSubredditSelection(subreddit)"
+                          @click.stop="toggleSubreddit(subreddit)"
+                        >
+                          <div
+                            v-if="isSubredditSelected(subreddit)"
+                            class="flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-[5px] bg-info text-primary"
+                          >
+                            <Check :size="12" />
+                          </div>
+                          <div
+                            v-else
+                            class="flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-[5px] border border-strata-600"
+                          />
+                          <span class="min-w-0 flex-1 truncate text-[16px] leading-5">
+                            r/{{ subreddit }}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted transition-all hover:bg-strata-800 hover:text-primary"
+                          :aria-label="`Remove r/${subreddit} from favorites`"
+                          @click.stop="toggleFavoriteSubreddit(subreddit)"
+                        >
+                          <Star :size="14" class="fill-current text-primary" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div v-else class="px-3 py-2 text-[13px] text-muted">No favorites</div>
                   </div>
                 </div>
               </Teleport>
@@ -799,7 +999,7 @@ onBeforeUnmount(() => {
               <Teleport to="body">
                 <div
                   v-if="filtersOpen"
-                  class="dropdown-filters fixed w-[calc(100vw-2rem)] max-w-[600px] bg-elevated border border-strata-700 rounded-2xl shadow-2xl shadow-black/30 overflow-hidden z-100"
+                  class="dropdown-filters fixed w-[calc(100vw-2rem)] max-w-[600px] bg-elevated border border-strata-700 rounded-2xl shadow-[0_24px_56px_-38px_rgba(0,0,0,0.66)] overflow-hidden z-100"
                   :style="{
                     top: `${filtersPopupPos.top}px`,
                     left: `${filtersPopupPos.left}px`,
@@ -826,7 +1026,7 @@ onBeforeUnmount(() => {
                               ? 'bg-strata-900 border-strata-800/90 text-subtle opacity-55 cursor-not-allowed'
                               : selectedTimeRange === option.id
                                 ? 'bg-info border-info text-primary'
-                                : 'bg-strata-800 border-strata-700 text-secondary hover:bg-strata-700 hover:text-primary'
+                                : 'bg-strata-800 border-strata-700 text-secondary hover:bg-strata-750 hover:text-primary'
                           "
                         >
                           {{ option.label }}
@@ -868,7 +1068,7 @@ onBeforeUnmount(() => {
                               ? 'bg-strata-900 border-strata-800/90 opacity-55 cursor-not-allowed'
                               : selectedReach === option.id
                                 ? 'bg-info border-info hover:-translate-y-px'
-                                : 'bg-strata-800 border-strata-700 hover:bg-strata-700 hover:-translate-y-px'
+                                : 'bg-strata-800 border-strata-700 hover:bg-strata-750 hover:-translate-y-px'
                           "
                         >
                           <div class="flex items-center gap-2 w-full mb-0.5">
@@ -885,11 +1085,7 @@ onBeforeUnmount(() => {
                             />
                             <span
                               class="text-[13px] font-semibold"
-                              :class="
-                                !isReachAvailable(option.id)
-                                  ? 'text-muted'
-                                  : 'text-primary'
-                              "
+                              :class="!isReachAvailable(option.id) ? 'text-muted' : 'text-primary'"
                             >
                               {{ option.name }}
                             </span>
@@ -950,7 +1146,7 @@ onBeforeUnmount(() => {
               class="flex items-center justify-center w-9 h-9 md:w-10 md:h-10 rounded-xl transition-all flex-shrink-0"
               :class="
                 canSearch
-                  ? 'bg-[var(--action-primary-bg)] hover:bg-[var(--action-primary-bg-hover)] hover:scale-108 text-base text-[var(--action-primary-text)] cursor-pointer shadow-lg shadow-black/20'
+                  ? 'bg-[var(--action-primary-bg)] hover:bg-[var(--action-primary-bg-hover)] hover:scale-108 text-base text-[var(--action-primary-text)] cursor-pointer shadow-[0_14px_26px_-20px_rgba(0,0,0,0.5)]'
                   : 'bg-strata-700 text-subtle cursor-not-allowed'
               "
             >

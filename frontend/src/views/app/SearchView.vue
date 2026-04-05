@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onBeforeUnmount, watch, provide } from 'vue'
+import { ref, computed, defineAsyncComponent, onMounted, onBeforeUnmount, watch, provide } from 'vue'
 import { useRoute } from 'vue-router'
 import AppLayout from '@/layouts/AppLayout.vue'
 import SearchInputPanel from '@/components/search/SearchInputPanel.vue'
@@ -54,6 +54,11 @@ const currentHour = ref(new Date().getHours())
 let greetingClockTimer: number | null = null
 
 const userName = computed(() => authStore.displayName || 'there')
+const SubredditMapModal = defineAsyncComponent(
+  () => import('@/components/search/SubredditMapModal.vue'),
+)
+const subredditMapOpen = ref(false)
+const subredditMapMounted = ref(false)
 
 const greeting = computed(() => {
   const hour = currentHour.value
@@ -180,6 +185,23 @@ watch(
       return
     }
     searchStore.setReach(allowedReaches.includes('standard') ? 'standard' : allowedReaches[0])
+  },
+  { immediate: true },
+)
+
+watch(
+  () => searchStore.selectedSources.includes('reddit'),
+  (hasRedditSource) => {
+    if (hasRedditSource) return
+
+    subredditMapOpen.value = false
+
+    if (searchStore.selectedSubreddits.length > 0) {
+      searchStore.setSubreddits([])
+    }
+    if (searchStore.subredditSearch) {
+      searchStore.setSubredditSearch('')
+    }
   },
   { immediate: true },
 )
@@ -531,6 +553,22 @@ const handleAppSelectorClose = () => {
   appSelectorOpen.value = false
 }
 
+const handleOpenSubredditMap = () => {
+  subredditMapMounted.value = true
+  searchStore.setSubredditSearch('')
+  subredditMapOpen.value = true
+}
+
+const handleCloseSubredditMap = () => {
+  subredditMapOpen.value = false
+}
+
+const handleApplySubredditMap = (selectedSubreddits: string[]) => {
+  searchStore.setSubreddits(selectedSubreddits)
+  searchStore.setSubredditSearch('')
+  subredditMapOpen.value = false
+}
+
 // handleLoadComplete is now handled by watching isSearching
 
 // Action handlers
@@ -735,6 +773,7 @@ watch(() => searchStore.selectedMode, (newMode) => {
               :show-pro-upgrade-hints="showProSearchLocks"
               :pro-upgrade-path="proSearchUpgradePath"
               @search="handleSearch"
+              @open-subreddit-map="handleOpenSubredditMap"
             />
           </div>
         </div>
@@ -776,6 +815,7 @@ watch(() => searchStore.selectedMode, (newMode) => {
               :show-pro-upgrade-hints="showProSearchLocks"
               :pro-upgrade-path="proSearchUpgradePath"
               @search="handleSearch"
+              @open-subreddit-map="handleOpenSubredditMap"
             />
 
             <SearchActionBar
@@ -895,6 +935,14 @@ watch(() => searchStore.selectedMode, (newMode) => {
         :subreddit-options="subredditOptions"
         @close="createAlertModalOpen = false"
         @create="handleAlertCreated"
+      />
+
+      <SubredditMapModal
+        v-if="subredditMapMounted"
+        :open="subredditMapOpen"
+        :initial-selected-subreddits="searchStore.selectedSubreddits"
+        @close="handleCloseSubredditMap"
+        @apply="handleApplySubredditMap"
       />
 
       <!-- Back to Top Pill Button -->
